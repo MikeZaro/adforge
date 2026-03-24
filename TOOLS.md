@@ -147,6 +147,52 @@ Research it.`,
 - Fact-checking
 - Background research on topics/people/companies
 
+## Available Skills
+
+### 📺 YouTube Watcher
+**Purpose:** Fetch transcripts from YouTube videos for analysis, summarization, and content extraction
+**Location:** `~/.openclaw/skills/youtube-watcher/`
+**Dependency:** `yt-dlp` (installed)
+
+**Usage:**
+```bash
+python3 ~/.openclaw/skills/youtube-watcher/scripts/get_transcript.py "https://www.youtube.com/watch?v=VIDEO_ID"
+```
+
+**When to use:**
+- Summarize a video for Michael
+- Extract information from video content
+- Answer questions about video content
+- Analyze video transcripts
+
+**Example spawn pattern (Researcher):**
+```
+TASK: Summarize the YouTube video: <URL>
+Then:
+1. Use youtube-watcher skill to fetch transcript
+2. Analyze and summarize key points
+3. Extract actionable insights
+```
+
+**Notes:**
+- Works with videos that have captions (CC) or auto-generated subtitles
+- Returns formatted transcript (WebVTT, SRT, or plain text)
+- If no subtitles available, returns error
+
+---
+
+### 🔧 Self-Improving Agent
+**Purpose:** Continuous learning system - agents log errors, corrections, and discoveries
+**Location:** `~/.openclaw/skills/self-improving-agent/`
+**Integration:** `.learnings/` directory in workspace
+
+**When to use:**
+- Automatically (all sub-agents log to `.learnings/`)
+- Mamba reviews periodically during heartbeats
+- Promotes patterns to permanent docs (SOUL.md, AGENTS.md, etc.)
+
+---
+
 ## Devices & Infrastructure
 *(Add as discovered)*
 
