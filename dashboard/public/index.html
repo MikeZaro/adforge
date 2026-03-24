@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mamba Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1>🐍 Mamba Control Center</h1>
+                <p class="tagline">Relentless. Focused. Always improving.</p>
+            </div>
+            <div class="header-time" id="currentTime"></div>
+        </header>
+
+        <!-- Main Grid -->
+        <main class="dashboard">
+            <!-- Status Panel -->
+            <section class="panel status-panel">
+                <h2>System Status</h2>
+                <div class="status-grid">
+                    <div class="status-item">
+                        <div class="status-indicator online"></div>
+                        <span>Mamba Status</span>
+                        <strong id="mambaStatus">Loading...</strong>
+                    </div>
+                    <div class="status-item">
+                        <span>Last Update</span>
+                        <strong id="lastUpdate">--:--:--</strong>
+                    </div>
+                    <div class="status-item">
+                        <span>Uptime</span>
+                        <strong id="uptime">Loading...</strong>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Learning System -->
+            <section class="panel learning-panel">
+                <h2>Learning System</h2>
+                <div class="learning-stats">
+                    <div class="stat-box">
+                        <div class="stat-label">Pending Errors</div>
+                        <div class="stat-value error" id="pendingErrors">--</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Critical Issues</div>
+                        <div class="stat-value critical" id="criticalErrors">--</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Pending Learnings</div>
+                        <div class="stat-value pending" id="pendingLearnings">--</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Promoted</div>
+                        <div class="stat-value promoted" id="promotedLearnings">--</div>
+                    </div>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="promotionRate" style="width: 0%"></div>
+                </div>
+                <p class="progress-label">Promotion Rate: <strong id="promotionPercentage">0%</strong></p>
+            </section>
+
+            <!-- Sub-Agents -->
+            <section class="panel agents-panel">
+                <h2>Sub-Agents</h2>
+                <div class="agents-list">
+                    <div class="agent-card">
+                        <div class="agent-icon">🐛</div>
+                        <div class="agent-info">
+                            <h3>Debugger</h3>
+                            <p>Error diagnosis, stack traces</p>
+                            <span class="agent-status idle">Idle</span>
+                        </div>
+                    </div>
+                    <div class="agent-card">
+                        <div class="agent-icon">💻</div>
+                        <div class="agent-info">
+                            <h3>Coder</h3>
+                            <p>Build features, refactor code</p>
+                            <span class="agent-status idle">Idle</span>
+                        </div>
+                    </div>
+                    <div class="agent-card">
+                        <div class="agent-icon">🔬</div>
+                        <div class="agent-info">
+                            <h3>Researcher</h3>
+                            <p>Web research, competitive intel</p>
+                            <span class="agent-status idle">Idle</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Today's Work -->
+            <section class="panel work-panel">
+                <h2>Today's Work</h2>
+                <div id="dailySummary" class="daily-summary">
+                    <p class="loading">Loading...</p>
+                </div>
+            </section>
+
+            <!-- Recent Logs -->
+            <section class="panel logs-panel">
+                <h2>Recent Session Logs</h2>
+                <div id="recentLogs" class="logs-list">
+                    <p class="loading">Loading...</p>
+                </div>
+            </section>
+
+            <!-- Quick Actions -->
+            <section class="panel actions-panel">
+                <h2>Quick Actions</h2>
+                <div class="actions-grid">
+                    <button class="action-btn" onclick="spawnDebugger()">
+                        <span class="icon">🐛</span>
+                        <span>Spawn Debugger</span>
+                    </button>
+                    <button class="action-btn" onclick="spawnCoder()">
+                        <span class="icon">💻</span>
+                        <span>Spawn Coder</span>
+                    </button>
+                    <button class="action-btn" onclick="spawnResearcher()">
+                        <span class="icon">🔬</span>
+                        <span>Spawn Researcher</span>
+                    </button>
+                    <button class="action-btn" onclick="refreshDashboard()">
+                        <span class="icon">🔄</span>
+                        <span>Refresh</span>
+                    </button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

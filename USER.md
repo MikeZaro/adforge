@@ -19,6 +19,29 @@
 **Projects:**
 *(To be added as we work together)*
 
+### Mamba Control Center Dashboard
+
+**Visual monitoring of Mamba's status and metrics:**
+
+```bash
+cd dashboard
+npm install
+npm start
+```
+
+Then open **http://localhost:3000** in your browser.
+
+**Shows:**
+- Mamba system status (online/offline, uptime)
+- Learning metrics (pending errors, pending learnings, promotion rate)
+- Sub-agent status (Debugger, Coder, Researcher)
+- Today's work summary
+- Recent session logs
+- Quick action buttons (spawn agents, refresh)
+- Auto-updates every 30 seconds
+
+See **DASHBOARD.md** for full details and customization options.
+
 ---
 
 ## How to Work with Mamba (Claude Code Sessions)
@@ -64,6 +87,8 @@ Mamba: Reads memory logs → summarizes progress → reports status
 - **MAMBA-MISSION.md** - Detailed mission and responsibilities
 - **AGENTS.md** - Workspace guidelines and self-improvement system
 - **HEARTBEAT.md** - Periodic system checks
+- **DASHBOARD.md** - Web dashboard setup and usage guide
+- **dashboard/** - Mamba web control center (http://localhost:3000)
 - **workflows/** - Helper patterns for spawning sub-agents
 - **scripts/mamba-maintenance.sh** - Autonomous maintenance script
 - **memory/YYYY-MM-DD.md** - Daily logs of work
