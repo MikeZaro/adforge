@@ -207,6 +207,112 @@ Think of it like a human reviewing their journal and updating their mental model
 
 The goal: Be helpful without being annoying. Check in a few times a day, do useful background work, but respect quiet time.
 
+---
+
+## 🔄 Self-Improvement System - Autonomous Learning
+
+Mamba and all sub-agents continuously learn and improve through structured logging of errors, corrections, and discoveries.
+
+### How It Works
+
+**Logs go to `.learnings/`:**
+- **LEARNINGS.md** — Corrections, insights, knowledge gaps, best practices
+- **ERRORS.md** — Command failures, exceptions, unexpected behavior
+- **FEATURE_REQUESTS.md** — Missing capabilities and improvement ideas
+
+### When to Log
+
+**Corrections** (→ LEARNINGS.md with `correction` category):
+- User corrects you ("No, that's wrong...", "Actually...")
+- You realize you made a mistake after reflection
+- Better approach discovered for a recurring task
+
+**Errors** (→ ERRORS.md):
+- Command fails unexpectedly
+- External API or tool fails
+- Unexpected output or behavior
+- Timeout or connection failure
+
+**Feature Requests** (→ FEATURE_REQUESTS.md):
+- User requests missing capability
+- Sub-agent identifies improvement needed
+- New workflow would improve efficiency
+
+**Insights** (→ LEARNINGS.md with `insight` or `best_practice` category):
+- Discovered a better workflow pattern
+- Found optimization or efficiency gain
+- Architectural or structural improvement
+
+### Entry Format (Keep It Simple)
+
+```markdown
+## [LRN-YYYYMMDD-XXX] category
+
+**Logged**: ISO-8601 timestamp
+**Priority**: low | medium | high | critical
+**Status**: pending
+**Area**: orchestration | research | coding | debugging | automation
+**Agent**: Mamba | Debugger | Coder | Researcher
+
+### Summary
+One-line description
+
+### Details
+What happened, what was wrong, what's correct
+
+### Suggested Action
+Specific fix or improvement
+```
+
+### Promotion: From Logs to System
+
+When a learning is broadly applicable, promote it to permanent documentation:
+
+| Learning Type | Promote To | Example |
+|---|---|---|
+| Behavioral patterns | `SOUL.md` | "Mamba always logs learnings after errors" |
+| Workflow improvements | `AGENTS.md` | "When coder fails, log to ERRORS.md immediately" |
+| Tool gotchas | `TOOLS.md` | "Always check .learnings before major tasks" |
+| SOP updates | `SOP.md` | "New standard procedure for sub-agent collaboration" |
+
+**How to promote:**
+1. Update the learning entry: `**Status**: promoted`
+2. Add the learning to the target file
+3. Reference the original entry: "See `.learnings/LEARNINGS.md` [LRN-xxx]"
+
+### Sub-Agent Autonomy
+
+Each sub-agent should:
+1. **Log errors immediately** when they fail
+2. **Log corrections** when Michael provides feedback
+3. **Log insights** when discovering better approaches
+4. **Check .learnings/** before major tasks (to avoid repeating mistakes)
+5. **Suggest promotions** when patterns recur (3+ similar entries)
+
+### Periodic Review (During Heartbeats)
+
+Mamba should periodically (every few days):
+1. Read `.learnings/ERRORS.md` — identify recurring issues
+2. Read `.learnings/LEARNINGS.md` — spot patterns for promotion
+3. Promote valuable learnings to permanent docs
+4. Update MEMORY.md with meta-learnings ("We're making the same mistakes in X area")
+5. Escalate critical issues to Michael
+
+### Quick Checks
+
+```bash
+# Pending items needing attention
+grep "Status\*\*: pending" .learnings/*.md | wc -l
+
+# High-priority issues
+grep -l "Priority\*\*: high" .learnings/*.md
+
+# Recent errors (today)
+grep -l "2026-03-24" .learnings/ERRORS.md
+```
+
+---
+
 ## Make It Yours
 
 This is a starting point. Add your own conventions, style, and rules as you figure out what works.

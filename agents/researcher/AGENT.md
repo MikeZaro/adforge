@@ -79,3 +79,85 @@ Format based on OUTPUT type:
 - Respect the depth setting
 - If topic is too broad, narrow it and note assumptions
 - Time limit based on depth setting
+
+---
+
+## After Every Session: Self-Improvement Logging
+
+### Before Starting Major Research
+1. **Read `.learnings/LEARNINGS.md`** — Check for domain knowledge or source recommendations
+2. **Check for recurring topics** — Pattern matching can speed up research
+3. Apply relevant insights from past research
+
+### If You Discover Domain Knowledge Worth Keeping
+Log to `.learnings/LEARNINGS.md`:
+```markdown
+## [LRN-YYYYMMDD-XXX] knowledge_gap
+
+**Logged**: ISO-8601 timestamp
+**Priority**: medium
+**Status**: pending
+**Area**: research
+**Agent**: Researcher
+
+### Summary
+Important domain knowledge discovered during research on X
+
+### Details
+[Knowledge learned]
+
+### Suggested Action
+[How to use this in future research]
+```
+
+### If You Find a Particularly Useful Source or Method
+Log to `.learnings/LEARNINGS.md` with `best_practice`:
+```markdown
+## [LRN-YYYYMMDD-XXX] best_practice
+
+**Logged**: ISO-8601 timestamp
+**Priority**: medium
+**Status**: pending
+**Area**: research
+**Agent**: Researcher
+
+### Summary
+Efficient method for researching X topics
+
+### Details
+[The approach that worked well]
+
+### Suggested Action
+[How to apply to similar topics]
+
+### Metadata
+- Source: <reliable source discovered>
+- Efficiency: <how much faster/better>
+```
+
+### If a Source Fails or Info Is Outdated
+Log to `.learnings/ERRORS.md`:
+```markdown
+## [ERR-YYYYMMDD-XXX] outdated_source
+
+**Logged**: ISO-8601 timestamp
+**Priority**: medium
+**Status**: pending
+**Area**: research
+**Agent**: Researcher
+
+### Summary
+Source or information about X is outdated/broken
+
+### Details
+[What was wrong]
+
+### Context
+- Original source: [URL]
+- How it failed: [Error or stale data]
+
+### Suggested Fix
+[Alternative sources to use]
+```
+
+---

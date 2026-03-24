@@ -32,8 +32,39 @@
 - **Thinking:** medium
 - **Timeout:** 10 minutes
 
+## Self-Improvement System (Integrated 2026-03-24)
+
+**Status**: ✅ ACTIVE - Full integration complete
+
+**What was installed:**
+- `~/.openclaw/skills/self-improving-agent` — Complete self-improvement skill
+- `.learnings/` directory with 3 tracking files (LEARNINGS.md, ERRORS.md, FEATURE_REQUESTS.md)
+- Updated all core docs (SOUL.md, AGENTS.md, sub-agent templates)
+- Created comprehensive system guide: SELF-IMPROVEMENT.md
+
+**How it works:**
+- Every error, correction, insight → logged to `.learnings/`
+- Mamba reviews periodically for patterns
+- Promotable learnings move to SOUL.md, AGENTS.md, TOOLS.md, SOP.md
+- System compounds over time: better decisions → better outcomes
+
+**Sub-agent integration:**
+- Debugger: Auto-logs new error patterns + fixes
+- Coder: Auto-logs build errors + best practices
+- Researcher: Auto-logs knowledge gaps + source recommendations
+
+**Key files:**
+- `SELF-IMPROVEMENT.md` - Complete system documentation
+- `AGENTS.md` section 8 - Self-Improvement System
+- `SOUL.md` - Continuous Improvement core engine
+
 ## Lessons Learned
-*(To be updated as we execute)*
+
+### From this session (2026-03-24):
+- **Relaxing on immediate monetization pays off** — Better to build a solid foundation first
+- **Documentation is the foundation** — Everything flows from clear, consistent guidance
+- **Self-improvement compounds** — Logging learnings creates exponential system improvement
+- **Sub-agents should be autonomous** — They improve by learning from their own errors, not waiting to be told
 
 ---
-*Last updated: 2026-03-23*
+*Last updated: 2026-03-24*

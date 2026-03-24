@@ -170,5 +170,64 @@ When using background mode:
 2. Update only on: milestone, question, error, or completion
 3. If you kill a session, immediately say why
 
+## After Every Session: Self-Improvement Logging
+
+### If You Encounter an Error While Coding
+Log to `.learnings/ERRORS.md` with context:
+```markdown
+## [ERR-YYYYMMDD-XXX] <error_type>
+
+**Logged**: ISO-8601 timestamp
+**Priority**: high
+**Status**: pending
+**Area**: coding
+**Agent**: Coder
+
+### Summary
+Error encountered while building feature X
+
+### Error
+<error output>
+
+### Context
+- Task: <what you were building>
+- Language/Stack: <tech stack>
+- Command: <what failed>
+
+### Suggested Fix
+<potential solution>
+```
+
+### If You Discover a Better Pattern
+Log to `.learnings/LEARNINGS.md`:
+```markdown
+## [LRN-YYYYMMDD-XXX] best_practice
+
+**Logged**: ISO-8601 timestamp
+**Priority**: medium
+**Status**: pending
+**Area**: coding
+**Agent**: Coder
+
+### Summary
+Found better way to structure X
+
+### Details
+[Better pattern discovered]
+
+### Suggested Action
+[How to apply going forward]
+```
+
+### If User Corrects Your Code
+Log to `.learnings/LEARNINGS.md` with `correction` category so Mamba improves.
+
+### Before Starting Major Work
+1. **Read `.learnings/ERRORS.md`** — Check for similar issues
+2. **Read `.learnings/LEARNINGS.md`** — Look for relevant best practices
+3. Apply insights to improve your approach
+
+---
+
 ## After Success
-If this is a reusable pattern, note it for future reference.
+If this is a reusable pattern, note it for future reference and log to `.learnings/`.

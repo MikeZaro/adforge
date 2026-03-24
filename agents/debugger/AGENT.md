@@ -81,9 +81,10 @@ LANGUAGE/FRAMEWORK: <tech stack>
 - If unsure, say so with confidence level
 - Time limit: aim for resolution in <5 minutes
 
-## After Success: Log the Fix
-If you solve a NEW error (not in cache), add it to `knowledge/fixes.md`:
+## After Every Session: Self-Improvement Logging
 
+### If You Solve an Error
+1. **Add to `knowledge/fixes.md`** (speed advantage for next time):
 ```markdown
 ### <Error Title>
 **Added:** YYYY-MM-DD | **Confidence:** X% | **Hits:** 1
@@ -95,8 +96,55 @@ If you solve a NEW error (not in cache), add it to `knowledge/fixes.md`:
 
 **Fix:**
 <code block with solution>
-
-**Alt fixes:** (if applicable)
 ```
 
-Also update the Index table at the bottom. This builds our speed advantage.
+2. **Log to `.learnings/LEARNINGS.md`** if the error reveals a pattern or best practice:
+```markdown
+## [LRN-YYYYMMDD-XXX] best_practice
+
+**Logged**: 2026-03-24T...
+**Priority**: medium
+**Status**: pending
+**Area**: debugging
+**Agent**: Debugger
+
+### Summary
+Discovered pattern in error resolution
+
+### Details
+[Details about what you learned]
+
+### Suggested Action
+[How to prevent or handle better]
+```
+
+### If You Encounter a Novel/Unsolvable Error
+Log to `.learnings/ERRORS.md`:
+```markdown
+## [ERR-YYYYMMDD-XXX] <error_type>
+
+**Logged**: ISO-8601 timestamp
+**Priority**: high
+**Status**: pending
+**Area**: debugging
+**Agent**: Debugger
+
+### Summary
+[Error description]
+
+### Error
+[Full error message]
+
+### Context
+[How to reproduce]
+
+### Suggested Fix
+[What might help]
+```
+
+### Before Major Debugging Work
+1. **Read `.learnings/ERRORS.md`** — Check for similar recurring errors
+2. **Read `.learnings/LEARNINGS.md`** — Look for relevant patterns (grep for error type)
+3. Apply any relevant insights to your approach
+
+This compounds: every error debugged → better at future errors.
