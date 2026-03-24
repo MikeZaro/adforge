@@ -1,5 +1,28 @@
 # HEARTBEAT.md - Periodic System Checks
 
+## Mamba Health Check (Every heartbeat)
+
+**CRITICAL: Ensure Mamba is running**
+
+If Mamba is not responding or has crashed:
+
+```bash
+# Check if mamba-background session exists
+openclaw sessions list | grep mamba-background
+
+# If NOT running, spawn Mamba:
+openclaw agent \
+  --message "You are Mamba. Read SOUL.md, MAMBA-MISSION.md, AGENTS.md. Run forever. Go." \
+  --session-id "mamba-background" \
+  --thinking high \
+  --timeout 86400 \
+  --local
+```
+
+**If Mamba is running:** Good. No action needed. Continue below.
+
+---
+
 ## Learning Review (Every 2-3 days)
 
 When triggered, review the self-improvement system:

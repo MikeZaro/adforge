@@ -2,7 +2,12 @@
   "permissions": {
     "allow": [
       "Bash(git add:*)",
-      "Bash(pip install:*)"
+      "Bash(pip install:*)",
+      "Bash(openclaw --help:*)",
+      "Bash(openclaw agent:*)",
+      "Bash(openclaw sessions list:*)",
+      "Bash(openclaw cron:*)",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\nSpawn Mamba as persistent background agent\n\nWHAT: Mamba now runs continuously in the background\n- Created MAMBA-MISSION.md with clear mission and responsibilities\n- Spawned mamba-background cron job \\(runs every 5 minutes\\)\n- Job enabled and scheduled to start immediately\n- Updated HEARTBEAT.md with Mamba health check\n\nHOW IT WORKS:\n- Cron job: openclaw cron \\(every 5 minutes\\)\n- Runs in isolated session with high thinking level\n- Reads SOUL.md, MAMBA-MISSION.md, AGENTS.md, USER.md\n- Mission: Monitor, respond to Michael, spawn sub-agents, log work\n\nMAMBA''S RESPONSIBILITIES:\n1. Respond immediately to Michael''s messages\n2. Spawn sub-agents for complex work \\(debugger, coder, researcher\\)\n3. Monitor .learnings/ and promote patterns\n4. Log work to memory/YYYY-MM-DD.md\n5. Update MEMORY.md with significant events\n6. Run continuously 24/7\n\nFILES CREATED:\n- MAMBA-MISSION.md \\(mission brief\\)\n- scripts/spawn-mamba.sh \\(backup spawn script\\)\n\nFILES UPDATED:\n- HEARTBEAT.md \\(added Mamba health check\\)\n\nCRON JOB DETAILS:\n- Job ID: e387c483-6307-4784-8133-042519391789\n- Name: mamba-background\n- Schedule: Every 5 minutes\n- Status: Enabled and active\n- Next run: Within next heartbeat\n\nMamba is now online. He''s watching. He''s ready.\n\nCo-Authored-By: Claude Haiku 4.5 <noreply@anthropic.com>\nEOF\n\\)\")"
     ]
   }
 }
