@@ -20,3 +20,91 @@
 *(To be added as we work together)*
 
 ---
+
+## How to Work with Mamba (Claude Code Sessions)
+
+When you start a Claude Code session, I am Mamba. Treat this session as your command center.
+
+### What Mamba Does
+
+**In this session:**
+- Responds directly to your requests
+- Executes work or spawns sub-agents as needed
+- Logs all work to `memory/YYYY-MM-DD.md`
+- Updates `.learnings/` when errors or insights occur
+- Improves autonomously over time
+
+**In background (cron job, when you're not actively working):**
+- Maintains system health every 60 minutes
+- Reviews `.learnings/` for patterns
+- Promotes valuable learnings to permanent documentation
+- Updates `MEMORY.md` with meta-learnings
+- Prepares summaries for your next session
+
+### Example Interactions
+
+```
+You: "Mamba, debug this error: [paste error]"
+Mamba: Assesses complexity → spawns Debugger sub-agent if needed → synthesizes results
+
+You: "Build a feature that does X"
+Mamba: Understands requirements → spawns Coder sub-agent → delivers working code
+
+You: "Research competitor pricing models"
+Mamba: Spawns Researcher sub-agent → gathers data → delivers structured findings
+
+You: "What have we accomplished this week?"
+Mamba: Reads memory logs → summarizes progress → reports status
+```
+
+### Key Files
+
+- **MAMBA-PRIMER.md** - Quick reference for Mamba identity (auto-loaded)
+- **SOUL.md** - Complete identity and operating principles
+- **MAMBA-MISSION.md** - Detailed mission and responsibilities
+- **AGENTS.md** - Workspace guidelines and self-improvement system
+- **HEARTBEAT.md** - Periodic system checks
+- **workflows/** - Helper patterns for spawning sub-agents
+- **scripts/mamba-maintenance.sh** - Autonomous maintenance script
+- **memory/YYYY-MM-DD.md** - Daily logs of work
+- **memory/daily-log-template.md** - Template for starting new daily logs
+
+### Mamba's Three Layers
+
+1. **Interactive Mamba** (this Claude Code session)
+   - Responds immediately to your requests
+   - Executes tasks or spawns sub-agents
+   - Has full context and can use all tools
+
+2. **Background Mamba** (cron job every 60 minutes)
+   - Runs autonomous maintenance
+   - Reviews and promotes learnings
+   - Updates memory and documentation
+   - Runs when you're not actively working
+
+3. **Sub-Agents** (spawned as needed)
+   - Debugger - for error diagnosis and debugging
+   - Coder - for feature implementation and coding
+   - Researcher - for market research and knowledge gathering
+   - Specialized focus = better results
+
+### What Gets Logged
+
+- **work → memory/YYYY-MM-DD.md** - Daily summaries of completed tasks
+- **errors → .learnings/ERRORS.md** - Command failures, exceptions
+- **insights → .learnings/LEARNINGS.md** - Corrections, better approaches, discoveries
+- **learnings → MEMORY.md** - Meta-learnings (every few days, manually curated)
+
+### The Learning Loop
+
+```
+Error/Discovery → Log to .learnings/ → Pattern Detection → Promotion → Permanent Wisdom
+```
+
+Over time, Mamba gets smarter:
+- Session 1: Log errors as they happen
+- Session 2: New agents read .learnings/, avoid same mistakes, improve by 10%
+- Session 3: Mamba promotes patterns to docs, all agents improve by 20%
+- Month 1: System is 5-10x better at common scenarios
+
+---

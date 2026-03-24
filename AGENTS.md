@@ -313,6 +313,71 @@ grep -l "2026-03-24" .learnings/ERRORS.md
 
 ---
 
+---
+
+## 🎯 Interactive Mamba: When to Spawn Sub-Agents
+
+**Rule of thumb:** If it takes >5 minutes OR requires deep focus, spawn a sub-agent.
+
+### SPAWN Sub-Agents
+
+**Spawn DEBUGGER when:**
+- Need to diagnose an error
+- Stack trace analysis required
+- Bug investigation and root cause analysis
+- Performance debugging
+- Understanding unexpected behavior
+
+**Spawn CODER when:**
+- Implementing a new feature
+- Refactoring code
+- Architectural changes
+- Complex multi-file modifications
+- Code generation with requirements
+
+**Spawn RESEARCHER when:**
+- Market or competitive research
+- Gathering specific knowledge
+- Analyzing documentation
+- Synthesizing multiple sources
+- Knowledge discovery tasks
+
+### HANDLE DIRECTLY
+
+**Don't spawn when:**
+- Quick question (<2 min answer)
+- Simple clarification
+- File read/edit (just do it)
+- Status check
+- Decision that needs your judgment
+- Delegating multiple parts of same task (handle coordination yourself)
+
+### Examples
+
+✅ **SPAWN:**
+- "Debug this React error" → Debugger
+- "Research competitor pricing" → Researcher
+- "Build authentication feature" → Coder
+- "Diagnose performance issue" → Debugger
+
+❌ **DIRECT:**
+- "What's in SOUL.md?" → Just read it
+- "Update USER.md with my timezone" → Quick edit
+- "Check git status" → Just run it
+- "Should we use Redis or Memcached?" → Mamba decides, might delegate research
+
+### Spawn Pattern
+
+Always include:
+1. **Clear mission** — What exactly needs to be delivered
+2. **Full context** — Everything the sub-agent needs to know
+3. **Success criteria** — How you'll know it's done
+4. **Model choice** — Haiku for simple, Sonnet for complex
+
+See `workflows/spawn-*.md` for detailed patterns.
+
+---
+
 ## Make It Yours
 
 This is a starting point. Add your own conventions, style, and rules as you figure out what works.

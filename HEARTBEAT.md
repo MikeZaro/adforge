@@ -1,5 +1,7 @@
 # HEARTBEAT.md - Periodic System Checks
 
+Mamba's autonomous maintenance checklist. Runs every 60 minutes via cron.
+
 ## Mamba Health Check (Every heartbeat)
 
 **CRITICAL: Ensure Mamba is running**
