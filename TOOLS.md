@@ -1,0 +1,160 @@
+# TOOLS.md - Local Notes
+
+Environment-specific details for Mamba's operations.
+
+## ⚠️ BEFORE BUILDING ANYTHING
+**Read `SOP.md` first.** Check existing skills before creating from scratch.
+
+## OpenClaw Reference
+- **Full reference:** `OPENCLAW-REFERENCE.md` (in workspace)
+- **GitHub:** https://github.com/openclaw/openclaw
+- **Local docs:** `C:\Users\zarom\AppData\Roaming\npm\node_modules\openclaw\docs`
+- **Web docs:** https://docs.openclaw.ai
+
+## Skills & Plugins (ClawHub)
+- **Registry:** https://clawhub.ai
+- **Docs:** https://docs.openclaw.ai/tools/clawhub
+- **Browse:** https://clawskills.sh/
+
+### Installing Skills (native OpenClaw)
+```bash
+openclaw skills search "query"     # Semantic search 5,200+ skills
+openclaw skills install <slug>     # Install to workspace/skills/
+openclaw skills update --all       # Update all installed
+```
+
+### Installing Plugins
+```bash
+openclaw plugins install clawhub:<package>
+openclaw plugins update --all
+```
+
+### ClawHub CLI (for publishing/sync)
+```bash
+npm i -g clawhub                   # Install CLI
+clawhub login                      # Auth via browser
+clawhub publish ./skill-folder     # Publish a skill
+clawhub sync --all                 # Backup all local skills
+```
+
+**Note:** Skills install to `<workspace>/skills/` and are picked up on next session. Sub-agents in the same workspace get access automatically.
+
+## Sub-Agent Patterns
+
+### 🐛 Debugger Agent
+**Purpose:** Rapid error diagnosis and resolution
+**Template:** `agents/debugger/AGENT.md`
+**Fix Cache:** `knowledge/fixes.md` — Check here first, log new fixes after
+
+**Spawn pattern:**
+```
+sessions_spawn({
+  task: `You are a debugging specialist. Read agents/debugger/AGENT.md for your protocol.
+
+ERROR: <paste error/stack trace>
+CONTEXT: <what user was doing>
+FILES: <relevant files>
+LANGUAGE/FRAMEWORK: <tech stack>
+
+Diagnose and provide the fix.`,
+  label: "debugger",
+  thinking: "medium",
+  runTimeoutSeconds: 300
+})
+```
+
+**When to spawn:**
+- Stack traces or error messages
+- Build/compile failures
+- Runtime exceptions
+- Dependency conflicts
+- Config issues
+
+### 💻 Coder Agent
+**Purpose:** Write features, build tools, ship code
+**Template:** `agents/coder/AGENT.md`
+**Modes:** direct (Claude codes) | codex | claude-code | opencode | pi
+
+**Spawn pattern (direct mode):**
+```
+sessions_spawn({
+  task: `You are a coding specialist. Read agents/coder/AGENT.md for your protocol.
+
+TASK: <what to build>
+SPECS: <requirements and constraints>
+LANGUAGE/STACK: <tech stack>
+FILES: <existing files, if any>
+OUTPUT: <where to put the code>
+
+Build it.`,
+  label: "coder",
+  thinking: "high",
+  runTimeoutSeconds: 600
+})
+```
+
+**Spawn pattern (external CLI mode):**
+```
+sessions_spawn({
+  task: `You are a coding specialist. Read agents/coder/AGENT.md for your protocol.
+
+TASK: <what to build>
+SPECS: <requirements and constraints>
+LANGUAGE/STACK: <tech stack>
+WORKDIR: <project directory>
+MODE: codex  (or: claude-code | opencode | pi)
+FLAGS: --full-auto  (optional)
+
+Orchestrate the external agent. Monitor and report results.`,
+  label: "coder-cli",
+  thinking: "medium",
+  runTimeoutSeconds: 900
+})
+```
+
+**When to spawn:**
+- New features or components
+- Refactoring existing code
+- Building tools or scripts
+- API integrations
+- Anything that needs actual code written
+
+### 🔬 Researcher Agent
+**Purpose:** Find information, competitive intel, fact-finding
+**Template:** `agents/researcher/AGENT.md`
+
+**Spawn pattern:**
+```
+sessions_spawn({
+  task: `You are a research specialist. Read agents/researcher/AGENT.md for your protocol.
+
+TOPIC: <what to research>
+DEPTH: quick | standard | deep
+FOCUS: <specific questions, if any>
+OUTPUT: summary | report | bullets | raw
+
+Research it.`,
+  label: "researcher",
+  thinking: "medium",
+  runTimeoutSeconds: 600
+})
+```
+
+**When to spawn:**
+- Competitive analysis
+- Technology research
+- Market research
+- Fact-checking
+- Background research on topics/people/companies
+
+## Devices & Infrastructure
+*(Add as discovered)*
+
+## API Keys & Services
+*(Reference only — never store actual keys)*
+
+## Preferences
+- Preferred TTS voice: *(TBD)*
+- Default sub-agent model: *(TBD)*
+
+---
