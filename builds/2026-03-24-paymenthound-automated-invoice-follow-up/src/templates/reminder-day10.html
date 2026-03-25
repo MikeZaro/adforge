@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice Follow-up</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .header {
+      border-bottom: 2px solid #F59E0B;
+      padding-bottom: 20px;
+      margin-bottom: 20px;
+    }
+    .content {
+      padding: 20px 0;
+    }
+    .footer {
+      border-top: 1px solid #eee;
+      padding-top: 20px;
+      margin-top: 20px;
+      color: #666;
+      font-size: 14px;
+    }
+    .highlight {
+      background-color: #FEF3C7;
+      padding: 15px;
+      border-radius: 8px;
+      margin: 20px 0;
+      border-left: 4px solid #F59E0B;
+    }
+    .amount {
+      font-size: 24px;
+      font-weight: bold;
+      color: #D97706;
+    }
+    .overdue {
+      color: #D97706;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h2 style="margin: 0; color: #D97706;">⏰ Invoice Follow-up</h2>
+  </div>
+  
+  <div class="content">
+    <p>Hi {{clientName}},</p>
+    
+    <p>I'm following up regarding Invoice <strong>{{invoiceNumber}}</strong> for <span class="amount">{{amount}}</span>, which was due on {{dueDate}}. This invoice is now <span class="overdue">10 days past due</span>.</p>
+    
+    <div class="highlight">
+      <strong>Invoice Details:</strong><br>
+      Invoice Number: {{invoiceNumber}}<br>
+      Amount: {{amount}}<br>
+      Due Date: {{dueDate}}<br>
+      Status: 10 days overdue
+    </div>
+    
+    <p>If there are any questions about the invoice or if you need any additional information to process the payment, please let me know.</p>
+    
+    <p>I appreciate your attention to this matter.</p>
+  </div>
+  
+  <div class="footer">
+    <p>Best regards,<br>{{fromName}}</p>
+  </div>
+</body>
+</html>

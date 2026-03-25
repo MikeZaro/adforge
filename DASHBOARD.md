@@ -22,10 +22,21 @@ Navigate to: **http://localhost:3000**
 
 ## What You'll See
 
+### ❓ Help Mode
+Click the **Help Mode** button (top right) to enable explanations. When active:
+- All ℹ️ info icons pulse to show they're hoverable
+- A help banner appears explaining how to use tooltips
+- Hover over any ℹ️ to see what that metric means
+
+### 📖 Quick Glossary
+At the bottom of the page, click "Quick Glossary" to expand key term definitions:
+- Learning System, Promotion, Sub-Agent, Session, Heartbeat, Pending vs Resolved
+
 ### Status Panel
 - Mamba online/offline status (🟢 green = running)
 - Last update timestamp
 - System uptime
+- **Hover ℹ️ for explanations**
 
 ### Learning System
 - **Pending Errors** - Issues that need addressing
@@ -33,6 +44,7 @@ Navigate to: **http://localhost:3000**
 - **Pending Learnings** - New insights to review
 - **Promoted** - Learnings elevated to permanent docs
 - **Promotion Rate** - How much of what we learn becomes doctrine (target: 20-30%)
+- **Every metric has an ℹ️ icon** - Hover to learn what it means
 
 ### Sub-Agents
 - **Debugger** 🐛 - Error diagnosis and debugging

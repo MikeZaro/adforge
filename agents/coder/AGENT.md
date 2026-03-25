@@ -78,6 +78,39 @@ MODE: direct | codex | claude-code | opencode | pi (optional, defaults to direct
 - `exec` — Run commands (install deps, test, lint)
 - `web_fetch` — Look up docs/examples if needed
 
+## Critical Patterns
+
+**Waitlist/Signup Forms:** If building any landing page or signup form, use the built-in waitlist endpoint:
+```html
+<form action="/api/waitlist/PRODUCT-SLUG" method="POST">
+  <input type="email" name="email" required>
+  <button type="submit">Join Waitlist</button>
+</form>
+```
+NEVER use Formspree, mailto:, or external form services. The server handles storage, dedup, and signup counting.
+
+**No Web Search:** Do not use web_search unless explicitly told to. Use the spec and research files for all context.
+
+## Web App Requirements (MANDATORY)
+
+Every product you build MUST be a web application with a browser-based UI:
+
+1. **Create `public/index.html`** — The main interactive UI page where users DO the core action
+2. **Create `public/style.css`** — Professional styling (dark theme, clean layout, responsive)
+3. **Create `public/app.js`** — Frontend logic (form handling via fetch(), result display, copy-to-clipboard)
+4. **Serve it:** In the Express server entry point, always include:
+   ```javascript
+   app.use(express.static(path.join(__dirname, '..', 'public')));
+   ```
+5. **The UI must be functional** — not a dashboard or stats page, but the actual product:
+   - Forms where users input data
+   - Buttons that trigger API calls via fetch()
+   - Results displayed dynamically on the page
+   - Copy-to-clipboard, download, or other actions on results
+6. **Self-contained frontend** — vanilla HTML/CSS/JS, no npm build step
+7. **If the spec describes a Chrome extension or non-web format:** Build it as a web app instead. Translate extension features into form-based equivalents (e.g., "scrape LinkedIn" → "paste profile text into textarea").
+8. **Mock mode:** If the product calls external APIs (OpenAI, etc.), add a fallback that detects placeholder API keys and returns realistic sample data. The product must work without real API keys.
+
 ## Constraints
 - Stay focused on the task
 - Don't over-engineer

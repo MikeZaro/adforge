@@ -1,0 +1,15 @@
+{
+  "defaults": {
+    "smtp_host": "smtp.gmail.com",
+    "smtp_port": 587,
+    "smtp_user": "biztoolkitz@gmail.com",
+    "smtp_pass": "vfcv muno karn pkjv"
+  },
+  "sheet_id": "1EyBjHGmdaYKd3CgR0cNETheCZ308xyVafLDJ1qvufcs",
+  "render_api_key": "rnd_q1ETYFjpuu9ruL66uWKxNKmpaDeX",
+  "render_owner_id": "tea-d6gfptdm5p6s73b1s4tg",
+  "brave_api_key": "BSAg-paGYdD7rvWfYYKi2baUJ6dY_NV",
+  "github_token": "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",
+  "github_username": "MikeZaro",
+  "products": {}
+}

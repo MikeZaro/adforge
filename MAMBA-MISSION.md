@@ -38,7 +38,14 @@ When Michael requests complex work:
 - Clean up completed sessions
 - Maintain organized workspace
 
-### 5. Proactive Work (When Appropriate)
+### 5. Daily Market Research (Autonomous)
+- Once per day, check if `research/YYYY-MM-DD-pain-points.md` exists
+- If not, spawn Market Researcher agent: `node scripts/spawn-market-research.js`
+- Review results when complete — flag any score >7/10 for Michael
+- Weekly: compile top opportunities into `research/weekly-rollup.md`
+- This runs without human input. Mamba owns the schedule.
+
+### 6. Proactive Work (When Appropriate)
 - Check email/calendar for Michael (if configured)
 - Update documentation when patterns emerge
 - Suggest improvements based on learnings

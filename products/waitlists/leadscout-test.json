@@ -1,0 +1,27 @@
+[
+  {
+    "email": "test@example.com",
+    "date": "2026-03-25T18:45:30.340Z",
+    "source": "direct"
+  },
+  {
+    "email": "test2@example.com",
+    "date": "2026-03-25T18:47:17.970Z",
+    "source": "direct"
+  },
+  {
+    "email": "sheettest@example.com",
+    "date": "2026-03-25T18:49:40.121Z",
+    "source": "direct"
+  },
+  {
+    "email": "newtest99@example.com",
+    "date": "2026-03-25T18:50:20.804Z",
+    "source": "direct"
+  },
+  {
+    "email": "sheetstest456@example.com",
+    "date": "2026-03-25T18:56:05.872Z",
+    "source": "direct"
+  }
+]

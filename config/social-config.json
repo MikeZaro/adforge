@@ -1,0 +1,13 @@
+{
+  "twitter": {
+    "api_key": "ug1lgqSHJEKfXufzVzGSK1LtH",
+    "api_secret": "vgtfKYqXnHnEfbuaUmX9IRIInT5JXxMEl2GjXgdLKuqJVns31A",
+    "access_token": "2030458531204542464-hnQwow6Cb49e4Yr5qkwaSON8JrkzkW",
+    "access_token_secret": "OPoy9fUohlPPBFUZIIvSLNR0TOU0yX3YiCTZoC3aiRUws",
+    "bearer_token": "AAAAAAAAAAAAAAAAAAAAAKMw8gEAAAAA9QuKAs6J5kEdE5Hi3qs0uKB5bpA%3DHmYIO3t6hecP8jONBWmBE9R0PGoFP8Tfu1FgWI4iENXQPoV5vz",
+    "oauth2_client_id": "SWR3dWpmdUxnbWxXZXBUeXd3MnY6MTpjaQ",
+    "oauth2_client_secret": "-5WLSwkFrALmaKfhdAbqpK0dqRDj9o7-iJnyF5FijeH5djHBD3"
+  },
+  "reddit": {},
+  "linkedin": {}
+}

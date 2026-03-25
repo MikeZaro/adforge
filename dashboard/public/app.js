@@ -1,163 +1,998 @@
-// Update current time
-function updateTime() {
-  const now = new Date();
-  document.getElementById('currentTime').textContent = now.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false
-  });
-}
+// ===== STATE =====
+let lastHash = '';
+let currentProductDate = null;
+let knownAgents = {};  // track which agents we've rendered
 
-// Fetch and display status
-async function loadStatus() {
-  try {
-    const res = await fetch('/api/status');
-    const data = await res.json();
-    document.getElementById('mambaStatus').textContent = data.status === 'online' ? '🟢 Online' : '🔴 Offline';
-    document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
-  } catch (error) {
-    document.getElementById('mambaStatus').textContent = '⚠️ Error';
-  }
-}
+const STEPS = ['research', 'marketingPlan', 'landingPage', 'content', 'monitor', 'spec', 'build', 'debug', 'deploy', 'iterate'];
+const STEP_LABELS = {
+  research: 'Research', marketingPlan: 'Mkt Plan', landingPage: 'Landing',
+  content: 'Content', monitor: 'Validate', spec: 'Spec',
+  build: 'Build', debug: 'Debug', deploy: 'Deploy', iterate: 'Improve'
+};
 
-// Fetch and display learnings
-async function loadLearnings() {
-  try {
-    const res = await fetch('/api/learnings');
-    const data = await res.json();
-    
-    document.getElementById('pendingErrors').textContent = data.errors.pending || 0;
-    document.getElementById('criticalErrors').textContent = data.errors.critical || 0;
-    document.getElementById('pendingLearnings').textContent = data.learnings.pending || 0;
-    document.getElementById('promotedLearnings').textContent = data.learnings.promoted || 0;
-    
-    // Calculate promotion rate
-    if (data.learnings.total > 0) {
-      const rate = Math.round((data.learnings.promoted / data.learnings.total) * 100);
-      document.getElementById('promotionRate').style.width = Math.min(rate, 100) + '%';
-      document.getElementById('promotionPercentage').textContent = rate + '%';
-    }
-  } catch (error) {
-    console.error('Error loading learnings:', error);
-  }
-}
+const AGENT_NAMES = {
+  researcher: 'Researcher', writer: 'Writer', coder: 'Coder',
+  debugger: 'Debugger', marketing: 'Marketing', content: 'Content'
+};
 
-// Fetch and display logs
-async function loadLogs() {
-  try {
-    const res = await fetch('/api/logs');
-    const data = await res.json();
-    
-    const logsContainer = document.getElementById('recentLogs');
-    logsContainer.innerHTML = '';
-    
-    if (Object.keys(data.logs).length === 0) {
-      logsContainer.innerHTML = '<p class="loading">No session logs yet</p>';
-      return;
-    }
-    
-    Object.values(data.logs).forEach(log => {
-      const item = document.createElement('div');
-      item.className = 'log-item';
-      item.innerHTML = `
-        <div class="log-date">📋 ${log.path}</div>
-        <div class="log-preview">${log.lines} lines</div>
-      `;
-      logsContainer.appendChild(item);
-    });
-  } catch (error) {
-    document.getElementById('recentLogs').innerHTML = '<p class="loading">Error loading logs</p>';
-  }
-}
+const AGENT_EMOJIS = {
+  researcher: '🔍', writer: '📝', coder: '💻',
+  debugger: '🐛', marketing: '🚀', content: '📣'
+};
 
-// Fetch and display daily summary
-async function loadDailySummary() {
-  try {
-    const res = await fetch('/api/daily-summary');
-    const data = await res.json();
-    
-    const summaryContainer = document.getElementById('dailySummary');
-    
-    if (!data.summary) {
-      summaryContainer.innerHTML = '<p class="loading">No work logged today yet</p>';
-      return;
-    }
-    
-    const preview = data.summary.content
-      .split('\n')
-      .slice(0, 10)
-      .join('\n');
-    
-    summaryContainer.innerHTML = `
-      <div style="margin-bottom: 10px;">
-        <strong>📅 ${data.summary.date}</strong> - ${data.summary.wordCount} words, ${data.summary.sections} sections
-      </div>
-      <pre style="font-size: 0.85em; overflow: hidden; max-height: 200px;">${escapeHtml(preview)}</pre>
-    `;
-  } catch (error) {
-    document.getElementById('dailySummary').innerHTML = '<p class="loading">Error loading summary</p>';
-  }
-}
-
-// Load health data
-async function loadHealth() {
-  try {
-    const res = await fetch('/api/health');
-    const data = await res.json();
-    
-    if (data.memory) {
-      const heapUsed = Math.round(data.memory.heapUsed / 1024 / 1024);
-      document.getElementById('uptime').textContent = formatUptime(data.uptime);
-    }
-  } catch (error) {
-    console.error('Error loading health:', error);
-  }
-}
-
-// Helper: Format uptime
-function formatUptime(seconds) {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return `${hours}h ${minutes}m`;
-}
-
-// Helper: Escape HTML
-function escapeHtml(text) {
+// ===== HELPERS =====
+function esc(text) {
+  if (!text) return '';
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
 }
 
-// Quick actions
-function spawnDebugger() {
-  alert('Would spawn Debugger sub-agent. (Integration with backend needed)');
+function elapsed(startTime) {
+  if (!startTime) return '';
+  const mins = Math.floor((Date.now() - new Date(startTime).getTime()) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m`;
+  return `${Math.floor(mins / 60)}h ${mins % 60}m`;
 }
 
-function spawnCoder() {
-  alert('Would spawn Coder sub-agent. (Integration with backend needed)');
+function fileIcon(p) {
+  if (/\.(js|ts|jsx|tsx)$/.test(p)) return '⚡';
+  if (/\.md$/.test(p)) return '📄';
+  if (/\.json$/.test(p)) return '📦';
+  if (/\.css$/.test(p)) return '🎨';
+  if (/\.html$/.test(p)) return '🌐';
+  return '📎';
 }
 
-function spawnResearcher() {
-  alert('Would spawn Researcher sub-agent. (Integration with backend needed)');
+function getProductStatus(day) {
+  if (!day) return { label: 'Pending', cls: 'pending' };
+  if (day.skipped) return { label: 'Skipped', cls: 'pending' };
+  if (day.deploy && day.deploy.status === 'complete') return { label: 'Deployed', cls: 'complete' };
+  for (const s of STEPS) {
+    if (day[s] && day[s].status === 'waiting') return { label: 'Validating', cls: 'running' };
+  }
+  for (let i = STEPS.length - 1; i >= 0; i--) {
+    if (day[STEPS[i]] && day[STEPS[i]].status === 'running') return { label: STEP_LABELS[STEPS[i]], cls: 'running' };
+  }
+  for (let i = STEPS.length - 1; i >= 0; i--) {
+    const s = day[STEPS[i]];
+    if (s && (s.status === 'complete' || s.status === 'gate_passed')) {
+      const next = STEPS[i + 1];
+      return { label: next ? `Next: ${STEP_LABELS[next]}` : 'Complete', cls: next ? 'pending' : 'complete' };
+    }
+  }
+  return { label: 'Pending', cls: 'pending' };
 }
 
-function refreshDashboard() {
-  loadStatus();
-  loadLearnings();
-  loadLogs();
-  loadDailySummary();
-  loadHealth();
+// ===== TAB SWITCHING =====
+function switchTab(tabId) {
+  document.querySelectorAll('.sidebar-tabs .tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  const btn = document.querySelector(`[data-tab="${tabId}"]`);
+  if (btn) btn.classList.add('active');
+  document.getElementById(`tab-${tabId}`).classList.add('active');
+  if (tabId === 'products') loadProductsPage();
 }
 
-// Initialize
+function openProduct(date) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.sidebar-tabs .tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-product-detail').classList.add('active');
+  document.querySelectorAll('.sp-item').forEach(s => s.classList.remove('active'));
+  const sp = document.getElementById(`sp-${date}`);
+  if (sp) sp.classList.add('active');
+  currentProductDate = date;
+  loadProductDetail(date);
+}
+
+// ================================================================
+// LIVE VIEW — the main dashboard
+// ================================================================
+
+let activityEntries = []; // persistent log
+
+async function loadLive() {
+  try {
+    const [statusRes, pipelineRes, agentsRes] = await Promise.all([
+      fetch('/api/status'), fetch('/api/pipeline'), fetch('/api/agents')
+    ]);
+    const status = await statusRes.json();
+    const pipeline = await pipelineRes.json();
+    const agents = await agentsRes.json();
+
+    const hash = JSON.stringify({ status, pipeline, agents });
+    const changed = hash !== lastHash;
+    lastHash = hash;
+
+    // Sidebar status
+    const dot = document.getElementById('statusDot');
+    const stxt = document.getElementById('sidebarStatus');
+    if (status.status === 'online') { dot.classList.add('online'); stxt.textContent = 'Online'; }
+    else { dot.classList.remove('online'); stxt.textContent = 'Offline'; }
+
+    // Top bar status
+    const anyRunning = Object.values(agents.agents).some(a => a && a.status === 'running');
+    const statusDot = document.getElementById('agentStatusDot');
+    const label = document.getElementById('topBarLabel');
+    if (anyRunning) {
+      statusDot.classList.add('active');
+      const runningAgent = Object.entries(agents.agents).find(([k,a]) => a && a.status === 'running');
+      label.textContent = runningAgent ? `${AGENT_NAMES[runningAgent[0]] || runningAgent[0]} working...` : 'Working...';
+    } else {
+      statusDot.classList.remove('active');
+      label.textContent = 'Idle';
+    }
+
+    if (changed) {
+      renderPipelineMini(pipeline);
+      renderKanban(pipeline);
+      renderSidebarProducts(pipeline);
+    }
+
+    // Always update live agents + activity log
+    renderLiveAgents(agents);
+
+  } catch (e) { console.error('loadLive failed:', e); }
+}
+
+// ===== PIPELINE MINI BAR =====
+function renderPipelineMini(pipeline) {
+  const el = document.getElementById('pipelineMini');
+  el.innerHTML = STEPS.map(s => {
+    let st = pipeline.today && pipeline.today[s] ? pipeline.today[s].status || 'pending' : 'pending';
+    if (st === 'waiting') st = 'running';
+    if (st === 'gate_passed') st = 'complete';
+    if (['reviewing','improving','testing','redeploying','review_next'].includes(st)) st = 'running';
+    if (st === 'paused' || st === 'active') st = 'complete';
+    return `<div class="pip-mini ${st}"><div class="pip-mini-label">${STEP_LABELS[s]}</div></div>`;
+  }).join('');
+}
+
+// ===== KANBAN BOARD =====
+function renderKanban(pipeline) {
+  const pending = document.getElementById('kanban-pending');
+  const running = document.getElementById('kanban-running');
+  const done = document.getElementById('kanban-done');
+  const countEl = document.getElementById('taskCount');
+
+  if (!pipeline.today) {
+    pending.innerHTML = '<div class="kanban-item"><div class="ki-name">Waiting for pipeline...</div></div>';
+    running.innerHTML = '';
+    done.innerHTML = '';
+    return;
+  }
+
+  const day = pipeline.today;
+  let pHtml = '', rHtml = '', dHtml = '';
+  let pCount = 0, rCount = 0, dCount = 0;
+
+  for (const s of STEPS) {
+    const stepData = day[s] || {};
+    let st = stepData.status || 'pending';
+    if (st === 'gate_passed') st = 'complete';
+    if (['reviewing','improving','testing','redeploying','review_next','active'].includes(st)) st = 'running';
+    if (st === 'waiting') st = 'running';
+
+    const label = STEP_LABELS[s];
+    const time = stepData.startTime ? elapsed(stepData.startTime) : '';
+    const item = `<div class="kanban-item ${st === 'running' ? 'running' : ''}"><div class="ki-name">${label}</div>${time ? `<div class="ki-time">${time}</div>` : ''}</div>`;
+
+    if (st === 'complete' || st === 'paused') { dHtml += item; dCount++; }
+    else if (st === 'running') { rHtml += item; rCount++; }
+    else { pHtml += item; pCount++; }
+  }
+
+  // Add approval gates as items
+  if (day.research && day.research.status === 'complete' && !day.approved && !day.skipped) {
+    rHtml = `<div class="kanban-item running"><div class="ki-name">Awaiting Approval</div><div class="ki-time">${day.topProduct ? esc(day.topProduct.split('—')[0]) : ''}</div></div>` + rHtml;
+  }
+
+  pending.innerHTML = pHtml || '<div style="padding:8px;color:var(--muted);font-size:0.75em;text-align:center">—</div>';
+  running.innerHTML = rHtml || '<div style="padding:8px;color:var(--muted);font-size:0.75em;text-align:center">—</div>';
+  done.innerHTML = dHtml || '<div style="padding:8px;color:var(--muted);font-size:0.75em;text-align:center">—</div>';
+  if (countEl) countEl.textContent = `${dCount}/${pCount + rCount + dCount}`;
+
+  // Log activity entries for state changes
+  addActivityFromPipeline(pipeline);
+}
+
+function addActivityFromPipeline(pipeline) {
+  if (!pipeline.today) return;
+  const day = pipeline.today;
+  const product = day.topProduct || '';
+
+  for (const s of STEPS) {
+    const stepData = day[s] || {};
+    if (stepData.status === 'running' || ['reviewing','improving','testing','redeploying'].includes(stepData.status)) {
+      const key = `${s}-${stepData.status}`;
+      if (!activityEntries.find(e => e.key === key)) {
+        activityEntries.push({
+          key, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),
+          icon: '🔄', text: `<strong>${STEP_LABELS[s]}</strong> started`, cls: 'action'
+        });
+      }
+    }
+    if (stepData.status === 'complete') {
+      const key = `${s}-complete`;
+      if (!activityEntries.find(e => e.key === key)) {
+        activityEntries.push({
+          key, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),
+          icon: '✅', text: `<strong>${STEP_LABELS[s]}</strong> complete`, cls: 'success'
+        });
+      }
+    }
+  }
+
+  // Render activity log
+  const logEl = document.getElementById('activityLog');
+  const logCount = document.getElementById('logCount');
+  if (activityEntries.length > 0) {
+    logEl.innerHTML = activityEntries.slice(-20).reverse().map(e =>
+      `<div class="log-entry ${e.cls || ''}"><span class="log-time">${e.time}</span><span class="log-icon">${e.icon}</span><span class="log-text">${e.text}</span></div>`
+    ).join('');
+  }
+  if (logCount) logCount.textContent = activityEntries.length;
+}
+
+// ===== FEEDBACK FROM CARD =====
+async function submitFeedbackFromCard() {
+  const input = document.getElementById('feedbackInput');
+  if (!input || !input.value.trim()) return;
+  // Get today's date from pipeline
+  try {
+    const res = await fetch('/api/pipeline');
+    const pipeline = await res.json();
+    if (pipeline.date) {
+      await fetch(`/api/pipeline/${pipeline.date}/feedback`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ feedback: input.value.trim() })
+      });
+      const text = input.value.trim();
+      input.value = '';
+      input.placeholder = 'Sent! Mamba will address this next.';
+      activityEntries.push({
+        key: `feedback-${Date.now()}`,
+        time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),
+        icon: '💬', text: `Feedback: "${text.slice(0, 60)}${text.length > 60 ? '...' : ''}"`, cls: ''
+      });
+      lastHash = '';
+    }
+  } catch (e) {}
+}
+
+// Kept for compatibility but no longer used as main task banner
+function renderCurrentTask(pipeline) {
+  const nameEl = document.getElementById('taskName');
+  const detailEl = document.getElementById('taskDetail');
+
+  if (!pipeline.today) {
+    nameEl.textContent = 'Waiting for pipeline...';
+    detailEl.textContent = 'The daily pipeline will start automatically between 6AM-10PM.';
+    return;
+  }
+
+  const day = pipeline.today;
+  const product = day.topProduct || (day.spec ? day.spec.productName : '') || '';
+  const needsApproval = day.research && day.research.status === 'complete' && !day.approved && !day.skipped;
+
+  if (day.skipped) {
+    nameEl.textContent = 'Skipped';
+    detailEl.innerHTML = `${day.skipReason || 'Skipped'}${product ? ` — ${esc(product)}` : ''}`;
+  } else if (needsApproval) {
+    const score = day.topScore ? ` (${day.topScore}/10)` : '';
+    nameEl.textContent = 'Awaiting Approval';
+    detailEl.innerHTML = `<strong>${esc(product || 'Research complete')}${score}</strong><br>
+      <div style="margin-top:12px;display:flex;gap:10px">
+        <button onclick="approveDay('${pipeline.date}')" class="pd-btn primary">Approve & Build</button>
+        <button onclick="skipDay('${pipeline.date}')" class="pd-btn secondary" style="color:var(--muted)">Skip</button>
+      </div>`;
+  } else {
+    const running = STEPS.find(s => day[s] && day[s].status === 'running');
+    const waiting = STEPS.find(s => day[s] && day[s].status === 'waiting');
+    const allDone = day.deploy && day.deploy.status === 'complete';
+    const debugDone = day.debug && day.debug.status === 'complete';
+    const needsDeployApproval = debugDone && !day.approvedForDeploy && !allDone;
+    const slug = day.slug || (day.spec ? day.spec.slug : '');
+    const buildDir = `${pipeline.date}-${slug}`;
+    const landingDir = day.landingPage && day.landingPage.dir ? day.landingPage.dir : '';
+    const hasLanding = day.landingPage && day.landingPage.status === 'complete';
+
+    const iterating = day.iterate && ['reviewing','improving','testing','redeploying','review_next','pending'].includes(day.iterate.status);
+    const iterComplete = day.iterate && day.iterate.status === 'complete';
+    const iterPaused = day.iterate && day.iterate.status === 'paused';
+    const iterNum = day.iterate ? (day.iterate.iteration || 0) : 0;
+    const iterStatus = day.iterate ? day.iterate.status : '';
+    const iterImprovement = day.iterate ? day.iterate.currentImprovement : '';
+
+    if (allDone && (iterating || iterComplete || iterPaused)) {
+      const statusLabels = { reviewing:'Reviewing code...', improving:'Making improvement...', testing:'Running tests...', redeploying:'Deploying update...', review_next:'Starting next review...', pending:'Starting...' };
+      const statusText = iterComplete ? 'All improvements done' : iterPaused ? 'Paused' : (statusLabels[iterStatus] || iterStatus);
+
+      nameEl.textContent = iterComplete ? `${product} — Polished` : `Improving (v${iterNum + 1})`;
+      detailEl.innerHTML = `
+        <div class="iterate-banner">
+          <div class="iterate-status">
+            <span>${esc(statusText)}</span>
+            <span class="iterate-counter">iteration ${iterNum}${iterComplete ? '' : '/10'}</span>
+          </div>
+          ${iterImprovement ? `<div class="iterate-current">Current: ${esc(iterImprovement.slice(0, 120))}</div>` : ''}
+          <div class="iterate-actions">
+            <a href="#" onclick="openProduct('${pipeline.date}');return false" class="pd-btn secondary">View Product</a>
+            ${iterPaused ? `<button onclick="iterateResume('${pipeline.date}')" class="pd-btn primary">Resume Improving</button>` : ''}
+            ${iterating ? `<button onclick="iteratePause('${pipeline.date}')" class="pd-btn secondary" style="color:var(--muted)">Pause</button>` : ''}
+          </div>
+          <div class="iterate-feedback">
+            <textarea id="feedbackInput" placeholder="Tell Mamba what to fix or improve..." rows="2"></textarea>
+            <button onclick="submitFeedback('${pipeline.date}')" class="pd-btn primary" style="font-size:0.8em">Send Feedback</button>
+          </div>
+        </div>`;
+    } else if (allDone) {
+      nameEl.textContent = product || 'Deployed';
+      detailEl.innerHTML = `All steps finished. <a href="#" onclick="openProduct('${pipeline.date}');return false" style="color:var(--green)">View product →</a>`;
+    } else if (needsDeployApproval) {
+      nameEl.textContent = 'Ready to Test';
+      detailEl.innerHTML = `
+        <div class="review-banner">
+          <strong>${esc(product)}</strong> — Built and reviewed. Test it before deploying.
+          <div class="review-actions">
+            <button class="pd-btn secondary" onclick="launchAndTest('${buildDir}','${pipeline.date}')">Launch & Test Product</button>
+            ${hasLanding ? `<a href="/${landingDir}/index.html" target="_blank" class="pd-btn secondary">Preview Landing Page</a>` : ''}
+            <a href="#" onclick="openProduct('${pipeline.date}');return false" class="pd-btn secondary" style="color:var(--muted)">View Debug Report</a>
+          </div>
+          <div id="testProductFrame" class="test-frame-container"></div>
+          <div class="review-verdict">
+            <button onclick="approveDeploy('${pipeline.date}')" class="pd-btn primary">Approve & Deploy</button>
+            <button onclick="rejectDeploy('${pipeline.date}')" class="pd-btn danger">Reject — Needs Work</button>
+          </div>
+        </div>`;
+    } else if (waiting) {
+      const signups = day.monitor ? (day.monitor.signups || 0) : 0;
+      const threshold = day.monitor ? (day.monitor.threshold || 50) : 50;
+      nameEl.textContent = `Validating — ${signups}/${threshold} signups`;
+      detailEl.innerHTML = `<strong>${esc(product)}</strong> — Landing page live, collecting signups.<br>
+        <div style="margin-top:8px;background:rgba(255,255,255,0.06);border-radius:6px;height:8px;overflow:hidden">
+          <div style="height:100%;width:${Math.min((signups/threshold)*100,100)}%;background:var(--green);transition:width 0.3s"></div>
+        </div>
+        <div style="margin-top:12px"><a href="#" onclick="openProduct('${pipeline.date}');return false" class="pd-btn secondary" style="font-size:0.8em">View Product</a></div>`;
+    } else if (running) {
+      nameEl.textContent = STEP_LABELS[running];
+      let detail = product || '';
+      if (day[running].startTime) detail += (detail ? ' — ' : '') + elapsed(day[running].startTime) + ' elapsed';
+      detailEl.textContent = detail;
+    } else {
+      nameEl.textContent = product || 'Pipeline idle';
+      detailEl.innerHTML = product ? `<a href="#" onclick="openProduct('${pipeline.date}');return false" style="color:var(--green)">View product →</a>` : '';
+    }
+  }
+}
+
+// renderPipeline kept as alias for product detail views
+function renderPipeline(pipeline) { renderPipelineMini(pipeline); }
+
+// ===== LIVE AGENTS — show real-time work output =====
+let lastLogSizes = {}; // track log sizes to detect new content
+
+async function renderLiveAgents(agentsData) {
+  const container = document.getElementById('liveAgents');
+  const idle = document.getElementById('idleMessage');
+
+  const currentRunning = {};
+  let anyRunning = false;
+
+  for (const [key, agent] of Object.entries(agentsData.agents)) {
+    if (!agent || agent.status !== 'running') continue;
+    anyRunning = true;
+    currentRunning[key] = true;
+
+    const id = `la-${key}`;
+    let el = document.getElementById(id);
+
+    // Create card if new
+    if (!el) {
+      el = document.createElement('div');
+      el.id = id;
+      el.className = 'live-agent';
+      el.innerHTML = `
+        <div class="la-header">
+          <div class="la-left">
+            <div class="la-pulse"></div>
+            <span class="la-name">${AGENT_EMOJIS[key] || '🤖'} ${esc(AGENT_NAMES[key] || key)}</span>
+          </div>
+          <span class="la-elapsed">${elapsed(agent.startTime)}</span>
+        </div>
+        <div class="la-task-label">${esc(agent.task || '')}</div>
+        <div class="la-body" id="la-body-${key}">
+          <div class="la-line latest">Starting up...</div>
+          <span class="la-cursor">|</span>
+        </div>`;
+      container.appendChild(el);
+      lastLogSizes[agent.label] = 0;
+    }
+
+    // Update elapsed
+    const elapsedEl = el.querySelector('.la-elapsed');
+    if (elapsedEl) elapsedEl.textContent = elapsed(agent.startTime);
+
+    // Fetch the actual agent log (real work output)
+    if (agent.label) {
+      try {
+        const res = await fetch(`/api/logs/${agent.label}`);
+        const data = await res.json();
+        const body = document.getElementById(`la-body-${key}`);
+
+        if (body && data.exists && data.log && data.size > 0) {
+          // Only update if log has grown
+          if (data.size !== lastLogSizes[agent.label]) {
+            lastLogSizes[agent.label] = data.size;
+
+            // Parse log into meaningful lines, highlight actions
+            const lines = data.log.split('\n').filter(l => l.trim());
+            const formatted = lines.slice(-30).map((line, i) => {
+              const isLast = i === lines.slice(-30).length - 1;
+              const cls = isLast ? 'latest' : '';
+
+              // Detect action types from log content
+              if (/^(reading|Reading|read)\s/i.test(line)) return `<div class="la-line ${cls}"><span class="la-icon read">📖</span>${esc(line)}</div>`;
+              if (/^(writing|Writing|wrote|Wrote|creat|Creat)/i.test(line)) return `<div class="la-line ${cls}"><span class="la-icon write">✏️</span>${esc(line)}</div>`;
+              if (/^(fix|Fix|updat|Updat|chang|Chang|replac|Replac|add|Add|remov|Remov)/i.test(line)) return `<div class="la-line ${cls}"><span class="la-icon edit">🔧</span>${esc(line)}</div>`;
+              if (/^#+\s/.test(line)) return `<div class="la-line section ${cls}">${esc(line.replace(/^#+\s*/, ''))}</div>`;
+              if (/^(\d+\.\s|\-\s|\*\s)/.test(line)) return `<div class="la-line ${cls}"><span class="la-icon">→</span>${esc(line.replace(/^[\d\.\-\*]+\s*/, ''))}</div>`;
+              if (/✅|✓|PASS|complete|done|success/i.test(line)) return `<div class="la-line done-line ${cls}"><span class="la-icon">✅</span>${esc(line)}</div>`;
+              if (/❌|✗|FAIL|error|broke/i.test(line)) return `<div class="la-line error-line ${cls}"><span class="la-icon">❌</span>${esc(line)}</div>`;
+              if (/^\*\*/.test(line)) return `<div class="la-line bold ${cls}">${esc(line.replace(/\*\*/g, ''))}</div>`;
+              return `<div class="la-line ${cls}">${esc(line)}</div>`;
+            }).join('');
+
+            body.innerHTML = formatted + '<span class="la-cursor">|</span>';
+            body.scrollTop = body.scrollHeight;
+          }
+        } else if (body) {
+          // No log yet — try activity endpoint as fallback
+          try {
+            const actRes = await fetch(`/api/agents/${agent.label}/activity`);
+            const actData = await actRes.json();
+            if (actData.activities && actData.activities.length > 0) {
+              const icons = { search:'🔎', fetch:'🌐', read:'📖', write:'✏️', section:'→', command:'⚡', debug:'🔧', done:'✅', error:'❌', status:'·' };
+              body.innerHTML = actData.activities.slice(-12).map((a, i) => {
+                const isLast = i === actData.activities.slice(-12).length - 1;
+                return `<div class="la-line ${isLast ? 'latest' : ''}">${icons[a.type] || '·'} ${esc(a.text)}</div>`;
+              }).join('') + (actData.done ? '' : '<span class="la-cursor">|</span>');
+              body.scrollTop = body.scrollHeight;
+            }
+          } catch (e) {}
+        }
+      } catch (e) { /* silent */ }
+    }
+  }
+
+  // Remove agents that stopped — animate out then remove
+  for (const key of Object.keys(knownAgents)) {
+    if (!currentRunning[key]) {
+      const el = document.getElementById(`la-${key}`);
+      if (el && !el.classList.contains('exiting')) {
+        const pulse = el.querySelector('.la-pulse');
+        if (pulse) { pulse.className = 'la-done-dot'; }
+        const body = el.querySelector('.la-body');
+        if (body) {
+          const cursor = body.querySelector('.la-cursor');
+          if (cursor) cursor.remove();
+          const lastLine = body.querySelector('.la-line.latest');
+          if (lastLine) lastLine.classList.remove('latest');
+          body.innerHTML += '<div class="la-line done-line"><span class="la-icon">✅</span> Done</div>';
+        }
+
+        el.classList.add('exiting');
+        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 5000);
+      }
+      delete knownAgents[key];
+    }
+  }
+
+  // Track current
+  for (const key of Object.keys(currentRunning)) {
+    knownAgents[key] = true;
+  }
+
+  // Show/hide idle message
+  idle.style.display = anyRunning ? 'none' : '';
+}
+
+// ===== SIDEBAR PRODUCTS =====
+function renderSidebarProducts(pipeline) {
+  const el = document.getElementById('sidebarProducts');
+  if (!pipeline.allDays || pipeline.allDays.length === 0) { el.innerHTML = ''; return; }
+
+  el.innerHTML = '<div class="sp-label">Products</div>' +
+    pipeline.allDays.map(date => {
+      const day = date === pipeline.date ? pipeline.today : null;
+      const name = day && day.topProduct ? day.topProduct : date;
+      const status = getProductStatus(day);
+      const shortName = name.length > 28 ? name.split('—')[0].trim() : name;
+      const isActive = currentProductDate === date;
+
+      return `<div class="sp-item ${isActive ? 'active' : ''}" id="sp-${date}" onclick="openProduct('${date}')">
+        <div class="sp-dot ${status.cls}"></div>
+        <div class="sp-info">
+          <div class="sp-name">${esc(shortName)}</div>
+          <div class="sp-date">${date}</div>
+        </div>
+      </div>`;
+    }).join('');
+}
+
+// ================================================================
+// PRODUCTS PAGE
+// ================================================================
+async function loadProductsPage() {
+  const container = document.getElementById('productsPage');
+  try {
+    const res = await fetch('/api/pipeline');
+    const pipeline = await res.json();
+
+    if (!pipeline.allDays || pipeline.allDays.length === 0) {
+      container.innerHTML = '<p class="muted">No products yet.</p>';
+      return;
+    }
+
+    let cards = '';
+    for (const date of pipeline.allDays) {
+      const dayRes = await fetch(`/api/pipeline/${date}`);
+      const day = await dayRes.json();
+      if (!day) continue;
+
+      const name = day.topProduct || (day.spec ? day.spec.productName : date);
+      const status = getProductStatus(day);
+      const pips = STEPS.map(s => {
+        let st = day[s] ? day[s].status || 'pending' : 'pending';
+        if (st === 'waiting') st = 'running';
+        if (st === 'gate_passed') st = 'complete';
+        return `<div class="product-card-pip ${st}"></div>`;
+      }).join('');
+
+      cards += `<div class="product-card" onclick="openProduct('${date}')">
+        <div class="product-card-left">
+          <div class="product-card-dot ${status.cls}"></div>
+          <div class="product-card-info">
+            <div class="product-card-name">${esc(name)}</div>
+            <div class="product-card-date">${date}</div>
+          </div>
+        </div>
+        <div class="product-card-steps">${pips}</div>
+        <span class="product-card-status ${status.cls}">${status.label}</span>
+      </div>`;
+    }
+
+    container.innerHTML = `<div class="products-page-header">
+      <h2>All Products</h2>
+      <span class="products-page-count">${pipeline.allDays.length} products</span>
+    </div>${cards}`;
+  } catch (e) { container.innerHTML = '<p class="muted">Failed to load.</p>'; }
+}
+
+// ================================================================
+// PRODUCT DETAIL
+// ================================================================
+async function loadProductDetail(date) {
+  const container = document.getElementById('productDetail');
+  container.innerHTML = '<p class="muted">Loading...</p>';
+
+  try {
+    const dayRes = await fetch(`/api/pipeline/${date}`);
+    const day = await dayRes.json();
+    if (!day) { container.innerHTML = '<p class="muted">Not found.</p>'; return; }
+
+    const name = day.topProduct || (day.spec ? day.spec.productName : date);
+    const slug = day.slug || (day.spec ? day.spec.slug : '');
+    const buildDir = `${date}-${slug}`;
+    const status = getProductStatus(day);
+
+    const pips = STEPS.map(s => {
+      let st = day[s] ? day[s].status || 'pending' : 'pending';
+      if (st === 'waiting') st = 'running';
+      if (st === 'gate_passed') st = 'complete';
+      return `<div class="pd-pip"><div class="pd-pip-bar ${st}"></div><div class="pd-pip-label">${STEP_LABELS[s]}</div></div>`;
+    }).join('');
+
+    const hasLanding = day.landingPage && day.landingPage.status === 'complete';
+    const hasProduct = day.build && day.build.status === 'complete';
+    const debugDone = day.debug && day.debug.status === 'complete';
+    const needsDeployApproval = debugDone && !day.approvedForDeploy;
+    const landingDir = day.landingPage && day.landingPage.dir ? day.landingPage.dir : `products/${buildDir}/landing`;
+    let actions = '';
+    if (hasLanding) actions += `<a href="/${landingDir}/index.html" target="_blank" class="pd-btn secondary">Landing Page</a>`;
+    if (hasProduct) actions += `<button class="pd-btn secondary" onclick="launchProduct('${buildDir}','${date}')">Launch Product</button>`;
+    if (needsDeployApproval) actions += `<button onclick="approveDeploy('${date}')" class="pd-btn primary">Approve Deploy</button>`;
+
+    const hasStep = s => day[s] && (day[s].status === 'complete' || day[s].status === 'running' || day[s].status === 'waiting');
+    const tabs = [
+      { id:'research', label:'Research', show: true },
+      { id:'marketingPlan', label:'Marketing Plan', show: hasStep('marketingPlan') },
+      { id:'landingPage', label:'Landing Page', show: hasStep('landingPage') },
+      { id:'content', label:'Content', show: hasStep('content') },
+      { id:'spec', label:'Spec', show: hasStep('spec') },
+      { id:'build', label:'Build', show: hasStep('build') },
+      { id:'debug', label:'Debug', show: hasStep('debug') },
+      { id:'logs', label:'Logs', show: true },
+    ].filter(t => t.show);
+
+    container.innerHTML = `
+      <button class="pd-back" onclick="switchTab('live')">← Back</button>
+      <div class="pd-header">
+        <div>
+          <div class="pd-title">${esc(name)}</div>
+          <div class="pd-meta">
+            <span class="pd-date">${date}</span>
+            <span class="product-card-status ${status.cls}">${status.label}</span>
+          </div>
+        </div>
+        <div class="pd-actions" id="pd-actions-${date}">${actions}</div>
+      </div>
+      <div class="pd-pipeline">${pips}</div>
+      <div class="pd-tabs">
+        ${tabs.map((t,i) => `<button class="pd-tab ${i===0?'active':''}" onclick="showPdPanel('${date}','${t.id}',this)">${t.label}</button>`).join('')}
+      </div>
+      ${tabs.map((t,i) => `<div class="pd-panel ${i===0?'active':''}" id="pd-${date}-${t.id}"></div>`).join('')}`;
+
+    // Load first panel
+    loadPdResearch(date);
+  } catch (e) { container.innerHTML = '<p class="muted">Failed to load.</p>'; }
+}
+
+function showPdPanel(date, panel, btn) {
+  const c = document.getElementById('productDetail');
+  c.querySelectorAll('.pd-tab').forEach(t => t.classList.remove('active'));
+  c.querySelectorAll('.pd-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  const el = document.getElementById(`pd-${date}-${panel}`);
+  if (el) el.classList.add('active');
+
+  const loaders = {
+    research: loadPdResearch, spec: loadPdSpec, build: loadPdBuild,
+    debug: loadPdDebug, marketingPlan: loadPdMarketing,
+    landingPage: loadPdLandingPage, content: loadPdContent, logs: loadPdLogs,
+  };
+  if (loaders[panel]) loaders[panel](date);
+}
+
+// ===== DETAIL PANEL LOADERS =====
+
+async function loadPdResearch(date) {
+  const el = document.getElementById(`pd-${date}-research`);
+  if (!el || el.dataset.loaded) return;
+  try {
+    const res = await fetch('/api/research');
+    const all = await res.json();
+    const data = all.reports ? all.reports.find(r => r.date === date) : null;
+
+    if (!data || !data.painPoints || data.painPoints.length === 0) {
+      el.innerHTML = '<p class="muted">No pain points found for this date.</p>'; el.dataset.loaded='1'; return;
+    }
+
+    el.innerHTML = (data.summary ? `<div class="pd-summary-card">${esc(data.summary)}</div><br>` : '') +
+      data.painPoints.map(pp => {
+        const cls = pp.score >= 7 ? 'high' : pp.score >= 5 ? 'mid' : 'low';
+        const id = `ppd-${date}-${pp.rank}`;
+        return `<div class="pd-pp">
+          <div class="pd-pp-top">
+            <span class="pd-pp-rank">#${pp.rank}</span>
+            <span class="pd-pp-name">${esc(pp.name)}</span>
+            <span class="pd-pp-score ${cls}">${pp.score}</span>
+          </div>
+          <div class="pd-pp-desc">${esc(pp.problem)}</div>
+          ${(pp.market||pp.solution) ? `<button class="pd-expand-btn" onclick="document.getElementById('${id}').classList.toggle('open')">Details</button>
+            <div class="pd-pp-detail" id="${id}">
+              ${pp.market ? `<h4>Market</h4>${esc(pp.market)}` : ''}
+              ${pp.solution ? `<h4>AI Solution</h4>${esc(pp.solution)}` : ''}
+              ${pp.nextStep ? `<h4>Next Step</h4>${esc(pp.nextStep)}` : ''}
+            </div>` : ''}
+        </div>`;
+      }).join('') +
+      (data.topRecommendation ? `<div class="pd-summary-card"><strong>Top pick:</strong> ${esc(data.topRecommendation)}</div>` : '');
+    el.dataset.loaded = '1';
+  } catch (e) { el.innerHTML = '<p class="muted">Failed to load.</p>'; }
+}
+
+async function loadPdSpec(date) {
+  const el = document.getElementById(`pd-${date}-spec`);
+  if (!el || el.dataset.loaded) return;
+  try {
+    const res = await fetch(`/api/spec/${date}`);
+    if (!res.ok) { el.innerHTML = '<p class="muted">Spec not written yet.</p>'; return; }
+    const data = await res.json();
+    el.innerHTML = `<pre class="pd-pre">${esc(data.content)}</pre>`;
+    el.dataset.loaded = '1';
+  } catch (e) { el.innerHTML = '<p class="muted">Failed to load.</p>'; }
+}
+
+async function loadPdBuild(date) {
+  const el = document.getElementById(`pd-${date}-build`);
+  if (!el || el.dataset.loaded) return;
+  try {
+    const dayRes = await fetch(`/api/pipeline/${date}`);
+    const day = await dayRes.json();
+    const slug = day.slug || (day.spec ? day.spec.slug : '');
+    const buildDir = `${date}-${slug}`;
+    const res = await fetch(`/api/builds/${buildDir}`);
+    const data = await res.json();
+
+    if (!data.exists || data.files.length === 0) { el.innerHTML = '<p class="muted">No build files yet.</p>'; return; }
+
+    el.innerHTML = `<div class="pd-files">${data.files.map(f =>
+      `<div class="pd-file-item" onclick="viewPdFile('${buildDir}','${f.path}','${date}')">
+        <span>${fileIcon(f.path)}</span>
+        <span class="pd-file-name">${esc(f.path)}</span>
+        <span class="pd-file-size">${f.size > 1024 ? Math.round(f.size/1024)+'KB' : f.size+'B'}</span>
+      </div>`).join('')}</div><div class="pd-file-preview" id="pd-preview-${date}"></div>`;
+    el.dataset.loaded = '1';
+  } catch (e) { el.innerHTML = '<p class="muted">Failed to load.</p>'; }
+}
+
+async function viewPdFile(buildDir, filePath, date) {
+  const p = document.getElementById(`pd-preview-${date}`);
+  if (!p) return;
+  try {
+    const res = await fetch(`/api/builds/${buildDir}/file?path=${encodeURIComponent(filePath)}`);
+    const data = await res.json();
+    p.innerHTML = `<div class="pd-file-preview-header">${esc(filePath)}</div><pre>${esc(data.content)}</pre>`;
+    p.classList.add('open');
+  } catch (e) { p.innerHTML = '<p class="muted">Failed.</p>'; }
+}
+
+async function loadPdDebug(date) {
+  const el = document.getElementById(`pd-${date}-debug`);
+  if (!el || el.dataset.loaded) return;
+  try {
+    const dayRes = await fetch(`/api/pipeline/${date}`);
+    const day = await dayRes.json();
+    const slug = day.slug || (day.spec ? day.spec.slug : '');
+    const res = await fetch(`/api/builds/${date}-${slug}/file?path=DEBUG-REPORT.md`);
+    if (!res.ok) { el.innerHTML = '<p class="muted">No debug report yet.</p>'; return; }
+    const data = await res.json();
+    el.innerHTML = `<pre class="pd-pre">${esc(data.content)}</pre>`;
+    el.dataset.loaded = '1';
+  } catch (e) { el.innerHTML = '<p class="muted">Failed to load.</p>'; }
+}
+
+async function loadPdMarketing(date) {
+  const el = document.getElementById(`pd-${date}-marketingPlan`);
+  if (!el || el.dataset.loaded) return;
+  try {
+    // Try the marketing-plans API first
+    const res = await fetch('/api/marketing-plans');
+    const data = await res.json();
+    const plan = data.plans ? data.plans.find(p => p.date === date) : null;
+
+    if (!plan) {
+      // Fallback: read file directly
+      try {
+        const dayRes = await fetch(`/api/pipeline/${date}`);
+        const day = await dayRes.json();
+        if (day && day.marketingPlan && day.marketingPlan.file) {
+          const fRes = await fetch(`/${day.marketingPlan.file}`);
+          if (fRes.ok) { el.innerHTML = `<pre class="pd-pre">${esc(await fRes.text())}</pre>`; el.dataset.loaded='1'; return; }
+        }
+      } catch (e) {}
+      el.innerHTML = '<p class="muted">No marketing plan yet.</p>'; return;
+    }
+
+    el.innerHTML = `
+      ${plan.targetAudience ? `<div class="pd-marketing-section"><div class="pd-marketing-label">Target Audience</div><div class="pd-marketing-body">${esc(plan.targetAudience)}</div></div>` : ''}
+      ${plan.messaging ? `<div class="pd-marketing-section"><div class="pd-marketing-label">Key Messaging</div><div class="pd-marketing-body">${esc(plan.messaging)}</div></div>` : ''}
+      ${plan.channels && plan.channels.length > 0 ? `<div class="pd-marketing-section"><div class="pd-marketing-label">Launch Channels</div>${plan.channels.map((ch,i) => `<div class="pd-channel"><span class="pd-channel-rank">${i+1}</span><span>${esc(ch)}</span></div>`).join('')}</div>` : ''}
+      ${plan.validation ? `<div class="pd-marketing-section"><div class="pd-marketing-label">Validation Criteria</div><div class="pd-marketing-body">${esc(plan.validation)}</div></div>` : ''}
+      ${plan.summary ? `<div class="pd-summary-card"><strong>Summary:</strong> ${esc(plan.summary)}</div>` : ''}
+      ${plan.landingPageUrl ? `<div style="margin-top:14px"><a href="${plan.landingPageUrl}" target="_blank" class="pd-btn secondary">View Landing Page</a></div>` : ''}
+      <details style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px">
+        <summary style="cursor:pointer;color:var(--muted);font-size:0.8em;font-weight:600">Full Report</summary>
+        <pre class="pd-pre" style="margin-top:10px">${esc(plan.raw)}</pre>
+      </details>`;
+    el.dataset.loaded = '1';
+  } catch (e) { el.innerHTML = '<p class="muted">Failed to load.</p>'; }
+}
+
+async function loadPdLandingPage(date) {
+  const el = document.getElementById(`pd-${date}-landingPage`);
+  if (!el || el.dataset.loaded) return;
+  try {
+    const dayRes = await fetch(`/api/pipeline/${date}`);
+    const day = await dayRes.json();
+    const slug = day.slug || (day.spec ? day.spec.slug : '');
+    const dir = day.landingPage && day.landingPage.dir ? day.landingPage.dir : `products/${date}-${slug}/landing`;
+
+    el.innerHTML = `
+      <div style="margin-bottom:14px;display:flex;gap:10px;align-items:center">
+        <a href="/${dir}/index.html" target="_blank" class="pd-btn secondary">Open in New Tab</a>
+      </div>
+      <iframe src="/${dir}/index.html" style="width:100%;height:500px;border:1px solid var(--border);border-radius:8px;background:#fff"></iframe>`;
+    el.dataset.loaded = '1';
+  } catch (e) { el.innerHTML = '<p class="muted">Failed to load.</p>'; }
+}
+
+async function loadPdContent(date) {
+  const el = document.getElementById(`pd-${date}-content`);
+  if (!el || el.dataset.loaded) return;
+  try {
+    const res = await fetch('/api/content');
+    const data = await res.json();
+    let build = data.builds ? data.builds.find(b => b.date === date) : null;
+
+    if (!build) {
+      // Fallback
+      try {
+        const dayRes = await fetch(`/api/pipeline/${date}`);
+        const day = await dayRes.json();
+        if (day && day.content && day.content.file) {
+          const fRes = await fetch(`/${day.content.file}`);
+          if (fRes.ok) { el.innerHTML = `<pre class="pd-pre">${esc(await fRes.text())}</pre>`; el.dataset.loaded='1'; return; }
+        }
+      } catch (e) {}
+      el.innerHTML = '<p class="muted">No content yet.</p>'; return;
+    }
+
+    el.innerHTML = `
+      <div class="pd-content-tabs">
+        ${build.files.map((f,i) => `<button class="pd-content-tab ${i===0?'active':''}" onclick="showPdCF('${date}',${i},this)">${esc(f.label)}</button>`).join('')}
+      </div>
+      ${build.files.map((f,i) => `<div class="pd-content-panel ${i===0?'active':''}" id="pd-cf-${date}-${i}"><pre class="pd-pre">${esc(f.content)}</pre></div>`).join('')}`;
+    el.dataset.loaded = '1';
+  } catch (e) { el.innerHTML = '<p class="muted">Failed to load.</p>'; }
+}
+
+function showPdCF(date, idx, btn) {
+  const el = document.getElementById(`pd-${date}-content`);
+  el.querySelectorAll('.pd-content-tab').forEach(t => t.classList.remove('active'));
+  el.querySelectorAll('.pd-content-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(`pd-cf-${date}-${idx}`).classList.add('active');
+}
+
+async function loadPdLogs(date) {
+  const el = document.getElementById(`pd-${date}-logs`);
+  if (!el) return;
+  try {
+    const dayRes = await fetch(`/api/pipeline/${date}`);
+    const day = await dayRes.json();
+    if (!day) { el.innerHTML = '<p class="muted">No logs.</p>'; return; }
+
+    const labels = {
+      content:`content-${date}`, marketingPlan:`marketing-plan-${date}`,
+      landingPage:`landing-${date}`, marketing:`marketing-${date}`,
+      debug:`debugger-${date}`, build:`coder-${date}`,
+      spec:`writer-${date}`, research:`market-research-${date}`, deploy:`deploy-${date}`
+    };
+
+    let html = '';
+    for (const step of STEPS) {
+      if (!day[step] || day[step].status === 'pending') continue;
+      const label = labels[step];
+      if (!label) continue;
+      try {
+        const r = await fetch(`/api/logs/${label}`);
+        const d = await r.json();
+        if (d.exists && d.log) {
+          const lines = d.log.split('\n').slice(-30).join('\n');
+          html += `<div style="margin-bottom:20px">
+            <div style="font-size:0.68em;text-transform:uppercase;letter-spacing:1px;color:var(--green);font-weight:600;margin-bottom:8px">${STEP_LABELS[step]} agent</div>
+            <pre class="pd-pre">${esc(lines)}</pre>
+          </div>`;
+        }
+      } catch (e) {}
+    }
+    el.innerHTML = html || '<p class="muted">No agent logs found.</p>';
+  } catch (e) { el.innerHTML = '<p class="muted">Failed to load.</p>'; }
+}
+
+// ===== ACTIONS =====
+async function approveDay(date) {
+  await fetch(`/api/pipeline/${date}/approve`, { method:'POST', headers:{'Content-Type':'application/json'} });
+  lastHash = ''; loadLive();
+}
+
+async function skipDay(date) {
+  await fetch(`/api/pipeline/${date}/skip`, { method:'POST', headers:{'Content-Type':'application/json'} });
+  lastHash = ''; loadLive();
+}
+
+async function submitFeedback(date) {
+  const input = document.getElementById('feedbackInput');
+  if (!input || !input.value.trim()) return;
+  await fetch(`/api/pipeline/${date}/feedback`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ feedback: input.value.trim() })
+  });
+  input.value = '';
+  input.placeholder = 'Feedback sent! Mamba will address it in the next review.';
+  lastHash = '';
+}
+
+async function iteratePause(date) {
+  await fetch(`/api/pipeline/${date}/iterate-pause`, { method:'POST', headers:{'Content-Type':'application/json'} });
+  lastHash = ''; loadLive();
+}
+
+async function iterateResume(date) {
+  await fetch(`/api/pipeline/${date}/iterate-resume`, { method:'POST', headers:{'Content-Type':'application/json'} });
+  lastHash = ''; loadLive();
+}
+
+async function launchAndTest(buildDir, date) {
+  const frame = document.getElementById('testProductFrame');
+  if (!frame) return;
+  frame.innerHTML = '<p class="muted" style="padding:12px">Starting product server...</p>';
+
+  try {
+    const res = await fetch(`/api/builds/${buildDir}/start`, { method:'POST', headers:{'Content-Type':'application/json'} });
+    const data = await res.json();
+    if (data.running && data.url) {
+      // Try common routes to find the product's main page
+      const tryUrls = [`${data.url}/dashboard`, `${data.url}/app`, `${data.url}/index.html`, data.url];
+      let bestUrl = data.url;
+      for (const u of tryUrls) {
+        try {
+          const probe = await fetch(u, { method: 'HEAD' });
+          if (probe.ok) { bestUrl = u; break; }
+        } catch (e) { /* skip */ }
+      }
+
+      frame.innerHTML = `
+        <div class="test-frame-header">
+          <span>Product running on port ${data.port}</span>
+          <div style="display:flex;gap:8px">
+            <a href="${bestUrl}" target="_blank" class="pd-btn secondary" style="font-size:0.75em;padding:4px 12px">Open in New Tab</a>
+            <button class="pd-btn danger" style="font-size:0.75em;padding:4px 12px" onclick="stopTestProduct('${buildDir}','${date}')">Stop</button>
+          </div>
+        </div>
+        <iframe src="${bestUrl}" class="test-iframe"></iframe>`;
+    } else {
+      frame.innerHTML = '<p class="muted" style="padding:12px">Failed to start. Check the debug report for issues.</p>';
+    }
+  } catch (e) {
+    frame.innerHTML = '<p class="muted" style="padding:12px">Failed to start product server.</p>';
+  }
+}
+
+async function stopTestProduct(buildDir, date) {
+  await fetch(`/api/builds/${buildDir}/stop`, { method:'POST', headers:{'Content-Type':'application/json'} });
+  const frame = document.getElementById('testProductFrame');
+  if (frame) frame.innerHTML = '';
+}
+
+async function rejectDeploy(date) {
+  // Reset debug so it can be re-reviewed after fixes
+  // For now just show a message — in future this could spawn a fix agent
+  const detail = document.getElementById('taskDetail');
+  if (detail) {
+    detail.innerHTML = `<div style="color:var(--yellow);margin:12px 0">Product rejected. The pipeline will stay paused here. You can manually fix issues and restart the debug step, or open the product detail to review.</div>
+      <a href="#" onclick="openProduct('${date}');return false" class="pd-btn secondary">View Product Details</a>`;
+  }
+}
+
+async function launchProduct(buildDir, date) {
+  try {
+    const res = await fetch(`/api/builds/${buildDir}/start`, { method:'POST', headers:{'Content-Type':'application/json'} });
+    const data = await res.json();
+    const el = document.getElementById(`pd-actions-${date}`);
+    if (data.running && data.url && el) {
+      // Find the right URL (some products serve on /dashboard, /app, etc.)
+      const tryUrls = [`${data.url}/dashboard`, `${data.url}/app`, `${data.url}/index.html`, data.url];
+      let bestUrl = data.url;
+      for (const u of tryUrls) {
+        try { const p = await fetch(u, {method:'HEAD'}); if (p.ok) { bestUrl = u; break; } } catch(e) {}
+      }
+      el.innerHTML = `<a href="${bestUrl}" target="_blank" class="pd-btn primary">Open (port ${data.port})</a>
+        <button class="pd-btn danger" onclick="stopProduct('${buildDir}','${date}')">Stop</button>`;
+    }
+  } catch (e) {}
+}
+
+async function stopProduct(buildDir, date) {
+  await fetch(`/api/builds/${buildDir}/stop`, { method:'POST', headers:{'Content-Type':'application/json'} });
+  loadProductDetail(date);
+}
+
+// ===== INIT =====
 document.addEventListener('DOMContentLoaded', () => {
-  updateTime();
-  refreshDashboard();
-  
-  // Update time every second
-  setInterval(updateTime, 1000);
-  
-  // Refresh data every 30 seconds
-  setInterval(refreshDashboard, 30000);
+  loadLive();
+  setInterval(loadLive, 3000);
 });

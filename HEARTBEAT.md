@@ -25,6 +25,29 @@ openclaw agent \
 
 ---
 
+## Market Research (Daily — AUTO-TRIGGERED by Dashboard Server)
+
+**Research spawns automatically. No manual action needed.**
+
+The dashboard server (`dashboard/server.js`) checks every 30 minutes:
+- Does `research/YYYY-MM-DD-pain-points.md` exist?
+- Is a researcher agent already running?
+- Is it between 6 AM - 10 PM?
+
+If no report exists and no agent is running, it auto-spawns the Market Researcher.
+
+**Mamba's role — review results:**
+1. When research completes, read the report for today's top recommendation
+2. Any composite score >7/10? Flag for Michael.
+3. Log patterns to `.learnings/LEARNINGS.md`
+
+**Weekly rollup (every 7 days):**
+- Review all research files from the past week
+- Identify recurring themes across days
+- Write top 3 overall opportunities to `research/weekly-rollup.md`
+
+---
+
 ## Learning Review (Every 2-3 days)
 
 When triggered, review the self-improvement system:

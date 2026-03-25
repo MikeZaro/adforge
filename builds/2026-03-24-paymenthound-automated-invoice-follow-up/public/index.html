@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PaymentHound - Invoice Follow-Up</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🐕 PaymentHound</h1>
+      <p class="tagline">Automated invoice follow-up that chases late payments so you don't have to.</p>
+    </header>
+
+    <!-- Summary Stats -->
+    <div class="summary">
+      <div class="stat">
+        <span class="stat-value" id="totalOutstanding">$0.00</span>
+        <span class="stat-label">Total Outstanding</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="overdueCount">0</span>
+        <span class="stat-label">Overdue</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="pendingCount">0</span>
+        <span class="stat-label">Pending</span>
+      </div>
+    </div>
+
+    <!-- Add Invoice Form -->
+    <section class="card">
+      <h2>Add Invoice</h2>
+      <form id="invoiceForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="clientName">Client Name</label>
+            <input type="text" id="clientName" name="clientName" required placeholder="Acme Corp">
+          </div>
+          <div class="form-group">
+            <label for="clientEmail">Client Email</label>
+            <input type="email" id="clientEmail" name="clientEmail" required placeholder="billing@acme.com">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="invoiceNumber">Invoice Number</label>
+            <input type="text" id="invoiceNumber" name="invoiceNumber" required placeholder="INV-001">
+          </div>
+          <div class="form-group">
+            <label for="amount">Amount ($)</label>
+            <input type="number" id="amount" name="amount" step="0.01" min="0.01" required placeholder="2500.00">
+          </div>
+          <div class="form-group">
+            <label for="dueDate">Due Date</label>
+            <input type="date" id="dueDate" name="dueDate" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Add Invoice</button>
+      </form>
+    </section>
+
+    <!-- Invoice Lists -->
+    <section class="card">
+      <h2>📍 Pending</h2>
+      <p class="section-desc">Invoices not yet due</p>
+      <div id="pendingInvoices" class="invoice-list">
+        <p class="empty-state">No pending invoices</p>
+      </div>
+    </section>
+
+    <section class="card overdue-section">
+      <h2>🚨 Overdue</h2>
+      <p class="section-desc">Invoices past their due date</p>
+      <div id="overdueInvoices" class="invoice-list">
+        <p class="empty-state">No overdue invoices</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>✅ Paid</h2>
+      <p class="section-desc">Completed invoices</p>
+      <div id="paidInvoices" class="invoice-list">
+        <p class="empty-state">No paid invoices</p>
+      </div>
+    </section>
+
+    <!-- Settings Section -->
+    <section class="card">
+      <h2>⚙️ Email Settings</h2>
+      <form id="settingsForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="fromName">Your Name</label>
+            <input type="text" id="fromName" name="fromName" required placeholder="John Doe">
+          </div>
+          <div class="form-group">
+            <label for="fromEmail">Your Email</label>
+            <input type="email" id="fromEmail" name="fromEmail" required placeholder="john@freelancer.com">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-secondary">Save Settings</button>
+      </form>
+    </section>
+
+    <!-- Dev Tools -->
+    <section class="card dev-tools">
+      <h2>🔧 Dev Tools</h2>
+      <button id="triggerReminders" class="btn btn-warning">Trigger Reminders Now</button>
+      <span id="reminderStatus" class="status-text"></span>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

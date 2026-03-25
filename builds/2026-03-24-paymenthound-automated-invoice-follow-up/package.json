@@ -1,0 +1,27 @@
+{
+  "name": "paymenthound",
+  "version": "1.0.0",
+  "description": "Automated invoice follow-up that chases late payments so you don't have to",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "keywords": [
+    "invoice",
+    "payments",
+    "freelancer",
+    "reminders",
+    "automation"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "11.7.0",
+    "cors": "2.8.5",
+    "dotenv": "16.4.7",
+    "express": "4.21.2",
+    "node-cron": "3.0.3",
+    "resend": "4.1.2"
+  }
+}
