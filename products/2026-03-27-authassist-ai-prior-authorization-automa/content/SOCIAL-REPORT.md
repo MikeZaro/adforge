@@ -501,3 +501,213 @@ Require stack:
 - C:\Users\zarom\adforge\services\pipeline\pipelineService.js
 - C:\Users\zarom\adforge\dashboard\server.js
 
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T19:28:52.393Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T19:30:39.738Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T19:30:58.999Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T19:34:00.081Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T19:37:00.077Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T19:40:00.088Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T19:43:00.100Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T19:46:00.101Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T19:49:00.101Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T19:52:00.114Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T19:55:00.115Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T19:58:00.125Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T20:01:00.140Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T20:04:00.150Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: AuthAssist — AI Prior Authorization Automation for Medical Practices
+
+**Last updated:** 2026-03-27T20:07:00.176Z
+**Posts scheduled:** 8
+**Posts completed:** 0
+
+## twitter — launch-thread
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+

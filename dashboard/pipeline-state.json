@@ -180,7 +180,22 @@
     "monitor": {
       "status": "waiting",
       "signups": 0,
-      "threshold": 50
+      "threshold": 50,
+      "demandScore": 0,
+      "scoreBreakdown": {
+        "volume": 0,
+        "sourceQuality": 0,
+        "conversion": 0,
+        "replyRate": 0,
+        "pilotInterest": 0,
+        "bookedCalls": 0,
+        "feedbackEngagement": 0
+      },
+      "reviewReasons": [
+        "Signups: 0 (min: 10) — FAIL",
+        "Conversion rate: no page views yet — FAIL",
+        "High-intent responses: 0 (min: 3) — FAIL"
+      ]
     },
     "spec": {
       "status": "pending"

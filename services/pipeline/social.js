@@ -5,6 +5,11 @@ const { getPipelineDayState, savePipelineState } = require('./pipelineState');
 
 let socialConfig = null;
 
+function isSocialPostingEnabled() {
+  if (process.env.MAMBA_ENABLE_SOCIAL_POSTING === '1') return true;
+  return !!(socialConfig && socialConfig.posting_enabled === true);
+}
+
 function buildUtmUrl(baseUrl, platform, contentType, slug, sectionId) {
   if (!baseUrl) return baseUrl;
   const sep = baseUrl.includes('?') ? '&' : '?';
@@ -29,6 +34,7 @@ function loadSocialConfig() {
 }
 
 async function postToTwitter(tweets) {
+  if (!isSocialPostingEnabled()) return [];
   if (!socialConfig || !socialConfig.twitter || !socialConfig.twitter.api_key) return [];
 
   const { TwitterApi } = require('twitter-api-v2');
@@ -255,6 +261,14 @@ async function checkAndPostSocial(date, state) {
   if (!socialConfig) {
     dayState.socialPost.status = 'complete';
     return 'complete';
+  }
+
+  if (!isSocialPostingEnabled()) {
+    dayState.socialPost.status = 'paused';
+    if (!dayState.socialPost.note) {
+      dayState.socialPost.note = 'Social posting disabled. Set social-config.json posting_enabled=true or MAMBA_ENABLE_SOCIAL_POSTING=1.';
+    }
+    return 'paused';
   }
 
   const schedule = parseContentSchedule(contentDir);

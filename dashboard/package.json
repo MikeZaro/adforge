@@ -4,7 +4,9 @@
   "description": "Web dashboard for monitoring Mamba command center",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "set MAMBA_AUTOMATION=0&& node server.js",
+    "start:ui": "set MAMBA_AUTOMATION=0&& node server.js",
+    "start:embedded": "set MAMBA_AUTOMATION=1&& node server.js",
     "dev": "node server.js"
   },
   "dependencies": {

@@ -16,6 +16,7 @@ const { spawnAgent } = require('../services/agents/agentService');
 const { checkPipeline, runSelfImprovement } = require('../services/pipeline/pipelineService');
 const { recordError } = require('../services/selfmod/errorTracker');
 const { checkPostRestart } = require('../services/selfmod/selfPatcher');
+const { logRuntimeDiagnostics } = require('../services/integrations/runtimeDiagnostics');
 
 // --- Error tracking: wrap console.error to feed the anomaly detector ---
 const _origError = console.error;
@@ -47,6 +48,7 @@ const stripeRoutes = require('./routes/stripe');
 const selfmodRoutes = require('./routes/selfmod');
 const feedbackRoutes = require('./routes/feedback');
 const distributionRoutes = require('./routes/distribution');
+const companyRoutes = require('./routes/company');
 
 // Init routes that need service dependencies
 const services = {
@@ -73,6 +75,7 @@ app.use(stripeRoutes);
 app.use(selfmodRoutes);
 app.use(feedbackRoutes);
 app.use(distributionRoutes);
+app.use(companyRoutes);
 
 // Serve widget/telemetry scripts for cross-origin loading by deployed products
 app.use('/static', (req, res, next) => {
@@ -82,6 +85,8 @@ app.use('/static', (req, res, next) => {
 
 // --- Startup ---
 async function start() {
+  const automationEnabled = process.env.MAMBA_AUTOMATION === '1';
+
   // Initialize integrations (graceful fallback)
   initEmail();
   initSheets();
@@ -93,23 +98,26 @@ async function start() {
   // Check if recovering from a self-patch restart
   try { checkPostRestart(); } catch (e) { /* non-critical */ }
 
-  // Run initial pipeline check
-  try {
-    await checkPipeline();
-  } catch (err) {
-    console.error('[startup] Initial pipeline check failed:', err.message);
-  }
+  if (automationEnabled) {
+    // Run initial pipeline check
+    try {
+      await checkPipeline();
+    } catch (err) {
+      console.error('[startup] Initial pipeline check failed:', err.message);
+    }
 
-  // Start background scheduler
-  const { startScheduler } = require('../scheduler/index');
-  startScheduler(services);
+    // Start background scheduler
+    const { startScheduler } = require('../scheduler/index');
+    startScheduler(services);
+  }
 
   // Listen
   app.listen(PORT, () => {
     console.log(`\n=== MAMBA DASHBOARD ===`);
     console.log(`  http://localhost:${PORT}`);
-    console.log(`  Pipeline: enabled (checks every 3 min, 6AM-10PM)`);
+    console.log(`  Pipeline: ${automationEnabled ? 'enabled (embedded mode)' : 'disabled (UI-only mode)'}`);
     console.log(`  Research → Spec → Build+Research → Debug (fully autonomous)`);
+    logRuntimeDiagnostics(console);
     console.log(`API endpoints:`);
     console.log(`  GET  /api/status - System status`);
     console.log(`  GET  /api/pipeline - Pipeline progress`);

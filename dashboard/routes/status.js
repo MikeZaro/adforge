@@ -2,6 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const { loadPipelineState, getLastPipelineCheck } = require('../../services/pipeline/pipelineState');
+const { WORKER_STATUS_FILE } = require('../../shared/paths');
 
 const BASE_DIR = path.join(__dirname, '..', '..');
 
@@ -17,6 +18,17 @@ router.get('/api/status', (req, res) => {
     const today = new Date().toISOString().split('T')[0];
     const pipelineState = loadPipelineState();
     const dayPipeline = pipelineState[today] || null;
+    let worker = { status: 'unknown', online: false };
+    if (fs.existsSync(WORKER_STATUS_FILE)) {
+      try {
+        const workerData = JSON.parse(fs.readFileSync(WORKER_STATUS_FILE, 'utf8'));
+        const updatedAt = workerData.updatedAt ? new Date(workerData.updatedAt).getTime() : 0;
+        worker = {
+          ...workerData,
+          online: !!updatedAt && (Date.now() - updatedAt < 90000)
+        };
+      } catch (e) { /* ignore */ }
+    }
 
     res.json({
       status: 'online',
@@ -24,7 +36,8 @@ router.get('/api/status', (req, res) => {
       exists: exists,
       message: exists ? 'Mamba is operational' : 'Mamba configuration missing',
       pipeline: dayPipeline,
-      lastPipelineCheck: getLastPipelineCheck()
+      lastPipelineCheck: getLastPipelineCheck(),
+      worker
     });
   } catch (error) {
     res.json({ status: 'error', message: error.message });

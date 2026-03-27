@@ -1,4 +1,15 @@
 {
+  "private": true,
+  "scripts": {
+    "dashboard:start": "npm --prefix dashboard start",
+    "dashboard:start:ui": "npm --prefix dashboard run start:ui",
+    "dashboard:start:embedded": "npm --prefix dashboard run start:embedded",
+    "dashboard:install": "npm --prefix dashboard install",
+    "proxy:start": "npm --prefix services/proxy start",
+    "proxy:install": "npm --prefix services/proxy install",
+    "worker:start": "node worker/index.js",
+    "runtime:check": "node -e \"require('./services/integrations/runtimeDiagnostics').logRuntimeDiagnostics()\""
+  },
   "dependencies": {
     "imap": "^0.8.19"
   }

@@ -11,6 +11,122 @@ const { spawnAgent } = require('../agents/agentService');
 const { updateAgentStatus } = require('../agents/agentState');
 const { getPipelineDayState, savePipelineState } = require('./pipelineState');
 const { getEmailConfig } = require('../integrations/emailService');
+
+function ensureDir(dirPath) {
+  if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
+}
+
+function safeWriteJson(filePath, data) {
+  ensureDir(path.dirname(filePath));
+  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+}
+
+function snapshotBuildFiles(buildDir) {
+  const snapshot = {};
+  const walk = (dir, prefix = '') => {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (['node_modules', '.git', 'package-lock.json', 'TEST-RESULTS.json'].includes(entry.name)) continue;
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, rel);
+      else if (/\.(js|ts|jsx|tsx|json|html|css|env|md|txt|ya?ml)$/.test(entry.name)) {
+        snapshot[rel] = fs.readFileSync(full, 'utf8');
+      }
+    }
+  };
+  walk(buildDir);
+  return snapshot;
+}
+
+function restoreBuildSnapshot(buildDir, snapshot) {
+  if (!snapshot) return;
+  const expected = new Set(Object.keys(snapshot));
+
+  const walk = (dir, prefix = '') => {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (['node_modules', '.git', 'package-lock.json', 'TEST-RESULTS.json'].includes(entry.name)) continue;
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full, rel);
+        try {
+          if (fs.readdirSync(full).length === 0) fs.rmdirSync(full);
+        } catch (e) {}
+      } else if (!expected.has(rel) && /\.(js|ts|jsx|tsx|json|html|css|env|md|txt|ya?ml)$/.test(entry.name)) {
+        fs.unlinkSync(full);
+      }
+    }
+  };
+
+  walk(buildDir);
+
+  for (const [rel, content] of Object.entries(snapshot)) {
+    const full = path.join(buildDir, rel);
+    ensureDir(path.dirname(full));
+    fs.writeFileSync(full, content, 'utf8');
+  }
+}
+
+function saveIterationSnapshot(buildDir, iter) {
+  safeWriteJson(path.join(buildDir, '.mamba-iteration-snapshot.json'), {
+    iteration: iter.iteration,
+    capturedAt: new Date().toISOString(),
+    files: snapshotBuildFiles(buildDir)
+  });
+}
+
+function restoreIterationSnapshot(buildDir) {
+  const file = path.join(buildDir, '.mamba-iteration-snapshot.json');
+  if (!fs.existsSync(file)) return false;
+  try {
+    const snapshot = JSON.parse(fs.readFileSync(file, 'utf8'));
+    restoreBuildSnapshot(buildDir, snapshot.files || {});
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function getDeployReportPaths(buildDir) {
+  return {
+    report: path.join(buildDir, 'DEPLOY-REPORT.md'),
+    meta: path.join(buildDir, 'DEPLOY-META.json')
+  };
+}
+
+function writeDeployArtifacts(buildDir, productName, payload) {
+  const { report, meta } = getDeployReportPaths(buildDir);
+  const notes = (payload.notes || []).map((note) => `- ${note}`).join('\n');
+  fs.writeFileSync(report, `# Deploy Report: ${productName}
+
+## Platform
+Render (Web Service)
+
+## Live URL
+${payload.liveUrl}
+
+## GitHub Repo
+${payload.githubRepo}
+
+## Status
+${payload.statusText}
+
+## Notes
+${notes}
+`, 'utf8');
+  safeWriteJson(meta, payload);
+}
+
+async function runCommand(cmd, options = {}) {
+  try {
+    const result = await execPromise(cmd, options);
+    return { ok: true, stdout: result.stdout || '', stderr: result.stderr || '' };
+  } catch (e) {
+    return { ok: false, stdout: e.stdout || '', stderr: e.stderr || '', error: e };
+  }
+}
 const { getChannelIntelligence } = require('./channelScoring');
 const { getMessageIntelligence } = require('./messageBank');
 
@@ -734,7 +850,7 @@ async function checkAndSpawnDeploy(today, state) {
   if (!slug) return 'skip';
 
   const buildDir = path.join(BASE_DIR, 'builds', `${today}-${slug}`);
-  const deployReport = path.join(buildDir, 'DEPLOY-REPORT.md');
+  const { report: deployReport, meta: deployMeta } = getDeployReportPaths(buildDir);
 
   if (fs.existsSync(deployReport)) {
     const content = fs.readFileSync(deployReport, 'utf8');
@@ -743,6 +859,12 @@ async function checkAndSpawnDeploy(today, state) {
       dayState.deploy.file = `builds/${today}-${slug}/DEPLOY-REPORT.md`;
       const urlMatch = content.match(/Live URL[:\s]*\n\s*(https?:\/\/[^\s]+)/i);
       if (urlMatch) dayState.deploy.liveUrl = urlMatch[1];
+      if (fs.existsSync(deployMeta)) {
+        try {
+          const meta = JSON.parse(fs.readFileSync(deployMeta, 'utf8'));
+          if (meta.githubRepo) dayState.deploy.githubRepo = meta.githubRepo;
+        } catch (e) {}
+      }
       return 'complete';
     }
   }
@@ -798,20 +920,31 @@ async function checkAndSpawnDeploy(today, state) {
       `curl -s --ssl-no-revoke -X POST -H "Authorization: Bearer ${ghToken}" -H "Accept: application/vnd.github+json" https://api.github.com/user/repos -d "{\\"name\\":\\"${repoName}\\",\\"private\\":false,\\"auto_init\\":false}"`
     );
     const repoData = JSON.parse(createRepoRes.stdout);
+    const repoAlreadyExists = Array.isArray(repoData.errors)
+      && repoData.errors.some((err) => String(err.message || '').toLowerCase().includes('name already exists on this account'));
+    if (!repoData.clone_url && !repoData.full_name && repoData.errors && !repoAlreadyExists) {
+      throw new Error(`GitHub repo creation failed: ${JSON.stringify(repoData.errors)}`);
+    }
     const repoUrl = repoData.clone_url || `https://github.com/${ghUser}/${repoName}.git`;
     console.log(`[deploy] GitHub repo: ${repoUrl}`);
 
     // 4. Init git, add, commit, push
     const cmds = [
-      `cd "${buildDir.replace(/\\/g, '/')}" && git init`,
-      `cd "${buildDir.replace(/\\/g, '/')}" && git add -A`,
-      `cd "${buildDir.replace(/\\/g, '/')}" && git commit -m "Initial deploy from Mamba pipeline"`,
-      `cd "${buildDir.replace(/\\/g, '/')}" && git remote add origin https://${ghUser}:${ghToken}@github.com/${ghUser}/${repoName}.git`,
-      `cd "${buildDir.replace(/\\/g, '/')}" && git push -u origin main || git push -u origin master`
+      `git init`,
+      `git add -A`,
+      `git commit -m "Initial deploy from Mamba pipeline"`,
+      `git branch -M main`,
+      `git remote remove origin`,
+      `git remote add origin https://${ghUser}:${ghToken}@github.com/${ghUser}/${repoName}.git`,
+      `git push -u origin main`
     ];
 
     for (const cmd of cmds) {
-      try { await execPromise(cmd); } catch (e) { console.log(`[deploy] git: ${e.message.substring(0, 100)}`); }
+      const res = await runCommand(cmd, { cwd: buildDir, timeout: 60000 });
+      const remoteRemoveNoop = cmd === 'git remote remove origin' && !res.ok;
+      if (!res.ok && !remoteRemoveNoop) {
+        throw new Error(`Git command failed: ${cmd}\n${(res.stderr || res.stdout || res.error.message).trim().slice(0, 500)}`);
+      }
     }
     console.log(`[deploy] Code pushed to GitHub`);
 
@@ -839,14 +972,20 @@ async function checkAndSpawnDeploy(today, state) {
     );
 
     let liveUrl = `https://${repoName}.onrender.com`;
+    let renderData = null;
     try {
-      const renderData = JSON.parse(renderRes.stdout);
+      renderData = JSON.parse(renderRes.stdout);
+      const renderError = renderData.message || renderData.error;
+      const renderAlreadyExists = String(renderError || '').toLowerCase().includes('already exists');
+      if (renderError && !renderAlreadyExists) {
+        throw new Error(renderError);
+      }
       if (renderData.service && renderData.service.serviceDetails && renderData.service.serviceDetails.url) {
         liveUrl = renderData.service.serviceDetails.url;
       }
       console.log(`[deploy] Render service created: ${liveUrl}`);
     } catch (e) {
-      console.log(`[deploy] Render response: ${renderRes.stdout.substring(0, 200)}`);
+      throw new Error(`Render service creation failed: ${e.message}. Response: ${renderRes.stdout.substring(0, 300)}`);
     }
 
     // 6. Write deploy report
@@ -869,7 +1008,18 @@ Deployed successfully. Render will auto-build from the GitHub repo.
 - Auto-deploy enabled — push to main to redeploy
 - Free tier — may spin down after inactivity
 `;
-    fs.writeFileSync(deployReport, report, 'utf8');
+    writeDeployArtifacts(buildDir, productName, {
+      liveUrl,
+      githubRepo: `https://github.com/${ghUser}/${repoName}`,
+      statusText: 'Deployed successfully. Render will auto-build from the GitHub repo.',
+      notes: [
+        'render.yaml auto-generated',
+        'Auto-deploy enabled - push to main to redeploy',
+        'Free tier - may spin down after inactivity'
+      ],
+      renderServiceId: renderData && renderData.service ? renderData.service.id : null,
+      createdAt: new Date().toISOString()
+    });
 
     dayState.deploy.status = 'complete';
     dayState.deploy.liveUrl = liveUrl;
@@ -881,6 +1031,7 @@ Deployed successfully. Render will auto-build from the GitHub repo.
   } catch (e) {
     console.error(`[deploy] Failed for ${today}:`, e.message);
     dayState.deploy.status = 'failed';
+    dayState.deploy.error = e.message;
     return 'failed';
   }
 }
@@ -1033,6 +1184,7 @@ Go.`;
     const toFix = actionable.length > 0 ? actionable : improvements;
 
     iter.currentImprovement = toFix.map((imp, i) => `${i + 1}. ${imp}`).join('\n');
+    saveIterationSnapshot(buildDir, iter);
     console.log(`[iterate] ${today}: ${toFix.length} improvements found, fixing all at once`);
 
     // Spawn improve agent (local walkDir with custom filter excluding REVIEW-REPORT.md)
@@ -1119,7 +1271,8 @@ Go.`;
       if (iter.fixAttempts > 3) {
         // Give up on this improvement, revert and move on
         console.log(`[iterate] ${today}: Fix attempts exhausted, skipping this improvement`);
-        try { execSync('git checkout .', { cwd: buildDir, stdio: 'ignore' }); } catch (e2) {}
+        const restored = restoreIterationSnapshot(buildDir);
+        if (!restored) console.log(`[iterate] ${today}: No snapshot available to restore`);
         iter.status = 'review_next';
         iter.iteration++;
         savePipelineState(state);

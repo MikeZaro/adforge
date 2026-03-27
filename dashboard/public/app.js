@@ -1,5 +1,6 @@
 // ===== STATE =====
 let lastHash = '';
+let companyHash = '';
 let currentProductDate = null;
 let knownAgents = {};  // track which agents we've rendered
 
@@ -66,6 +67,15 @@ function getProductStatus(day) {
   return { label: 'Pending', cls: 'pending' };
 }
 
+function activeTabId() {
+  const active = document.querySelector('.sidebar-tabs .tab.active');
+  return active ? active.dataset.tab : 'live';
+}
+
+function fmtMoney(amount) {
+  return `$${Number(amount || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+}
+
 // ===== TAB SWITCHING =====
 function switchTab(tabId) {
   document.querySelectorAll('.sidebar-tabs .tab').forEach(t => t.classList.remove('active'));
@@ -73,6 +83,7 @@ function switchTab(tabId) {
   const btn = document.querySelector(`[data-tab="${tabId}"]`);
   if (btn) btn.classList.add('active');
   document.getElementById(`tab-${tabId}`).classList.add('active');
+  if (tabId === 'company') loadCompanyPanel();
   if (tabId === 'products') loadProductsPage();
   if (tabId === 'skills') loadSkillsPage();
   if (tabId === 'distribution') loadDistributionPage();
@@ -112,7 +123,11 @@ async function loadLive(forceRender) {
     // Sidebar status
     const dot = document.getElementById('statusDot');
     const stxt = document.getElementById('sidebarStatus');
-    if (status.status === 'online') { dot.classList.add('online'); stxt.textContent = 'Online'; }
+    if (status.status === 'online') {
+      dot.classList.add('online');
+      const workerOnline = status.worker && status.worker.online;
+      stxt.textContent = workerOnline ? 'Online + Worker' : 'Online (UI only)';
+    }
     else { dot.classList.remove('online'); stxt.textContent = 'Offline'; }
 
     // Top bar status
@@ -125,7 +140,8 @@ async function loadLive(forceRender) {
       label.textContent = runningAgent ? `${AGENT_NAMES[runningAgent[0]] || runningAgent[0]} working...` : 'Working...';
     } else {
       statusDot.classList.remove('active');
-      label.textContent = 'Idle';
+      const workerOnline = status.worker && status.worker.online;
+      label.textContent = workerOnline ? 'Worker running' : 'Idle';
     }
 
     if (changed) {
@@ -1443,6 +1459,204 @@ async function refreshDistribution() {
   }
 }
 
+// ===== COMPANY =====
+async function loadCompanyPanel(forceRender) {
+  const el = document.getElementById('companyPage');
+  if (!el) return;
+
+  try {
+    const res = await fetch('/api/company-overview');
+    const data = await res.json();
+    const hash = JSON.stringify(data);
+    if (!forceRender && hash === companyHash) return;
+    companyHash = hash;
+    renderCompanyPanel(el, data);
+  } catch (e) {
+    el.innerHTML = '<p class="muted">Failed to load company overview</p>';
+  }
+}
+
+function renderCompanyPanel(el, data) {
+  const products = data.products || [];
+  el.innerHTML = `
+    <div class="cp-page">
+      <div class="cp-title">Company Control Panel</div>
+      <div class="card">${renderCompanySummary(data)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Pipeline Status</span></div>${renderCpPipeline(products)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Signups by Source</span></div>${renderCpSignups(products)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Validation Scoreboard</span></div>${renderCpValidation(products)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Build Health</span></div>${renderCpBuildHealth(products)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Deployments</span></div>${renderCpDeploy(products)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Revenue & Pilots</span></div>${renderCpRevenue(data)}</div>
+    </div>
+  `;
+}
+
+function renderCompanySummary(data) {
+  const totals = data.totals || {};
+  const revenue = totals.revenue || {};
+  const items = [
+    ['Products', totals.products || 0],
+    ['Deployed', totals.deployed || 0],
+    ['Validating', totals.validating || 0],
+    ['Signups', totals.signups || 0],
+    ['MRR', fmtMoney(revenue.mrr || 0)],
+    ['Pilots', totals.pilotInterests || 0]
+  ];
+
+  return `<div class="company-summary" style="padding:16px">${items.map(([label, value]) => `
+    <div class="cp-stat">
+      <div class="cp-stat-value">${esc(String(value))}</div>
+      <div class="cp-stat-label">${esc(label)}</div>
+    </div>
+  `).join('')}</div>`;
+}
+
+function renderCpPipeline(products) {
+  return `
+    <div class="cp-table-wrap">
+      <table class="cp-table">
+        <thead><tr><th>Product</th><th>Pipeline</th><th>Progress</th><th>Status</th></tr></thead>
+        <tbody>${products.map(product => `
+          <tr>
+            <td><a class="cp-link" onclick="openProduct('${product.date}')">${esc(product.name)}</a></td>
+            <td><div class="cp-pips">${(product.steps || []).map(step => `<span class="cp-pip ${esc(step.status)}"></span>`).join('')}</div></td>
+            <td>${product.progress}/${product.progressTotal}</td>
+            <td><span class="cp-badge ${esc(product.status)}">${esc(product.currentStep)}</span></td>
+          </tr>
+        `).join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderCpSignups(products) {
+  const totals = { organic: 0, social: 0, referral: 0, direct: 0, email: 0, paid: 0, unknown: 0 };
+  products.forEach(product => {
+    Object.entries(product.sourceCounts || {}).forEach(([key, value]) => {
+      totals[key] = (totals[key] || 0) + value;
+    });
+  });
+
+  const max = Math.max(1, ...Object.values(totals));
+  const rows = Object.entries(totals).filter(([, value]) => value > 0);
+
+  return `
+    <div style="padding:16px;display:grid;gap:16px">
+      <div class="cp-source-list">${rows.length ? rows.map(([key, value]) => `
+        <div class="cp-source-row">
+          <div class="cp-source-label">${esc(key)}</div>
+          <div class="cp-bar-track"><div class="cp-bar-fill ${esc(key)}" style="width:${(value / max) * 100}%"></div></div>
+          <div class="cp-source-value">${value}</div>
+        </div>
+      `).join('') : '<div class="cp-empty">No signup attribution data yet.</div>'}</div>
+      <div class="cp-table-wrap">
+        <table class="cp-table">
+          <thead><tr><th>Product</th><th>Organic</th><th>Social</th><th>Direct</th><th>Paid</th><th>Total</th></tr></thead>
+          <tbody>${products.map(product => `
+            <tr>
+              <td><a class="cp-link" onclick="openProduct('${product.date}')">${esc(product.name)}</a></td>
+              <td>${product.sourceCounts.organic || 0}</td>
+              <td>${product.sourceCounts.social || 0}</td>
+              <td>${product.sourceCounts.direct || 0}</td>
+              <td>${product.sourceCounts.paid || 0}</td>
+              <td>${product.signups || 0}</td>
+            </tr>
+          `).join('')}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderCpValidation(products) {
+  const ranked = [...products].sort((a, b) => (b.topScore || 0) - (a.topScore || 0));
+  return `
+    <div class="cp-table-wrap">
+      <table class="cp-table">
+        <thead><tr><th>Product</th><th>Research</th><th>Demand</th><th>Signals</th></tr></thead>
+        <tbody>${ranked.map(product => `
+          <tr>
+            <td><a class="cp-link" onclick="openProduct('${product.date}')">${esc(product.name)}</a></td>
+            <td class="cp-score-cell">${renderCpScoreBar(product.topScore || 0, 10)}</td>
+            <td class="cp-score-cell">${renderCpScoreBar(product.demandScore || 0, 100)}</td>
+            <td><div class="cp-signals"><span>${product.signups} signups</span><span>${product.pilotInterests} pilots</span><span>${product.bookedCalls} calls</span></div></td>
+          </tr>
+        `).join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderCpScoreBar(value, max) {
+  const ratio = max > 0 ? value / max : 0;
+  const cls = ratio >= 0.8 ? 'high' : (ratio >= 0.5 ? 'mid' : 'low');
+  return `
+    <div class="cp-score-line">
+      <div class="cp-score-bar"><div class="cp-score-fill ${cls}" style="width:${Math.max(0, Math.min(100, ratio * 100))}%"></div></div>
+      <div class="cp-score-num">${max === 10 ? value.toFixed(1) : Math.round(value)}</div>
+    </div>
+  `;
+}
+
+function renderCpBuildHealth(products) {
+  return `
+    <div class="cp-table-wrap">
+      <table class="cp-table">
+        <thead><tr><th>Product</th><th>Build</th><th>Debug</th><th>Iterate</th></tr></thead>
+        <tbody>${products.map(product => `
+          <tr>
+            <td><a class="cp-link" onclick="openProduct('${product.date}')">${esc(product.name)}</a></td>
+            <td><span class="cp-badge ${esc(product.buildStatus)}">${esc(product.buildStatus)}</span></td>
+            <td><span class="cp-badge ${esc((product.steps.find(s => s.key === 'debug') || {}).status || 'pending')}">${esc((product.steps.find(s => s.key === 'debug') || {}).status || 'pending')}</span></td>
+            <td><span class="cp-badge ${esc((product.steps.find(s => s.key === 'iterate') || {}).status || 'pending')}">${esc((product.steps.find(s => s.key === 'iterate') || {}).status || 'pending')}</span></td>
+          </tr>
+        `).join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderCpDeploy(products) {
+  const groups = {
+    deployed: products.filter(p => p.deployStatus === 'deployed'),
+    ready: products.filter(p => p.deployStatus === 'ready'),
+    pending: products.filter(p => !['deployed', 'ready'].includes(p.deployStatus))
+  };
+
+  return `
+    <div class="cp-deploy-grid" style="padding:16px">
+      ${['deployed', 'ready', 'pending'].map(key => `
+        <div class="cp-deploy-group">
+          <div class="cp-deploy-head ${key}">${key === 'deployed' ? 'Deployed' : key === 'ready' ? 'Ready To Deploy' : 'Not Yet Built'}</div>
+          ${groups[key].length ? groups[key].map(product => `
+            <div class="cp-deploy-item">
+              <div>
+                <a class="cp-link" onclick="openProduct('${product.date}')">${esc(product.name)}</a>
+                <div class="cp-deploy-meta">${product.liveUrl ? esc(product.liveUrl) : esc(product.currentStep)}</div>
+              </div>
+              <span class="cp-badge ${esc(product.deployStatus)}">${esc(product.deployStatus)}</span>
+            </div>
+          `).join('') : '<div class="cp-empty">None</div>'}
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderCpRevenue(data) {
+  const totals = data.totals || {};
+  const revenue = totals.revenue || {};
+  return `
+    <div style="padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
+      <div class="cp-stat"><div class="cp-stat-value">${fmtMoney(revenue.mrr || 0)}</div><div class="cp-stat-label">Monthly Recurring Revenue</div></div>
+      <div class="cp-stat"><div class="cp-stat-value">${revenue.count || 0}</div><div class="cp-stat-label">Subscriptions</div></div>
+      <div class="cp-stat"><div class="cp-stat-value">${totals.pilotInterests || 0}</div><div class="cp-stat-label">Pilot Interest</div></div>
+      <div class="cp-stat"><div class="cp-stat-value">${totals.bookedCalls || 0}</div><div class="cp-stat-label">Booked Calls</div></div>
+    </div>
+  `;
+}
+
 // ===== FEEDBACK TAB =====
 async function loadFeedbackPage() {
   const el = document.getElementById('feedbackPage');
@@ -1517,5 +1731,10 @@ async function loadFeedbackPage() {
 // ===== INIT =====
 document.addEventListener('DOMContentLoaded', () => {
   loadLive();
-  setInterval(loadLive, 3000);
+  setInterval(() => {
+    if (activeTabId() === 'live') loadLive();
+  }, 3000);
+  setInterval(() => {
+    if (activeTabId() === 'company') loadCompanyPanel();
+  }, 30000);
 });

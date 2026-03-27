@@ -16,6 +16,10 @@
             </div>
 
             <div class="sidebar-tabs">
+                <button class="tab" data-tab="company" onclick="switchTab('company')">
+                    <span class="tab-icon">C</span>
+                    <span>Company</span>
+                </button>
                 <button class="tab active" data-tab="live" onclick="switchTab('live')">
                     <span class="tab-icon">~</span>
                     <span>Live</span>
@@ -142,6 +146,11 @@
                     </div>
                 </div>
 
+            </div>
+
+            <!-- COMPANY TAB -->
+            <div class="tab-content" id="tab-company">
+                <div id="companyPage"><p class="muted">Loading company overview...</p></div>
             </div>
 
             <!-- PRODUCTS TAB -->
