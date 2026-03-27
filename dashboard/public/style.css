@@ -673,6 +673,8 @@ body {
 .cp-score-fill.low { background: var(--red); }
 .cp-score-num { font-family: 'SF Mono', 'Monaco', monospace; color: var(--text); font-size: 0.78rem; min-width: 32px; text-align: right; }
 .cp-signals { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.76rem; color: var(--muted); }
+.cp-priority-breakdown span { text-transform: capitalize; }
+.cp-recommendation { min-width: 240px; max-width: 360px; font-size: 0.78rem; line-height: 1.45; color: var(--text2); }
 .cp-deploy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .cp-deploy-group { background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
 .cp-deploy-head { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }

@@ -207,8 +207,92 @@ function getMessageIntelligence() {
   return text;
 }
 
+/**
+ * Suggest cross-platform adaptations of winning content.
+ * When a post wins big on one platform, suggest adapting it for others.
+ */
+function getCrossPollinationSuggestions() {
+  const state = loadPipelineState();
+  const suggestions = [];
+  const platformMap = { twitter: ['reddit', 'linkedin'], reddit: ['twitter', 'linkedin'], linkedin: ['twitter', 'reddit'] };
+
+  for (const [date, dayState] of Object.entries(state)) {
+    if (!dayState.slug) continue;
+    const engagement = loadEngagementData(dayState.slug, date);
+
+    // Find top performers per platform
+    const byPlatform = {};
+    for (const post of engagement) {
+      if (!post.platform) continue;
+      if (!byPlatform[post.platform]) byPlatform[post.platform] = [];
+      const m = post.metrics || {};
+      const totalEng = (m.likes || 0) + (m.retweets || 0) + (m.replies || 0) + (m.quotes || 0);
+      const impressions = m.impressions || 1;
+      byPlatform[post.platform].push({ ...post, totalEngagement: totalEng, engRate: totalEng / impressions });
+    }
+
+    for (const [platform, posts] of Object.entries(byPlatform)) {
+      const sorted = posts.sort((a, b) => b.engRate - a.engRate);
+      const topPost = sorted[0];
+      if (!topPost || topPost.engRate < 0.02) continue; // Only suggest if 2%+ engagement rate
+
+      const targets = platformMap[platform] || [];
+      // Check which platforms this content hasn't been posted to
+      const postedPlatforms = new Set(engagement.map(e => e.platform));
+      const unposted = targets.filter(t => !postedPlatforms.has(t));
+
+      for (const target of unposted) {
+        const angle = classifyAngle(topPost.section || '', '');
+        suggestions.push({
+          source: `${platform} "${topPost.section || topPost.postId}" (${angle}, ${(topPost.engRate * 100).toFixed(1)}% engagement)`,
+          target,
+          product: dayState.topProduct || dayState.slug,
+          date
+        });
+      }
+
+      // Also suggest for platforms where existing content underperforms
+      for (const target of targets.filter(t => postedPlatforms.has(t))) {
+        const targetPosts = byPlatform[target] || [];
+        const avgTargetEng = targetPosts.length > 0
+          ? targetPosts.reduce((s, p) => s + p.engRate, 0) / targetPosts.length
+          : 0;
+        if (topPost.engRate > avgTargetEng * 2) {
+          suggestions.push({
+            source: `${platform} "${topPost.section || topPost.postId}" (${(topPost.engRate * 100).toFixed(1)}% eng)`,
+            target,
+            reason: `current ${target} avg is ${(avgTargetEng * 100).toFixed(1)}% — adapt winning ${platform} content`,
+            product: dayState.topProduct || dayState.slug,
+            date
+          });
+        }
+      }
+    }
+  }
+
+  return suggestions;
+}
+
+/**
+ * Format cross-pollination suggestions for agent prompts.
+ */
+function getCrossPollinationIntelligence() {
+  const suggestions = getCrossPollinationSuggestions();
+  if (suggestions.length === 0) return '';
+
+  let text = 'CROSS-PLATFORM ADAPTATION SUGGESTIONS:\n';
+  for (const s of suggestions.slice(0, 5)) {
+    text += `- ${s.source} → adapt for ${s.target}`;
+    if (s.reason) text += ` (${s.reason})`;
+    text += '\n';
+  }
+  return text;
+}
+
 module.exports = {
   extractWinningMessages,
   getMessageIntelligence,
-  loadMessageBank
+  loadMessageBank,
+  getCrossPollinationSuggestions,
+  getCrossPollinationIntelligence
 };

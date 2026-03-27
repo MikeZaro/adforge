@@ -6,19 +6,128 @@ const execPromise = util.promisify(exec);
 
 const { BASE_DIR, TASKS_DIR } = require('../../shared/config');
 const { walkDir } = require('../../shared/fsUtils');
-const { parseTopPainPoint } = require('../../shared/parseUtils');
+const { parseTopPainPoint, parseResearchBrief, generateProductBrief } = require('../../shared/parseUtils');
 const { spawnAgent } = require('../agents/agentService');
 const { updateAgentStatus } = require('../agents/agentState');
 const { getPipelineDayState, savePipelineState } = require('./pipelineState');
 const { getEmailConfig } = require('../integrations/emailService');
+const { createSubscriptionProduct } = require('../integrations/stripeService');
+const { validateFactoryCompliance } = require('./factoryCompliance');
+const { getFeedbackSummary } = require('../feedback/feedbackStore');
+const { loadChannelScores } = require('./channelScoring');
 
 function ensureDir(dirPath) {
   if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
 }
 
+function escapeJsSingleQuoted(value) {
+  return String(value || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'");
+}
+
+function applyScaffoldPlaceholders(buildDir, replacements) {
+  const files = walkDir(buildDir, ['.html', '.js', '.css', '.json', '.md', '.example', '.env']);
+  for (const file of files) {
+    try {
+      const original = fs.readFileSync(file, 'utf8');
+      let next = original;
+      for (const [token, value] of Object.entries(replacements)) {
+        next = next.split(token).join(value);
+      }
+      if (next !== original) {
+        fs.writeFileSync(file, next, 'utf8');
+      }
+    } catch (e) {
+      console.warn(`[pipeline] Failed applying scaffold placeholders to ${file}: ${e.message}`);
+    }
+  }
+}
+
 function safeWriteJson(filePath, data) {
   ensureDir(path.dirname(filePath));
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+}
+
+function persistBillingMeta(today, slug, dayState, billingMeta) {
+  if (!slug || !billingMeta) return;
+  dayState.billing = {
+    ...(dayState.billing || {}),
+    ...billingMeta,
+    updatedAt: new Date().toISOString()
+  };
+
+  const targets = [
+    path.join(BASE_DIR, 'builds', `${today}-${slug}`, 'BILLING-META.json'),
+    path.join(BASE_DIR, 'products', `${today}-${slug}`, 'BILLING-META.json')
+  ];
+
+  for (const file of targets) {
+    try {
+      safeWriteJson(file, dayState.billing);
+    } catch (e) {}
+  }
+
+  const deployMetaPath = path.join(BASE_DIR, 'builds', `${today}-${slug}`, 'DEPLOY-META.json');
+  if (fs.existsSync(deployMetaPath)) {
+    try {
+      const deployMeta = JSON.parse(fs.readFileSync(deployMetaPath, 'utf8'));
+      deployMeta.billing = {
+        ...(deployMeta.billing || {}),
+        ...dayState.billing
+      };
+      safeWriteJson(deployMetaPath, deployMeta);
+    } catch (e) {}
+  }
+}
+
+function inferMonthlyPriceFromBrief(today, slug) {
+  const briefPath = path.join(BASE_DIR, 'products', `${today}-${slug}`, 'PRODUCT-BRIEF.md');
+  if (!fs.existsSync(briefPath)) return 99;
+
+  try {
+    const content = fs.readFileSync(briefPath, 'utf8');
+    const match = content.match(/\*\*Price Range:\*\*\s*\$?(\d+)(?:\s*[-–]\s*\$?(\d+))?/i);
+    if (!match) return 99;
+    const low = parseInt(match[1], 10);
+    const high = match[2] ? parseInt(match[2], 10) : low;
+    if (!Number.isFinite(low) || low <= 0) return 99;
+    if (!Number.isFinite(high) || high <= low) return low;
+    return low;
+  } catch (e) {
+    return 99;
+  }
+}
+
+async function ensureBillingForProduct(today, slug, productName, dayState) {
+  if (!slug) return dayState.billing || null;
+  if (dayState.billing && dayState.billing.stripeProductId && dayState.billing.stripePriceId) {
+    return dayState.billing;
+  }
+
+  const inferredPrice = inferMonthlyPriceFromBrief(today, slug);
+  const description = `${productName} subscription created by the Mamba product factory.`;
+  const created = await createSubscriptionProduct(
+    productName,
+    description,
+    Math.round(inferredPrice * 100),
+    { source: 'mamba-pipeline', productSlug: slug }
+  );
+
+  if (!created) return dayState.billing || null;
+
+  const billingMeta = {
+    slug,
+    stripeProductId: created.product.id,
+    stripePriceId: created.price.id,
+    monthlyPrice: inferredPrice,
+    currency: created.price.currency || 'usd',
+    source: 'mamba-pipeline',
+    createdAt: new Date().toISOString()
+  };
+  persistBillingMeta(today, slug, dayState, billingMeta);
+  console.log(`[billing] Created Stripe billing for ${slug}: ${created.product.id} / ${created.price.id}`);
+  return dayState.billing;
 }
 
 function snapshotBuildFiles(buildDir) {
@@ -99,6 +208,12 @@ function getDeployReportPaths(buildDir) {
 function writeDeployArtifacts(buildDir, productName, payload) {
   const { report, meta } = getDeployReportPaths(buildDir);
   const notes = (payload.notes || []).map((note) => `- ${note}`).join('\n');
+  const billingSection = payload.billing ? `
+## Billing
+- Stripe product: ${payload.billing.stripeProductId || 'n/a'}
+- Stripe price: ${payload.billing.stripePriceId || 'n/a'}
+- Monthly price: ${payload.billing.monthlyPrice ? `$${payload.billing.monthlyPrice}/mo` : 'n/a'}
+` : '';
   fs.writeFileSync(report, `# Deploy Report: ${productName}
 
 ## Platform
@@ -112,6 +227,7 @@ ${payload.githubRepo}
 
 ## Status
 ${payload.statusText}
+${billingSection}
 
 ## Notes
 ${notes}
@@ -130,6 +246,239 @@ async function runCommand(cmd, options = {}) {
 const { getChannelIntelligence } = require('./channelScoring');
 const { getMessageIntelligence } = require('./messageBank');
 
+function loadSupportRequestsForSlug(slug) {
+  const supportDir = path.join(BASE_DIR, 'dashboard', 'support');
+  if (!slug || !fs.existsSync(supportDir)) return [];
+  try {
+    return fs.readdirSync(supportDir)
+      .filter((name) => name.endsWith('.json'))
+      .map((name) => {
+        try {
+          return JSON.parse(fs.readFileSync(path.join(supportDir, name), 'utf8'));
+        } catch (e) {
+          return null;
+        }
+      })
+      .filter((entry) => entry && entry.slug === slug);
+  } catch (e) {
+    return [];
+  }
+}
+
+function buildPostLaunchContext(dayState, slug) {
+  const feedbackSummary = getFeedbackSummary(slug);
+  const supportRequests = loadSupportRequestsForSlug(slug);
+  const channelScores = loadChannelScores();
+  const relatedChannels = (channelScores.channels || []).filter((channel) =>
+    Array.isArray(channel.products) && channel.products.includes(slug)
+  );
+  const topChannels = relatedChannels
+    .sort((a, b) => (b.score || 0) - (a.score || 0))
+    .slice(0, 3)
+    .map((channel) => `- ${channel.platform} ${channel.contentType}: score ${channel.score}, conv ${channel.conversionRate}%`)
+    .join('\n') || '- No meaningful channel traction yet';
+
+  const unansweredSupport = supportRequests.filter((entry) => entry.status !== 'answered').length;
+  const bugCount = (feedbackSummary.byCategory && ((feedbackSummary.byCategory.bug || 0) + (feedbackSummary.byCategory.error || 0))) || 0;
+  const featureCount = (feedbackSummary.byCategory && (feedbackSummary.byCategory.feature_request || 0)) || 0;
+
+  const blockers = [];
+  if (unansweredSupport > 0) blockers.push(`${unansweredSupport} unanswered support requests`);
+  if (bugCount > 0) blockers.push(`${bugCount} bug/error feedback items`);
+  if (featureCount > 0) blockers.push(`${featureCount} feature requests`);
+  if (relatedChannels.length === 0) blockers.push('weak distribution traction');
+  const priorityRecommendation = dayState.iterate && dayState.iterate.priorityRecommendation
+    ? dayState.iterate.priorityRecommendation
+    : 'Monitor signals and improve the core experience based on real user friction.';
+  const priorityReasons = dayState.iterate && Array.isArray(dayState.iterate.priorityReasons)
+    ? dayState.iterate.priorityReasons
+    : [];
+  const priorityScore = dayState.iterate && typeof dayState.iterate.priorityScore === 'number'
+    ? dayState.iterate.priorityScore
+    : 0;
+
+  return [
+    '## POST-LAUNCH BUSINESS CONTEXT',
+    `- Iteration priority score: ${priorityScore}/100`,
+    `- Recommended action: ${priorityRecommendation}`,
+    `- Why now: ${priorityReasons.length ? priorityReasons.join('; ') : 'baseline maintenance'}`,
+    `- Qualified leads: ${dayState.monitor && dayState.monitor.qualifiedLeads || 0}`,
+    `- Pilot interests: ${dayState.monitor && dayState.monitor.pilotInterests || 0}`,
+    `- Feedback entries: ${feedbackSummary.total || 0}`,
+    `- Unanswered support requests: ${unansweredSupport}`,
+    `- Bug/error feedback: ${bugCount}`,
+    `- Feature requests: ${featureCount}`,
+    '',
+    'Top channels:',
+    topChannels,
+    '',
+    `Priority blockers: ${blockers.length ? blockers.join('; ') : 'none'}`
+  ].join('\n');
+}
+
+// ============================================================================
+// RESEARCH QUALITY HELPERS
+// ============================================================================
+
+/**
+ * Parse .learnings/LEARNINGS.md and extract research-area directives,
+ * sorted by recurrence count (most validated first).
+ */
+function buildResearchDirectives() {
+  const learningsPath = path.join(BASE_DIR, '.learnings', 'LEARNINGS.md');
+  if (!fs.existsSync(learningsPath)) return '';
+
+  try {
+    const content = fs.readFileSync(learningsPath, 'utf8');
+    const blocks = content.split(/\n---\n/);
+    const directives = [];
+
+    for (const block of blocks) {
+      // Only research-area learnings
+      if (!block.includes('**Area**: research')) continue;
+      // Skip non-actionable statuses
+      if (block.includes('**Status**: wont_fix')) continue;
+
+      const summaryMatch = block.match(/### Summary\n(.+)/);
+      const actionMatch = block.match(/### Suggested Action\n([\s\S]*?)(?=\n### |$)/);
+      const recurrenceMatch = block.match(/Recurrence-Count:\s*(\d+)/);
+
+      if (summaryMatch && actionMatch) {
+        directives.push({
+          summary: summaryMatch[1].trim(),
+          action: actionMatch[1].trim().split('\n').filter(l => l.trim()).slice(0, 3).join(' '),
+          weight: parseInt(recurrenceMatch ? recurrenceMatch[1] : '1')
+        });
+      }
+    }
+
+    if (directives.length === 0) return '';
+
+    // Sort by recurrence (higher = more validated)
+    directives.sort((a, b) => b.weight - a.weight);
+
+    return `RESEARCH DIRECTIVES (validated from past learnings — follow these):
+${directives.slice(0, 6).map((d, i) => `${i + 1}. ${d.summary} → ${d.action}`).join('\n')}`;
+  } catch (e) {
+    console.error('[research] Failed to build directives:', e.message);
+    return '';
+  }
+}
+
+/**
+ * Parse all existing research files and build a flat exclusion list
+ * so the agent doesn't waste time checking files itself.
+ */
+function buildExclusionList() {
+  const researchDir = path.join(BASE_DIR, 'research');
+  if (!fs.existsSync(researchDir)) return '';
+
+  try {
+    const files = fs.readdirSync(researchDir).filter(f => f.endsWith('-pain-points.md'));
+    const excluded = [];
+
+    for (const file of files) {
+      const brief = parseResearchBrief(path.join(researchDir, file));
+      if (brief) {
+        for (const pp of brief.painPoints) {
+          excluded.push(`${pp.productName} (${file.replace('-pain-points.md', '')})`);
+        }
+      }
+    }
+
+    if (excluded.length === 0) return '';
+    return `ALREADY RESEARCHED — DO NOT DUPLICATE:\n${excluded.map(e => `- ${e}`).join('\n')}`;
+  } catch (e) {
+    console.error('[research] Failed to build exclusion list:', e.message);
+    return '';
+  }
+}
+
+/**
+ * Build outcome feedback from past pipeline runs so research can learn
+ * which pain point characteristics predict product success.
+ */
+function buildResearchFeedback() {
+  try {
+    const { loadPipelineState } = require('./pipelineState');
+    const state = loadPipelineState();
+    const feedback = [];
+
+    for (const [date, dayState] of Object.entries(state)) {
+      if (!dayState.topProduct) continue;
+      const outcome = dayState.outcomes || {};
+      const score = dayState.topScore;
+
+      if (outcome.demandValidated === true) {
+        feedback.push(`✓ ${dayState.topProduct} (score ${score}) — demand validated (${outcome.signupCount || 0} signups)`);
+      } else if (outcome.demandValidated === false) {
+        feedback.push(`✗ ${dayState.topProduct} (score ${score}) — demand NOT validated: ${outcome.failureReason || 'low signups'}`);
+      } else if (dayState.monitor && dayState.monitor.status === 'gate_passed') {
+        feedback.push(`✓ ${dayState.topProduct} (score ${score}) — gate passed`);
+      } else if (dayState.skipped) {
+        feedback.push(`⊘ ${dayState.topProduct} (score ${score}) — skipped: ${dayState.skipReason || 'unknown'}`);
+      }
+    }
+
+    if (feedback.length === 0) return '';
+    return `PRODUCT OUTCOME DATA (learn from past results):\n${feedback.join('\n')}`;
+  } catch (e) {
+    return '';
+  }
+}
+
+/**
+ * Classify a URL source to a platform name.
+ */
+function classifySource(url) {
+  if (!url) return 'unknown';
+  if (url.includes('reddit.com')) return 'reddit';
+  if (url.includes('twitter.com') || url.includes('x.com')) return 'twitter';
+  if (url.includes('producthunt.com')) return 'producthunt';
+  if (url.includes('indiehackers.com')) return 'indiehackers';
+  if (url.includes('linkedin.com')) return 'linkedin';
+  return 'web';
+}
+
+/**
+ * Semantic validation of research quality. Returns { valid, issues }.
+ */
+function validateResearchQuality(brief) {
+  const issues = [];
+
+  if (brief.painPoints.length < 3) {
+    issues.push({ severity: 'critical', msg: `Only ${brief.painPoints.length} pain points parsed (need at least 3)` });
+  }
+
+  for (const pp of brief.painPoints) {
+    if (pp.evidence.length < 2) {
+      issues.push({ severity: 'warning', msg: `${pp.productName}: only ${pp.evidence.length} evidence source(s) (need 2+)` });
+    }
+    if (!pp.market.sizeEstimate) {
+      issues.push({ severity: 'warning', msg: `${pp.productName}: missing market size estimate` });
+    }
+    if (pp.scores.composite < 5) {
+      issues.push({ severity: 'warning', msg: `${pp.productName}: very low score ${pp.scores.composite}` });
+    }
+  }
+
+  // Source diversity: not all from same platform
+  const allSources = brief.painPoints.flatMap(pp => pp.evidence.map(e => classifySource(e.url)));
+  const platforms = new Set(allSources);
+  if (platforms.size < 2 && allSources.length > 2) {
+    issues.push({ severity: 'warning', msg: `All evidence from single platform (${[...platforms].join(', ')})` });
+  }
+
+  // Industry diversity
+  const industries = new Set(brief.industryDiversity.map(d => d.industry));
+  if (industries.size > 0 && industries.size < 3) {
+    issues.push({ severity: 'warning', msg: `Only ${industries.size} industries represented (need 3+)` });
+  }
+
+  const hasCritical = issues.some(i => i.severity === 'critical');
+  return { valid: !hasCritical, issues };
+}
+
 // ============================================================================
 // PIPELINE STEP 1: MARKET RESEARCH
 // ============================================================================
@@ -138,10 +487,29 @@ async function checkAndSpawnResearch(today, state) {
   const reportPath = path.join(BASE_DIR, 'research', `${today}-pain-points.md`);
   const dayState = getPipelineDayState(state, today);
 
-  // Check completion by file existence + content validation
+  // Check completion by file existence + structural + semantic validation
   if (fs.existsSync(reportPath)) {
     const content = fs.readFileSync(reportPath, 'utf8');
     if (content.includes('## Pain Point #1')) {
+      // Semantic validation
+      const brief = parseResearchBrief(reportPath);
+      if (brief) {
+        const { valid, issues } = validateResearchQuality(brief);
+        if (issues.length > 0) {
+          const warnings = issues.filter(i => i.severity === 'warning').map(i => i.msg);
+          const criticals = issues.filter(i => i.severity === 'critical').map(i => i.msg);
+          if (warnings.length > 0) {
+            console.warn(`[research] Quality warnings for ${today}: ${warnings.join('; ')}`);
+          }
+          if (!valid) {
+            console.error(`[research] Critical quality issues for ${today}: ${criticals.join('; ')}`);
+            dayState.research.status = 'failed';
+            dayState.research.qualityIssues = criticals;
+            return 'failed';
+          }
+          dayState.research.qualityWarnings = warnings;
+        }
+      }
       dayState.research.status = 'complete';
       dayState.research.file = `research/${today}-pain-points.md`;
       return 'complete';
@@ -155,15 +523,16 @@ async function checkAndSpawnResearch(today, state) {
   const researchDir = path.join(BASE_DIR, 'research');
   if (!fs.existsSync(researchDir)) fs.mkdirSync(researchDir, { recursive: true });
 
+  // Build dynamic prompt components from learnings and past outcomes
+  const researchDirectives = buildResearchDirectives();
+  const exclusionList = buildExclusionList();
+  const outcomeFeedback = buildResearchFeedback();
+
   const taskPrompt = `You are the Market Researcher agent. Your mission: find 5 real pain points today that can become autonomous AI-powered products.
 
 CRITICAL: Read these files first:
 1. agents/market-researcher/AGENT.md — Your full protocol and output format
-2. .learnings/LEARNINGS.md — Past research insights to build on
-3. .learnings/ERRORS.md — Dead-end sources to avoid
-
-Then check for previous research files:
-- ls research/ — See what's already been researched. DO NOT duplicate past pain points.
+2. .learnings/ERRORS.md — Dead-end sources to avoid
 
 Your output MUST be written to: research/${today}-pain-points.md
 
@@ -175,11 +544,15 @@ Follow the AGENT.md protocol exactly:
 5. Write structured report to research/${today}-pain-points.md
 6. Log useful research methods to .learnings/LEARNINGS.md
 
-IMPORTANT:
-- No human input. You operate fully autonomously.
+${researchDirectives ? `\n${researchDirectives}\n` : ''}
+${exclusionList ? `\n${exclusionList}\n` : ''}
+${outcomeFeedback ? `\n${outcomeFeedback}\n` : ''}
+QUALITY REQUIREMENTS:
+- Every pain point needs 2+ real evidence sources from different platforms
+- Include quantified time costs (hours/week) — these predict product success
+- Diversity across 3+ industries. Don't cluster.
 - Be specific. "Invoice follow-up automation for freelancers" not "business automation."
-- Every pain point needs real evidence from real sources.
-- Diversity across industries. Don't cluster.
+- No human input. You operate fully autonomously.
 
 Go.`;
 
@@ -229,6 +602,31 @@ async function checkAndSpawnSpec(today, state) {
   const mvpDir = path.join(BASE_DIR, 'mvp');
   if (!fs.existsSync(mvpDir)) fs.mkdirSync(mvpDir, { recursive: true });
 
+  // Load product brief for competitive context if available
+  const briefPath = path.join(BASE_DIR, 'products', `${today}-${topPP.slug}`, 'PRODUCT-BRIEF.md');
+  const hasBrief = fs.existsSync(briefPath);
+  const briefRef = hasBrief
+    ? `3. products/${today}-${topPP.slug}/PRODUCT-BRIEF.md — Structured competitive landscape, market data, and related opportunities`
+    : '';
+
+  // Extract related pain points for feature differentiation
+  const researchPath2 = path.join(BASE_DIR, 'research', `${today}-pain-points.md`);
+  let relatedContext = '';
+  const brief = parseResearchBrief(researchPath2);
+  if (brief && brief.painPoints.length > 1) {
+    const related = brief.painPoints.slice(1, 3);
+    relatedContext = `\nRELATED OPPORTUNITIES (consider for feature differentiation):
+${related.map(pp => `- ${pp.productName} (${pp.score}/10): ${pp.problem.substring(0, 150)}`).join('\n')}`;
+
+    const top = brief.painPoints[0];
+    if (top.market.currentSolutions) {
+      relatedContext += `\n\nCOMPETITIVE LANDSCAPE:
+Current solutions: ${top.market.currentSolutions}
+Price range: ${top.market.priceRange}
+Your differentiation: Build an affordable, focused tool for the underserved segment.`;
+    }
+  }
+
   const taskPrompt = `You are the Writer agent — MVP Spec Architect. Your mission: create a detailed, buildable MVP specification.
 
 MANDATORY PRODUCT FORMAT — READ THIS FIRST:
@@ -245,12 +643,13 @@ The product MUST be a WEB APPLICATION served over HTTP. This is non-negotiable:
 CRITICAL: Read these files first:
 1. agents/writer/AGENT.md — Your full protocol and output format
 2. research/${today}-pain-points.md — Today's research (focus on Pain Point #1: ${topPP.productName})
-3. .learnings/LEARNINGS.md — Past insights
+${briefRef}
 
 The top pain point is: ${topPP.productName} (Score: ${topPP.score}/10)
 
 Here is the full pain point data:
 ${topPP.fullBlock}
+${relatedContext}
 
 Your output MUST be written to: mvp/${today}-spec.md
 
@@ -263,6 +662,13 @@ Requirements:
 - Data model with all entities and fields
 - Success criteria checklist (testable by automated tests)
 - The success criteria MUST include: "GET / returns interactive HTML page with forms"
+
+REQUIRED SECTION — ## Test Scenarios:
+For each core feature, write explicit test steps that automated tests will parse and execute:
+- Setup: what data to create first (e.g., POST /api/upload with body {...})
+- Action: what endpoint to call with what input
+- Assert: what the response must contain (specific words, minimum length, must NOT contain "error")
+Be specific and concrete — these will be run by the test runner to verify the product works end-to-end.
 
 Be specific and opinionated. The Coder agent will read this spec and build it literally.
 No human input. Fully autonomous.
@@ -381,12 +787,23 @@ Go.`;
       }
     };
     copyRecursive(scaffoldDir, buildDir);
+    const dashboardUrl = (process.env.MAMBA_DASHBOARD_URL || 'http://localhost:3000').replace(/\/$/, '');
+    applyScaffoldPlaceholders(buildDir, {
+      '__PRODUCT_SLUG__': slug,
+      '__PRODUCT_NAME__': escapeJsSingleQuoted(productName),
+      'Product Name': productName,
+      '__DASHBOARD_URL__': dashboardUrl
+    });
   }
 
   // SPAWN CODER (parallel with researcher)
   const techResearchNote = fs.existsSync(techResearchPath)
     ? `5. mvp/${today}-tech-research.md — Tech research with API docs and examples (READ THIS)`
     : `Note: Tech research may still be in progress at mvp/${today}-tech-research.md — check if it exists and use it. If not, use web_search for API docs.`;
+
+  // Check for product brief
+  const coderBriefPath = path.join(BASE_DIR, 'products', `${today}-${slug}`, 'PRODUCT-BRIEF.md');
+  const coderHasBrief = fs.existsSync(coderBriefPath);
 
   const coderTask = `You are the Coder agent. Your mission: build a complete, working MVP from the spec.
 
@@ -395,6 +812,7 @@ CRITICAL: Read these files first:
 2. mvp/${today}-spec.md — The MVP specification (follow this EXACTLY)
 3. .learnings/ERRORS.md — Known issues to avoid (especially SQLite init and import ordering)
 ${techResearchNote}
+${coderHasBrief ? `6. products/${today}-${slug}/PRODUCT-BRIEF.md — Product brief with competitive context (helps with UX/copy decisions)` : ''}
 
 SCAFFOLD: A starter template has been copied to builds/${today}-${slug}/
 It includes: src/index.js (Express server with analytics + admin + waitlist wired up), src/models/db.js (SQLite with foundation tables + correct init),
@@ -436,6 +854,16 @@ SELF-CHECK before finishing:
 [ ] Auth files are linked in HTML (<script src="auth-client.js"> and <link href="auth-styles.css">)
 [ ] npm install && npm start will work (no missing deps, no syntax errors)
 
+QUALITY REQUIREMENTS (automated tests will verify these — build to pass):
+[ ] Every POST endpoint returns meaningful response (not empty, not "TODO", not generic placeholder)
+[ ] Mock mode returns realistic, input-specific data (different inputs produce different outputs)
+[ ] All user input is sanitized before storage or display (escape HTML entities to prevent XSS)
+[ ] Error responses are human-readable messages (never expose stack traces or raw SQL errors)
+[ ] Frontend has a loading/spinner state for async operations (show during fetch, hide on response)
+[ ] Frontend has an error display element for failed requests (class="error" or role="alert")
+[ ] All pages have navigation back to home (link to / or index.html)
+[ ] Form inputs have associated labels or aria-label attributes
+
 No human input. Fully autonomous. Build it all.
 
 Go.`;
@@ -463,6 +891,7 @@ async function checkAndSpawnDebug(today, state) {
   const buildDir = path.join(BASE_DIR, 'builds', `${today}-${slug}`);
   const debugReport = path.join(buildDir, 'DEBUG-REPORT.md');
   const testResults = path.join(buildDir, 'TEST-RESULTS.json');
+  const complianceReport = path.join(buildDir, 'FACTORY-COMPLIANCE.md');
 
   // Check completion — need both passing tests AND debug report
   if (fs.existsSync(testResults) && fs.existsSync(debugReport)) {
@@ -508,6 +937,24 @@ async function checkAndSpawnDebug(today, state) {
     console.log(`[pipeline] Tests passed for ${today}!`);
     console.log(stdout.split('\n').slice(-5).join('\n'));
 
+    const compliance = validateFactoryCompliance(buildDir, {
+      specPath: path.join(BASE_DIR, 'mvp', `${today}-spec.md`)
+    });
+    fs.writeFileSync(complianceReport, compliance.report, 'utf8');
+    dayState.debug.factoryCompliance = {
+      passed: compliance.passed,
+      critical: compliance.critical.length,
+      warnings: compliance.warnings.length,
+      file: `builds/${today}-${slug}/FACTORY-COMPLIANCE.md`,
+      findings: compliance.findings
+    };
+    if (!compliance.passed) {
+      const complianceFailure = compliance.critical
+        .map(finding => `- ${finding.area}: ${finding.message}`)
+        .join('\n');
+      throw new Error(`Factory compliance failed.\n${complianceFailure}`);
+    }
+
     // Tests passed — write a summary debug report
     const tr = JSON.parse(fs.readFileSync(testResults, 'utf8'));
     const reportContent = `# Debug Report: ${productName}
@@ -519,6 +966,9 @@ ${tr.tests.map(t => `- **${t.status}** ${t.name}${t.detail ? ` — ${t.detail}` 
 
 ## Summary
 ${tr.summary}
+
+## Factory Compliance
+PASS — Required product factory foundations are present.
 
 ## Overall Verdict
 **${tr.verdict}**
@@ -564,6 +1014,9 @@ All automated tests passed. Product is operational.
     } catch (e) { /* ignore */ }
 
     const fileList = sourceFiles.map((f, i) => `${i + 1}. builds/${today}-${slug}/${f}`).join('\n');
+    const scoreBreakdown = dayState.debug && dayState.debug.factoryCompliance && dayState.debug.factoryCompliance.findings
+      ? dayState.debug.factoryCompliance.findings.map((finding) => `- ${finding.area}: ${finding.message}`).join('\n')
+      : '';
 
     // Classify the error type for targeted fix hints
     const errorHints = [];
@@ -589,15 +1042,45 @@ All automated tests passed. Product is operational.
     if (fl.includes('syntaxerror') || fl.includes('unexpected token')) {
       errorHints.push('ERROR TYPE: syntax_error — JavaScript syntax error prevents server from starting.\n  FIX: Check the stack trace for file and line number. Common causes: missing comma, unmatched bracket, bad template literal.');
     }
+    if (fl.includes('factory compliance failed')) {
+      errorHints.push('ERROR TYPE: factory_compliance â€” The product no longer meets the required factory standard.\n  FIX: Restore scaffold foundations: auth, waitlist, analytics, support widget, admin routes, and required env/dependency setup. Read FACTORY-COMPLIANCE.md and compare against templates/mvp-scaffold/.');
+    }
+    // New error types from enhanced test runner
+    if (fl.includes('spec_compliance') || fl.includes('feature does not work')) {
+      errorHints.push('ERROR TYPE: spec_compliance — A spec-described feature does not work end-to-end.\n  FIX: Read the spec feature description. The endpoint exists but does not implement the described behavior. Trace the handler logic and verify data flows correctly from input to output.');
+    }
+    if (fl.includes('response_quality') || fl.includes('empty response') || fl.includes('generic response') || fl.includes('placeholder content')) {
+      errorHints.push('ERROR TYPE: response_quality — AI/mock response is empty or generic.\n  FIX: Ensure the handler returns realistic data when the AI proxy is unavailable. Mock responses must reference the input and be domain-specific. Different inputs should produce different outputs.');
+    }
+    if (fl.includes('xss') || fl.includes('xss payload reflected') || fl.includes('sanitize user input')) {
+      errorHints.push('ERROR TYPE: security — User input is reflected in responses without sanitization.\n  FIX: Add an escapeHtml() helper function that replaces <, >, &, ", \' with HTML entities. Apply it to all user input before storing in the database or returning in API responses.');
+    }
+    if (fl.includes('sql error exposed') || fl.includes('sqlite_error')) {
+      errorHints.push('ERROR TYPE: security — SQL error details exposed to users.\n  FIX: Wrap database operations in try/catch. Return generic "Invalid input" error messages to users. Never expose raw SQL error text in API responses.');
+    }
+    if (fl.includes('error_handling') || fl.includes('server error 500 on empty')) {
+      errorHints.push('ERROR TYPE: error_handling — Server crashes on malformed input.\n  FIX: Add input validation at the top of each route handler. Check required fields exist before processing. Return 400 with a helpful message for missing/invalid input.');
+    }
+
     const errorClassification = errorHints.length > 0
       ? `\n## ERROR CLASSIFICATION:\n${errorHints.join('\n\n')}\n`
       : '';
+
+    // Extract UX warnings from test results if available
+    let uxWarningSection = '';
+    try {
+      const tr = JSON.parse(fs.readFileSync(testResults, 'utf8'));
+      if (tr.uxWarnings && tr.uxWarnings.length > 0) {
+        uxWarningSection = `\n## UX WARNINGS (non-blocking but should fix):\n${tr.uxWarnings.map(w => `- ${w.name}: ${w.detail}`).join('\n')}\n`;
+      }
+    } catch (e) { /* ignore */ }
 
     const fixTask = `You are the Fix Agent. The ${productName} MVP failed automated testing. Your job: read the failures, read the code, fix the bugs.
 
 ## TEST FAILURES (iteration ${iteration + 1}/${maxIterations}):
 ${failureDetails}
-${errorClassification}
+${errorClassification}${uxWarningSection}
+${scoreBreakdown ? `## FACTORY BLOCKERS:\n${scoreBreakdown}\n` : ''}
 ## REFERENCE: The correct base patterns are in templates/mvp-scaffold/ — read those files if unsure about the right approach:
 - templates/mvp-scaffold/src/index.js — Server setup, static serving, auth mounting, analytics, admin + waitlist routes
 - templates/mvp-scaffold/src/models/db.js — SQLite lazy-init pattern (the #1 source of bugs) + foundation tables
@@ -606,6 +1089,7 @@ ${errorClassification}
 - templates/mvp-scaffold/src/routes/waitlist.js — Waitlist API (do not modify)
 - templates/mvp-scaffold/src/middleware/analytics.js — Analytics auto-tracking
 - templates/mvp-scaffold/public/index.html — HTML structure with auth + waitlist integration
+- builds/${today}-${slug}/FACTORY-COMPLIANCE.md — Factory requirements report (if present)
 
 ## SPEC:
 Read mvp/${today}-spec.md for what the product should do.
@@ -671,13 +1155,18 @@ async function checkAndSpawnMarketing(today, state) {
   // Ensure products dir
   if (!fs.existsSync(planDir)) fs.mkdirSync(planDir, { recursive: true });
 
+  // Check for product brief
+  const mktBriefPath = path.join(BASE_DIR, 'products', `${today}-${slug}`, 'PRODUCT-BRIEF.md');
+  const mktHasBrief = fs.existsSync(mktBriefPath);
+
   const task = `You are the Marketing agent. Your mission: create a marketing plan for ${productName}.
 
 CRITICAL: Read these files first:
 1. agents/marketing/AGENT.md — Your protocol
 2. research/${today}-pain-points.md — Pain point evidence, audience, market data
+${mktHasBrief ? `3. products/${today}-${slug}/PRODUCT-BRIEF.md — Structured product brief with competitive landscape, evidence quotes, and market sizing` : ''}
 
-DO NOT use web_search. All data is in the research file.
+DO NOT use web_search. All data is in the research file${mktHasBrief ? ' and product brief' : ''}.
 
 Write to: products/${today}-${slug}/MARKETING-PLAN.md
 
@@ -709,6 +1198,33 @@ Go.`;
 // PIPELINE: LANDING PAGE (waitlist HTML — deployed to validate demand)
 // ============================================================================
 
+/**
+ * Inject landing page tracking snippet into generated HTML files.
+ */
+function injectLandingTracking(landingDir, slug) {
+  const snippetPath = path.join(BASE_DIR, 'templates', 'landing-tracking-snippet.html');
+  if (!fs.existsSync(snippetPath)) return;
+
+  const dashboardUrl = process.env.MAMBA_DASHBOARD_URL || 'http://localhost:3000';
+  const snippet = fs.readFileSync(snippetPath, 'utf8')
+    .replace(/__SLUG__/g, slug)
+    .replace(/__DASHBOARD_URL__/g, dashboardUrl);
+
+  for (const file of ['index.html', 'thank-you.html']) {
+    const filePath = path.join(landingDir, file);
+    if (!fs.existsSync(filePath)) continue;
+    let html = fs.readFileSync(filePath, 'utf8');
+    if (html.includes('__MAMBA_LANDING')) continue;
+    if (html.includes('</body>')) {
+      html = html.replace('</body>', snippet + '\n</body>');
+    } else {
+      html += '\n' + snippet;
+    }
+    fs.writeFileSync(filePath, html, 'utf8');
+  }
+  console.log(`[pipeline] Tracking injected into landing page for ${slug}`);
+}
+
 async function checkAndSpawnLandingPage(today, state) {
   const dayState = getPipelineDayState(state, today);
   const slug = dayState.slug;
@@ -719,9 +1235,11 @@ async function checkAndSpawnLandingPage(today, state) {
   const indexFile = path.join(landingDir, 'index.html');
 
   if (fs.existsSync(indexFile)) {
+    // Auto-inject tracking if not already present
+    injectLandingTracking(landingDir, slug);
+
     dayState.landingPage.status = 'complete';
     dayState.landingPage.dir = `products/${today}-${slug}/landing`;
-    // Set local preview URL (Render deploy will update with live URL later)
     if (!dayState.landingPage.liveUrl) {
       dayState.landingPage.liveUrl = `/products/${today}-${slug}/landing/index.html`;
     }
@@ -733,27 +1251,64 @@ async function checkAndSpawnLandingPage(today, state) {
 
   const productName = dayState.topProduct || slug;
 
+  // Copy landing page template if it exists
+  const templateDir = path.join(BASE_DIR, 'templates', 'landing-page');
+  if (fs.existsSync(templateDir) && !fs.existsSync(landingDir)) {
+    console.log(`[pipeline] Copying landing page template for ${productName}`);
+    ensureDir(landingDir);
+    const templateFiles = fs.readdirSync(templateDir);
+    for (const tf of templateFiles) {
+      fs.copyFileSync(path.join(templateDir, tf), path.join(landingDir, tf));
+    }
+  }
+
+  // Check for product brief
+  const lpBriefPath = path.join(BASE_DIR, 'products', `${today}-${slug}`, 'PRODUCT-BRIEF.md');
+  const lpHasBrief = fs.existsSync(lpBriefPath);
+
+  // Check if template was copied
+  const hasTemplate = fs.existsSync(path.join(landingDir, 'index.html'));
+
   const task = `You are the Marketing agent. Your mission: build a waitlist landing page for ${productName}.
 
 CRITICAL: Read these files first:
 1. agents/marketing/AGENT.md — Your protocol
 2. products/${today}-${slug}/MARKETING-PLAN.md — The marketing plan (messaging, audience)
 3. research/${today}-pain-points.md — Pain point data and stats
+${lpHasBrief ? `4. products/${today}-${slug}/PRODUCT-BRIEF.md — Structured evidence quotes and quantified stats to use in copy` : ''}
 
 DO NOT use web_search.
 
-Create ALL files in: products/${today}-${slug}/landing/
+${hasTemplate ? `TEMPLATE: A starter template has been copied to products/${today}-${slug}/landing/.
+Edit the template files — replace all __PLACEHOLDER__ values with product-specific copy.
+Do NOT remove conversion optimization elements: exit-intent popup, sticky mobile CTA, trust signals, social proof ticker, urgency counter.
+Customize the CSS accent color via the --accent custom property in style.css.
+The tracking snippet will be auto-injected after generation — do NOT add analytics scripts.
+
+` : ''}Create ALL files in: products/${today}-${slug}/landing/
 
 Required files:
 1. products/${today}-${slug}/landing/index.html — Landing page with:
    - Hero: headline from marketing plan, subheadline, CTA button
-   - Problem section: the pain in the user's words
+   - Problem section: the pain in the user's words (use Reddit quotes for authenticity)
    - Solution section: 3 feature cards
-   - Social proof: stats from research
+   - Social proof: stats from research (use quantified time costs — "X hours/week")
    - Waitlist form: email input (name="email") + submit. Form action="/api/waitlist/${slug}" method="POST"
+   - Trust signals below form: "No credit card required" / "Unsubscribe anytime" / "Your data stays private"
    - Footer
 2. products/${today}-${slug}/landing/style.css — Dark theme, modern, responsive
-3. products/${today}-${slug}/landing/thank-you.html — Confirmation page
+3. products/${today}-${slug}/landing/thank-you.html — Confirmation page with:
+   - "You're on the list!" heading
+   - Referral CTA: "Know someone who'd benefit?" with share links for Twitter and LinkedIn
+   - One-question survey: "What's your #1 frustration with [problem area]?" (text input → POST to /api/feedback/${slug})
+   - Next steps timeline
+
+CONVERSION BEST PRACTICES:
+- Lead with quantified pain ("16 hours/week wasted") not features
+- Use data-ab attribute on headline, subheadline, and CTA button for A/B testing
+- Include at least one direct quote from a real user (Reddit/forum)
+- Price anchor against expensive competitors ("$99/mo vs $500-2000/mo enterprise")
+- CTA above the fold AND at the bottom
 
 The HTML must be REAL and deployable. Actual copy, not placeholders.
 Mobile responsive. No JS frameworks.
@@ -798,12 +1353,27 @@ async function checkAndSpawnContent(today, state) {
   const productName = dayState.topProduct || slug;
   const landingUrl = dayState.landingPage.liveUrl || `http://localhost:3000/products/${today}-${slug}/landing/index.html`;
 
+  // Check for product brief
+  const ctBriefPath = path.join(BASE_DIR, 'products', `${today}-${slug}`, 'PRODUCT-BRIEF.md');
+  const ctHasBrief = fs.existsSync(ctBriefPath);
+
+  // Check for trend brief
+  const ctTrendPath = path.join(BASE_DIR, 'products', `${today}-${slug}`, 'content', 'TREND-BRIEF.md');
+  const ctHasTrends = fs.existsSync(ctTrendPath);
+
+  // Collect all intelligence for content agent
+  const { getTimingIntelligence } = require('./timingOptimizer');
+  const { getABTestIntelligence } = require('./abTestManager');
+  const { getCrossPollinationIntelligence } = require('./messageBank');
+
   const contentTask = `You are the Content agent. Create ready-to-post social media content for the ${productName} waitlist launch.
 
 CRITICAL: Read these files first:
 1. agents/content/AGENT.md — Your protocol
 2. products/${today}-${slug}/MARKETING-PLAN.md — Target audience and messaging
 3. research/${today}-pain-points.md — Pain point stats and evidence
+${ctHasBrief ? `4. products/${today}-${slug}/PRODUCT-BRIEF.md — Structured evidence quotes and competitive positioning for content hooks` : ''}
+${ctHasTrends ? `5. products/${today}-${slug}/content/TREND-BRIEF.md — Current trending topics on target platforms\n\nTREND INTEGRATION: Adapt your content hooks to reference or respond to trending conversations. If a trending topic aligns with the product's problem space, create at least one post that joins that conversation naturally. Use trending hashtags where appropriate.` : ''}
 
 The landing page URL is: ${landingUrl}
 
@@ -823,9 +1393,15 @@ Use REAL copy. Voice: solo founder solving their own problem. Include the landin
 ${(() => {
   const channelIntel = getChannelIntelligence();
   const messageIntel = getMessageIntelligence();
+  const timingIntel = getTimingIntelligence();
+  const abIntel = getABTestIntelligence(slug);
+  const crossPollIntel = getCrossPollinationIntelligence();
   let intel = '';
   if (channelIntel) intel += `\n## DISTRIBUTION INTELLIGENCE (from past launches)\n${channelIntel}\nAllocate more content to high-converting channels. Deprioritize low-performers.\n`;
   if (messageIntel) intel += `\n## WINNING MESSAGES (reuse/adapt these patterns)\n${messageIntel}\nAdapt these hooks and angles for this product. Don't copy verbatim — match the pattern.\n`;
+  if (timingIntel) intel += `\n## ${timingIntel}\nSchedule your posts during these windows for maximum engagement.\n`;
+  if (abIntel) intel += `\n## ${abIntel}\nFollow the A/B test instructions above when creating variant content.\n`;
+  if (crossPollIntel) intel += `\n## ${crossPollIntel}\n`;
   return intel;
 })()}
 Go.`;
@@ -851,6 +1427,7 @@ async function checkAndSpawnDeploy(today, state) {
 
   const buildDir = path.join(BASE_DIR, 'builds', `${today}-${slug}`);
   const { report: deployReport, meta: deployMeta } = getDeployReportPaths(buildDir);
+  const billingMetaPath = path.join(buildDir, 'BILLING-META.json');
 
   if (fs.existsSync(deployReport)) {
     const content = fs.readFileSync(deployReport, 'utf8');
@@ -863,6 +1440,7 @@ async function checkAndSpawnDeploy(today, state) {
         try {
           const meta = JSON.parse(fs.readFileSync(deployMeta, 'utf8'));
           if (meta.githubRepo) dayState.deploy.githubRepo = meta.githubRepo;
+          if (meta.billing) dayState.billing = { ...(dayState.billing || {}), ...meta.billing };
         } catch (e) {}
       }
       return 'complete';
@@ -874,6 +1452,16 @@ async function checkAndSpawnDeploy(today, state) {
   if (dayState.deploy.status === 'failed') return 'failed';
 
   const productName = dayState.topProduct || slug;
+  let billingMeta = dayState.billing || null;
+  if (!billingMeta && fs.existsSync(billingMetaPath)) {
+    try {
+      billingMeta = JSON.parse(fs.readFileSync(billingMetaPath, 'utf8'));
+      dayState.billing = { ...(dayState.billing || {}), ...billingMeta };
+    } catch (e) {}
+  }
+  if (!billingMeta) {
+    billingMeta = await ensureBillingForProduct(today, slug, productName, dayState);
+  }
 
   dayState.deploy.status = 'running';
   dayState.deploy.startTime = new Date().toISOString();
@@ -1012,6 +1600,7 @@ Deployed successfully. Render will auto-build from the GitHub repo.
       liveUrl,
       githubRepo: `https://github.com/${ghUser}/${repoName}`,
       statusText: 'Deployed successfully. Render will auto-build from the GitHub repo.',
+      billing: billingMeta,
       notes: [
         'render.yaml auto-generated',
         'Auto-deploy enabled - push to main to redeploy',
@@ -1025,6 +1614,7 @@ Deployed successfully. Render will auto-build from the GitHub repo.
     dayState.deploy.liveUrl = liveUrl;
     dayState.deploy.githubRepo = `https://github.com/${ghUser}/${repoName}`;
     dayState.deploy.file = `builds/${today}-${slug}/DEPLOY-REPORT.md`;
+    if (billingMeta) dayState.billing = { ...(dayState.billing || {}), ...billingMeta };
     console.log(`[deploy] Complete: ${productName} → ${liveUrl}`);
     return 'complete';
 
@@ -1094,6 +1684,7 @@ async function checkAndSpawnIterate(today, state) {
     } catch (e) { /* non-critical */ }
 
     const feedbackContent = fs.existsSync(feedback) ? fs.readFileSync(feedback, 'utf8') : 'No user feedback yet.';
+    const postLaunchContext = buildPostLaunchContext(dayState, slug);
 
     const reviewTask = `You are the Product Review Agent. Analyze this deployed product and identify concrete improvements.
 
@@ -1109,6 +1700,8 @@ ${changelogContent}
 
 ## USER FEEDBACK:
 ${feedbackContent}
+
+${postLaunchContext}
 
 ## SOURCE FILES (read these):
 ${fileList}
@@ -1137,6 +1730,8 @@ If the product is solid and user feedback is addressed, write:
 Product meets quality standards. All user feedback addressed.
 
 Prioritize user feedback first, then UX issues, then code quality.
+If post-launch blockers exist, prioritize fixes that reduce support load, resolve bugs, improve conversion, or strengthen the strongest acquisition channel.
+Follow the recommended action unless the evidence in the code or feedback clearly points somewhere else.
 Go.`;
 
     const runId = await spawnAgent(`reviewer-${today}-${iter.iteration + 1}`, 'claude-sonnet-4-6', 900, reviewTask, 'debugger');
@@ -1202,6 +1797,7 @@ Go.`;
       walkDirImprove(buildDir);
     } catch (e) {}
     const fileList = sourceFiles.map(f => `- builds/${today}-${slug}/${f}`).join('\n');
+    const postLaunchContext = buildPostLaunchContext(dayState, slug);
 
     const improveTask = `You are the Improvement Agent. Fix ALL of the following issues in ${productName}.
 
@@ -1210,6 +1806,8 @@ ${iter.currentImprovement}
 
 ## FULL REVIEW REPORT:
 ${content}
+
+${postLaunchContext}
 
 ## SOURCE FILES (read and edit these):
 ${fileList}
@@ -1222,6 +1820,8 @@ ${fileList}
 5. DO NOT run shell commands. Only read and edit files.
 6. DO NOT read image or binary files — skip any task about icons/images.
 7. Skip improvements about Chrome extension files — this is a web app.
+8. Prefer fixes that reduce support burden, fix production-visible bugs, or improve conversion on high-traction channels.
+9. Use the recommended action in the business context as the tiebreaker when multiple fixes are valid.
 
 Go.`;
 

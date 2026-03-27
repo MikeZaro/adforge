@@ -1765,3 +1765,437 @@ Require stack:
 - C:\Users\zarom\adforge\services\pipeline\pipelineService.js
 - C:\Users\zarom\adforge\dashboard\server.js
 
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:10:05.346Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:13:05.218Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:16:05.239Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:19:05.229Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:22:05.238Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:25:05.244Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:28:05.264Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:31:05.283Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:34:05.472Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:37:05.281Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:40:05.265Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:43:05.298Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:46:05.321Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:49:05.349Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:52:05.323Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:55:05.337Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T20:58:05.324Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:01:06.284Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:04:05.864Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:07:05.679Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:10:05.810Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:13:05.666Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:16:05.702Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:19:05.816Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:22:05.708Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:25:05.677Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:28:05.912Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:31:05.759Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:34:05.804Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:37:05.716Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+
+
+# Social Media Report: TicketGenius — AI Support Ticket Triage & Auto-Response
+
+**Last updated:** 2026-03-27T21:40:05.726Z
+**Posts scheduled:** 15
+**Posts completed:** 2
+
+## twitter — stat-tweet-2
+- Failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+

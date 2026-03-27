@@ -3,15 +3,104 @@ const fs = require('fs');
 const path = require('path');
 const { BASE_DIR } = require('../../shared/config');
 const { loadPipelineState } = require('../../services/pipeline/pipelineState');
-const { listSubscriptions } = require('../../services/integrations/stripeService');
-const { normalizeWaitlistData } = require('../../services/integrations/waitlistService');
+const { listSubscriptions, summarizeSubscriptionsByProduct } = require('../../services/integrations/stripeService');
+const { normalizeWaitlistData, summarizeWaitlist } = require('../../services/integrations/waitlistService');
+const { getFeedbackSummary } = require('../../services/feedback/feedbackStore');
+const { loadChannelScores } = require('../../services/pipeline/channelScoring');
+const { rankPastIterationCandidates } = require('../../services/pipeline/pipelineService');
 
 const router = express.Router();
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
+const SUPPORT_DIR = path.join(BASE_DIR, 'dashboard', 'support');
 
 let revenueCache = { fetchedAt: 0, data: { count: 0, mrr: 0 } };
 
 const STEPS = ['research', 'marketingPlan', 'landingPage', 'content', 'monitor', 'spec', 'build', 'debug', 'deploy', 'iterate'];
+
+function computeFactoryScore(day) {
+  let score = 0;
+  const breakdown = {
+    build: 0,
+    debug: 0,
+    compliance: 0,
+    deployApproval: 0,
+    deploy: 0,
+    revenuePath: 0
+  };
+
+  if (day.build && day.build.status === 'complete') { score += 20; breakdown.build = 20; }
+  if (day.debug && day.debug.status === 'complete') { score += 20; breakdown.debug = 20; }
+  if (day.debug && day.debug.factoryCompliance) {
+    breakdown.compliance = day.debug.factoryCompliance.passed ? 25 : Math.max(5, 25 - (day.debug.factoryCompliance.critical * 5));
+    score += breakdown.compliance;
+  }
+  if (day.approvedForDeploy) { score += 10; breakdown.deployApproval = 10; }
+  if (day.deploy && day.deploy.status === 'complete') { score += 15; breakdown.deploy = 15; }
+
+  const hasRevenuePath =
+    (day.debug && day.debug.status === 'complete') &&
+    (day.build && day.build.status === 'complete');
+  if (hasRevenuePath) { score += 10; breakdown.revenuePath = 10; }
+
+  return {
+    total: Math.max(0, Math.min(100, score)),
+    breakdown
+  };
+}
+
+function loadSupportRequests(slug) {
+  if (!slug || !fs.existsSync(SUPPORT_DIR)) return [];
+  try {
+    return fs.readdirSync(SUPPORT_DIR)
+      .filter(name => name.endsWith('.json'))
+      .map(name => JSON.parse(fs.readFileSync(path.join(SUPPORT_DIR, name), 'utf8')))
+      .filter(entry => entry && entry.slug === slug);
+  } catch (e) {
+    return [];
+  }
+}
+
+function computePostLaunchScore(product, feedbackSummary, supportRequests, channelScores) {
+  const breakdown = {
+    distribution: 0,
+    feedbackHealth: 0,
+    supportLoad: 0,
+    revenueReadiness: 0
+  };
+
+  const relatedChannels = (channelScores.channels || []).filter(channel =>
+    Array.isArray(channel.products) && channel.products.includes(product.slug)
+  );
+  const bestChannelScore = relatedChannels.reduce((max, channel) => Math.max(max, channel.score || 0), 0);
+  breakdown.distribution = Math.min(bestChannelScore, 25);
+
+  const bugs = (feedbackSummary.byCategory && ((feedbackSummary.byCategory.bug || 0) + (feedbackSummary.byCategory.error || 0))) || 0;
+  const featureRequests = (feedbackSummary.byCategory && (feedbackSummary.byCategory.feature_request || 0)) || 0;
+  breakdown.feedbackHealth = Math.max(0, 25 - (bugs * 5)) + Math.min(featureRequests, 5);
+  breakdown.feedbackHealth = Math.min(breakdown.feedbackHealth, 25);
+
+  const unanswered = supportRequests.filter(entry => entry.status !== 'answered').length;
+  breakdown.supportLoad = Math.max(0, 25 - (unanswered * 5));
+
+  if (product.deployStatus === 'deployed') breakdown.revenueReadiness += 8;
+  if (product.factoryScore >= 70) breakdown.revenueReadiness += 7;
+  if (product.pilotInterests > 0) breakdown.revenueReadiness += 5;
+  if (product.revenueSignal && product.revenueSignal.count > 0) breakdown.revenueReadiness += 5;
+
+  const total = Object.values(breakdown).reduce((sum, value) => sum + value, 0);
+  const blockers = [];
+  if (bestChannelScore < 10) blockers.push('Weak distribution traction');
+  if (bugs > 0) blockers.push(`${bugs} bug/error feedback item(s)`);
+  if (unanswered > 0) blockers.push(`${unanswered} unanswered support request(s)`);
+  if (product.deployStatus !== 'deployed') blockers.push('Not deployed yet');
+  if (!product.revenueSignal || product.revenueSignal.count === 0) blockers.push('No attributed subscriptions yet');
+
+  return {
+    total: Math.max(0, Math.min(100, total)),
+    breakdown,
+    blockers
+  };
+}
 
 function loadWaitlist(slug) {
   if (!slug) return [];
@@ -114,18 +203,34 @@ async function getRevenueSummary() {
 router.get('/api/company-overview', async (req, res) => {
   try {
     const state = loadPipelineState();
+    const subscriptions = await listSubscriptions();
     const revenue = await getRevenueSummary();
+    const revenueBySlug = summarizeSubscriptionsByProduct(subscriptions);
+    const channelScores = loadChannelScores();
 
     const products = Object.entries(state)
       .sort((a, b) => b[0].localeCompare(a[0]))
       .map(([date, day]) => {
         const slug = day.slug || (day.spec && day.spec.slug) || null;
         const waitlist = loadWaitlist(slug);
+        const waitlistSummary = summarizeWaitlist(waitlist);
         const sourceCounts = countBySource(waitlist);
         const signups = waitlist.length;
         const pilotInterests = day.monitor && day.monitor.pilotInterests || waitlist.filter(w => w.pilotInterest).length;
-        const bookedCalls = day.monitor && day.monitor.bookedCalls || waitlist.filter(w => w.bookedCall).length;
         const progress = computeProgress(day);
+        const revenueSignal = revenueBySlug[slug] || { count: 0, mrr: 0 };
+
+        const factory = computeFactoryScore(day);
+        const feedbackSummary = getFeedbackSummary(slug || '');
+        const supportRequests = loadSupportRequests(slug);
+        const postLaunch = computePostLaunchScore({
+          slug,
+          deployStatus: deployStatus(day),
+          factoryScore: factory.total,
+          pilotInterests,
+          signups,
+          revenueSignal
+        }, feedbackSummary, supportRequests, channelScores);
 
         return {
           date,
@@ -133,6 +238,21 @@ router.get('/api/company-overview', async (req, res) => {
           name: day.topProduct || (slug ? slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : date),
           topScore: day.topScore || 0,
           demandScore: day.monitor && day.monitor.demandScore || 0,
+          factoryScore: factory.total,
+          factoryScoreBreakdown: factory.breakdown,
+          factoryCompliance: day.debug && day.debug.factoryCompliance || null,
+          factoryBlockers: day.debug && day.debug.factoryCompliance && Array.isArray(day.debug.factoryCompliance.findings)
+            ? day.debug.factoryCompliance.findings.slice(0, 5).map(finding => finding.message)
+            : [],
+          postLaunchScore: postLaunch.total,
+          postLaunchBreakdown: postLaunch.breakdown,
+          postLaunchBlockers: postLaunch.blockers,
+          revenueSignal,
+          feedbackSummary,
+          supportRequests: {
+            total: supportRequests.length,
+            unanswered: supportRequests.filter(entry => entry.status !== 'answered').length
+          },
           currentStep: getCurrentStep(day),
           progress,
           progressTotal: STEPS.length,
@@ -141,8 +261,10 @@ router.get('/api/company-overview', async (req, res) => {
           deployStatus: deployStatus(day),
           signups,
           pageViews: day.monitor && day.monitor.pageViews || 0,
+          uniquePageViews: day.monitor && day.monitor.uniquePageViews || 0,
+          qualifiedLeads: day.monitor && day.monitor.qualifiedLeads || waitlistSummary.qualified,
+          hotLeads: waitlistSummary.hot,
           pilotInterests,
-          bookedCalls,
           repliesOrClicks: day.monitor && day.monitor.repliesOrClicks || 0,
           sourceCounts,
           liveUrl: day.deploy && day.deploy.liveUrl || null,
@@ -155,11 +277,26 @@ router.get('/api/company-overview', async (req, res) => {
         };
       });
 
+    const today = new Date().toISOString().split('T')[0];
+    const iterationPriority = (await rankPastIterationCandidates(state, today)).map(({ date, priority }) => ({
+      date,
+      slug: priority.slug,
+      name: priority.name,
+      score: priority.score,
+      breakdown: priority.breakdown,
+      reasons: priority.reasons,
+      recommendation: priority.recommendation,
+      revenue: priority.revenue,
+      deployStatus: priority.deployStatus,
+      iterateStatus: priority.iterateStatus
+    }));
+
     const totals = products.reduce((acc, product) => {
       acc.products += 1;
       acc.signups += product.signups;
+      acc.qualifiedLeads += product.qualifiedLeads;
       acc.pilotInterests += product.pilotInterests;
-      acc.bookedCalls += product.bookedCalls;
+      acc.revenueProducts += product.revenueSignal && product.revenueSignal.count > 0 ? 1 : 0;
       if (product.deployStatus === 'deployed') acc.deployed += 1;
       if (product.buildStatus === 'building') acc.building += 1;
       if (['waiting', 'needs_review', 'gate_passed'].includes(product.status)) acc.validating += 1;
@@ -170,12 +307,13 @@ router.get('/api/company-overview', async (req, res) => {
       building: 0,
       validating: 0,
       signups: 0,
+      qualifiedLeads: 0,
       pilotInterests: 0,
-      bookedCalls: 0,
+      revenueProducts: 0,
       revenue
     });
 
-    res.json({ products, totals, fetchedAt: new Date().toISOString() });
+    res.json({ products, totals, iterationPriority, fetchedAt: new Date().toISOString() });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

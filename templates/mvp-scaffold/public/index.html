@@ -50,6 +50,14 @@
   </main>
 
   <script src="auth-client.js"></script>
+  <script>
+    window.__MAMBA_SUPPORT = window.__MAMBA_SUPPORT || {
+      slug: '__PRODUCT_SLUG__',
+      productName: 'Product Name',
+      dashboardUrl: '__DASHBOARD_URL__'
+    };
+  </script>
+  <script src="__DASHBOARD_URL__/static/support-widget.js" defer></script>
   <script src="app.js"></script>
 </body>
 </html>

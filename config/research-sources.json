@@ -1,0 +1,22 @@
+{
+  "prioritySources": [
+    {"platform": "reddit", "sub": "r/healthIT", "yield": "high", "addedFrom": "LRN-20260326-001"},
+    {"platform": "reddit", "sub": "r/Bookkeeping", "yield": "high", "addedFrom": "LRN-20260326-001"},
+    {"platform": "reddit", "sub": "r/Accounting", "yield": "high", "addedFrom": "LRN-20260326-001"},
+    {"platform": "reddit", "sub": "r/recruiting", "yield": "high", "addedFrom": "LRN-20260326-001"},
+    {"platform": "reddit", "sub": "r/humanresources", "yield": "high", "addedFrom": "LRN-20260326-001"},
+    {"platform": "reddit", "sub": "r/Construction", "yield": "high", "addedFrom": "LRN-20260326-001"}
+  ],
+  "deprioritized": [
+    {"query": "business automation [year]", "reason": "Returns listicles, not pain points", "source": "LRN-20260325-001"},
+    {"query": "YouTube analytics pain points", "reason": "Problem is obsessive checking, not time-consuming work", "source": "2026-03-27-research"},
+    {"query": "legal time tracking", "reason": "Problem is forgetting to track, not the tracking itself", "source": "2026-03-27-research"}
+  ],
+  "highYieldPatterns": [
+    "site:reddit.com \"takes forever\" OR \"waste hours\" [industry] [year]",
+    "[specific task] tedious automation painful [year]",
+    "\"I spend hours\" [task] every week automation",
+    "site:reddit.com r/[vertical_subreddit] \"[pain point]\" tedious OR hours OR painful [year]",
+    "\"hours per week\" OR \"minutes per\" [task] automation"
+  ]
+}

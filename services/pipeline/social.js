@@ -2,6 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const { BASE_DIR, CONFIG_DIR } = require('../../shared/config');
 const { getPipelineDayState, savePipelineState } = require('./pipelineState');
+const { postToReddit, parseRedditContent, canPostToSubreddit } = require('./redditPoster');
+const { postToLinkedIn, parseLinkedInContent } = require('./linkedinPoster');
 
 let socialConfig = null;
 
@@ -326,6 +328,61 @@ async function checkAndPostSocial(date, state) {
         console.error(`[social] Twitter ${item.section} failed:`, e.message);
         newPosts.push({ platform: 'twitter', section: item.section, error: e.message });
       }
+    }
+
+    // Reddit posting
+    if (item.platform === 'reddit' && socialConfig.reddit && socialConfig.reddit.client_id) {
+      try {
+        const redditPost = parseRedditContent(contentDir, item.contentRef || item.section);
+        if (redditPost && redditPost.subreddit) {
+          // Rate limit: max 1 post per subreddit per 48 hours
+          const postedIdsFile = path.join(contentDir, 'POSTED-IDS.json');
+          const postedIds = fs.existsSync(postedIdsFile) ? JSON.parse(fs.readFileSync(postedIdsFile, 'utf8')) : [];
+          if (canPostToSubreddit(postedIds, redditPost.subreddit)) {
+            const result = await postToReddit(redditPost.subreddit, redditPost.title, redditPost.body);
+            if (result.url) {
+              newPosts.push({ platform: 'reddit', section: item.section, contentRef: item.contentRef, type: 'post', urls: [result.url], subreddit: result.subreddit, postId: result.id, postedAt: new Date().toISOString() });
+              dayState.socialPost.posted.push(item.section);
+            } else {
+              newPosts.push({ platform: 'reddit', section: item.section, error: result.error });
+            }
+          } else {
+            console.log(`[social] Skipping r/${redditPost.subreddit} — rate limited (48h cooldown)`);
+          }
+        } else {
+          console.log(`[social] Could not parse Reddit content for ${item.section}`);
+        }
+      } catch (e) {
+        console.error(`[social] Reddit ${item.section} failed:`, e.message);
+        newPosts.push({ platform: 'reddit', section: item.section, error: e.message });
+      }
+    }
+
+    // LinkedIn posting
+    if (item.platform === 'linkedin' && socialConfig.linkedin && socialConfig.linkedin.access_token) {
+      try {
+        const linkedInText = parseLinkedInContent(contentDir) || postContent;
+        if (linkedInText) {
+          const articleUrl = landingUrl ? buildUtmUrl(landingUrl, 'linkedin', 'post', slug, item.section) : null;
+          const result = await postToLinkedIn(linkedInText, articleUrl);
+          if (result.url) {
+            newPosts.push({ platform: 'linkedin', section: item.section, contentRef: item.contentRef, type: 'post', urls: [result.url], postId: result.id, postedAt: new Date().toISOString() });
+            dayState.socialPost.posted.push(item.section);
+          } else {
+            newPosts.push({ platform: 'linkedin', section: item.section, error: result.error });
+          }
+        }
+      } catch (e) {
+        console.error(`[social] LinkedIn ${item.section} failed:`, e.message);
+        newPosts.push({ platform: 'linkedin', section: item.section, error: e.message });
+      }
+    }
+
+    // Hacker News — manual posting, surface in report
+    if (item.platform === 'hackernews') {
+      dayState.socialPost.hn_needs_manual_post = true;
+      newPosts.push({ platform: 'hackernews', section: item.section, type: 'manual', note: 'HN posting requires manual submission. Content ready in hacker-news.md' });
+      dayState.socialPost.posted.push(item.section);
     }
 
     await new Promise(r => setTimeout(r, 5000));

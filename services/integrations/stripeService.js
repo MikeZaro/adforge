@@ -7,6 +7,13 @@ const { getEmailConfig } = require('./emailService');
 
 let stripeClient = null;
 
+function slugifyProductKey(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 function initStripe() {
   if (!Stripe) { console.log('[stripe] stripe package not installed — Stripe disabled'); return; }
   const emailConfig = getEmailConfig();
@@ -105,12 +112,54 @@ async function createPortalSession(customerId, returnUrl) {
 async function listSubscriptions(limit = 100) {
   if (!stripeClient) return [];
   try {
-    const subs = await stripeClient.subscriptions.list({ limit, status: 'active' });
+    const subs = await stripeClient.subscriptions.list({
+      limit,
+      status: 'active',
+      expand: ['data.items.data.price.product']
+    });
     return subs.data;
   } catch (e) {
     console.error('[stripe] Failed to list subscriptions:', e.message);
     return [];
   }
+}
+
+function summarizeSubscriptionsByProduct(subscriptions = []) {
+  const bySlug = {};
+
+  for (const sub of subscriptions) {
+    const items = sub.items && sub.items.data ? sub.items.data : [];
+    for (const item of items) {
+      const price = item.price || {};
+      const product = price.product && typeof price.product === 'object' ? price.product : null;
+      const metadata = product && product.metadata ? product.metadata : {};
+      const slug =
+        metadata.productSlug ||
+        metadata.slug ||
+        metadata.product_slug ||
+        slugifyProductKey(product && product.name);
+
+      if (!slug) continue;
+      if (!bySlug[slug]) {
+        bySlug[slug] = {
+          slug,
+          count: 0,
+          mrr: 0,
+          subscriptionIds: []
+        };
+      }
+
+      bySlug[slug].count += 1;
+      bySlug[slug].mrr += (price.unit_amount || 0) / 100;
+      if (sub.id) bySlug[slug].subscriptionIds.push(sub.id);
+    }
+  }
+
+  Object.values(bySlug).forEach((entry) => {
+    entry.mrr = Math.round(entry.mrr * 100) / 100;
+  });
+
+  return bySlug;
 }
 
 /**
@@ -143,5 +192,6 @@ module.exports = {
   createCheckoutSession,
   createPortalSession,
   listSubscriptions,
+  summarizeSubscriptionsByProduct,
   checkStripeHealth
 };

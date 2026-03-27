@@ -8,6 +8,15 @@
     "oauth2_client_id": "SWR3dWpmdUxnbWxXZXBUeXd3MnY6MTpjaQ",
     "oauth2_client_secret": "-5WLSwkFrALmaKfhdAbqpK0dqRDj9o7-iJnyF5FijeH5djHBD3"
   },
-  "reddit": {},
-  "linkedin": {}
+  "reddit": {
+    "client_id": "",
+    "client_secret": "",
+    "username": "",
+    "password": "",
+    "user_agent": "adforge:v1.0 (by /u/YOUR_USERNAME)"
+  },
+  "linkedin": {
+    "access_token": "",
+    "person_urn": ""
+  }
 }

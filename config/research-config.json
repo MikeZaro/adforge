@@ -1,0 +1,15 @@
+{
+  "scoringWeights": {
+    "pain": 2,
+    "market": 1.5,
+    "aiFit": 2,
+    "buildSpeed": 1.5,
+    "revenue": 1
+  },
+  "scoringDivisor": 8,
+  "minimumScore": 7.0,
+  "minimumEvidenceSources": 2,
+  "minimumIndustryDiversity": 3,
+  "minimumPainPoints": 3,
+  "minimumPlatformDiversity": 2
+}

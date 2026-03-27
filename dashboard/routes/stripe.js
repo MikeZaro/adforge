@@ -1,10 +1,56 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const { BASE_DIR } = require('../../shared/config');
+const { loadPipelineState, savePipelineState } = require('../../services/pipeline/pipelineState');
 const router = express.Router();
 
 let stripeService = null;
 
 function init(services) {
   stripeService = services.stripeService;
+}
+
+function writeBillingArtifactsForSlug(slug, billingMeta) {
+  if (!slug) return;
+  const state = loadPipelineState();
+  const matches = Object.entries(state)
+    .filter(([, day]) => day && (day.slug === slug || (day.spec && day.spec.slug === slug)))
+    .sort((a, b) => b[0].localeCompare(a[0]));
+
+  if (!matches.length) return;
+  const [date, dayState] = matches[0];
+  dayState.billing = {
+    ...(dayState.billing || {}),
+    ...billingMeta,
+    updatedAt: new Date().toISOString()
+  };
+  savePipelineState(state);
+
+  const candidates = [
+    path.join(BASE_DIR, 'builds', `${date}-${slug}`, 'BILLING-META.json'),
+    path.join(BASE_DIR, 'products', `${date}-${slug}`, 'BILLING-META.json')
+  ];
+
+  for (const file of candidates) {
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(dayState.billing, null, 2), 'utf8');
+    } catch (e) {}
+  }
+
+  const deployMetaPath = path.join(BASE_DIR, 'builds', `${date}-${slug}`, 'DEPLOY-META.json');
+  if (fs.existsSync(deployMetaPath)) {
+    try {
+      const deployMeta = JSON.parse(fs.readFileSync(deployMetaPath, 'utf8'));
+      deployMeta.billing = {
+        ...(deployMeta.billing || {}),
+        ...billingMeta,
+        updatedAt: new Date().toISOString()
+      };
+      fs.writeFileSync(deployMetaPath, JSON.stringify(deployMeta, null, 2), 'utf8');
+    } catch (e) {}
+  }
 }
 
 // GET /api/stripe/config — public key for frontend
@@ -17,7 +63,7 @@ router.get('/api/stripe/config', (req, res) => {
 // POST /api/stripe/create-product — create a subscription product + price
 router.post('/api/stripe/create-product', express.json(), async (req, res) => {
   try {
-    const { name, description, monthly_price } = req.body;
+    const { name, description, monthly_price, slug } = req.body;
     if (!name || !monthly_price) {
       return res.status(400).json({ error: 'name and monthly_price (in dollars) required' });
     }
@@ -26,10 +72,20 @@ router.post('/api/stripe/create-product', express.json(), async (req, res) => {
       name,
       description || '',
       Math.round(monthly_price * 100),
-      { source: 'mamba-pipeline' }
+      { source: 'mamba-pipeline', ...(slug ? { productSlug: slug } : {}) }
     );
     if (!result) return res.status(500).json({ error: 'Failed to create product' });
-    res.json({ product_id: result.product.id, price_id: result.price.id, monthly_price });
+    const billingMeta = {
+      slug: slug || null,
+      stripeProductId: result.product.id,
+      stripePriceId: result.price.id,
+      monthlyPrice: monthly_price,
+      currency: result.price.currency || 'usd',
+      source: 'mamba-pipeline',
+      createdAt: new Date().toISOString()
+    };
+    if (slug) writeBillingArtifactsForSlug(slug, billingMeta);
+    res.json({ product_id: result.product.id, price_id: result.price.id, monthly_price, slug: slug || null, billing: billingMeta });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

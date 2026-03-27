@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>__PRODUCT_NAME__ — __ONE_LINER__</title>
+  <meta name="description" content="__META_DESCRIPTION__">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="nav">
+    <div class="container nav-inner">
+      <a href="#" class="logo">__PRODUCT_NAME__</a>
+      <a href="#waitlist" class="nav-cta cta-btn">Join Waitlist</a>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero" id="hero">
+    <div class="container hero-content">
+      <p class="hero-badge">__HERO_BADGE__</p>
+      <h1 data-ab="headline">__HEADLINE__</h1>
+      <p class="subheadline" data-ab="subheadline">__SUBHEADLINE__</p>
+      <a href="#waitlist" class="cta-btn cta-primary" data-ab="cta_text">Join Waitlist</a>
+      <p class="hero-note">__EARLY_ACCESS_NOTE__</p>
+      <!-- Social proof ticker -->
+      <div class="proof-ticker" id="proofTicker">
+        <span class="ticker-dot"></span>
+        <span id="tickerText">Join __PERSONA_PLURAL__ who are already signed up</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Problem -->
+  <section class="problem">
+    <div class="container">
+      <h2>__PROBLEM_HEADLINE__</h2>
+      <p class="problem-text">__PROBLEM_DESCRIPTION__</p>
+      <div class="pain-stats">
+        <div class="pain-stat">
+          <span class="pain-number">__STAT_1_NUMBER__</span>
+          <span class="pain-label">__STAT_1_LABEL__</span>
+        </div>
+        <div class="pain-stat">
+          <span class="pain-number">__STAT_2_NUMBER__</span>
+          <span class="pain-label">__STAT_2_LABEL__</span>
+        </div>
+        <div class="pain-stat">
+          <span class="pain-number">__STAT_3_NUMBER__</span>
+          <span class="pain-label">__STAT_3_LABEL__</span>
+        </div>
+      </div>
+      <blockquote class="reddit-quote">
+        <p>"__QUOTE_TEXT__"</p>
+        <cite>— __QUOTE_SOURCE__</cite>
+      </blockquote>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="features">
+    <div class="container">
+      <h2>__FEATURES_HEADLINE__</h2>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">__FEATURE_1_ICON__</div>
+          <h3>__FEATURE_1_TITLE__</h3>
+          <p>__FEATURE_1_DESC__</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">__FEATURE_2_ICON__</div>
+          <h3>__FEATURE_2_TITLE__</h3>
+          <p>__FEATURE_2_DESC__</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">__FEATURE_3_ICON__</div>
+          <h3>__FEATURE_3_TITLE__</h3>
+          <p>__FEATURE_3_DESC__</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Social Proof -->
+  <section class="social-proof">
+    <div class="container">
+      <h2>__SOCIAL_PROOF_HEADLINE__</h2>
+      <div class="proof-grid">
+        <div class="proof-item">
+          <span class="proof-number">__PROOF_1_NUMBER__</span>
+          <span class="proof-label">__PROOF_1_LABEL__</span>
+        </div>
+        <div class="proof-item">
+          <span class="proof-number">__PROOF_2_NUMBER__</span>
+          <span class="proof-label">__PROOF_2_LABEL__</span>
+        </div>
+        <div class="proof-item">
+          <span class="proof-number">__PROOF_3_NUMBER__</span>
+          <span class="proof-label">__PROOF_3_LABEL__</span>
+        </div>
+        <div class="proof-item">
+          <span class="proof-number">__PROOF_4_NUMBER__</span>
+          <span class="proof-label">__PROOF_4_LABEL__</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Waitlist -->
+  <section class="waitlist" id="waitlist">
+    <div class="container">
+      <h2>__WAITLIST_HEADLINE__</h2>
+      <p class="waitlist-sub">__WAITLIST_SUBHEADLINE__</p>
+      <!-- Urgency counter -->
+      <p class="urgency" id="urgencyCounter"></p>
+      <form class="waitlist-form" action="/api/waitlist/__SLUG__" method="POST">
+        <div class="form-group">
+          <input type="email" name="email" placeholder="Enter your work email" required>
+          <button type="submit" class="cta-btn" data-ab="cta_text">Join Waitlist</button>
+        </div>
+      </form>
+      <!-- Trust signals -->
+      <div class="trust-signals">
+        <span class="trust-item"><span class="trust-icon">&#128274;</span> No credit card required</span>
+        <span class="trust-item"><span class="trust-icon">&#128275;</span> Unsubscribe anytime</span>
+        <span class="trust-item"><span class="trust-icon">&#10003;</span> Your data stays private</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container">
+      <p class="footer-tagline">__FOOTER_TAGLINE__</p>
+      <p class="footer-contact">Questions? <a href="mailto:__CONTACT_EMAIL__">__CONTACT_EMAIL__</a></p>
+    </div>
+  </footer>
+
+  <!-- Sticky mobile CTA (appears after scrolling past hero) -->
+  <div class="sticky-cta" id="stickyCta">
+    <form class="sticky-form" action="/api/waitlist/__SLUG__" method="POST">
+      <input type="email" name="email" placeholder="Your email" required>
+      <button type="submit" class="cta-btn">Join</button>
+    </form>
+  </div>
+
+  <!-- Exit-intent popup -->
+  <div class="exit-popup" id="exitPopup">
+    <div class="popup-overlay" id="popupOverlay"></div>
+    <div class="popup-content">
+      <button class="popup-close" id="popupClose">&times;</button>
+      <h2>__EXIT_HEADLINE__</h2>
+      <p>__EXIT_SUBHEADLINE__</p>
+      <form class="popup-form" action="/api/waitlist/__SLUG__" method="POST">
+        <input type="email" name="email" placeholder="Enter your email" required>
+        <button type="submit" class="cta-btn cta-primary">Get Early Access</button>
+      </form>
+      <p class="popup-trust">No spam. Unsubscribe anytime.</p>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    var slug = '__SLUG__';
+
+    // --- Social proof ticker: fetch real signup count ---
+    fetch('/api/waitlist/' + slug + '/count')
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.count > 0) {
+          document.getElementById('tickerText').textContent = data.count + ' people have already joined';
+        }
+      })
+      .catch(function() {});
+
+    // --- Urgency counter ---
+    fetch('/api/waitlist/' + slug + '/count')
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        var el = document.getElementById('urgencyCounter');
+        if (el) {
+          var spots = Math.max(0, 100 - (data.count || 0));
+          el.textContent = spots + ' of 100 early access spots remaining';
+        }
+      })
+      .catch(function() {});
+
+    // --- Sticky mobile CTA: show after hero scrolls out ---
+    var hero = document.getElementById('hero');
+    var stickyCta = document.getElementById('stickyCta');
+    if (hero && stickyCta && window.IntersectionObserver) {
+      new IntersectionObserver(function(entries) {
+        stickyCta.classList.toggle('visible', !entries[0].isIntersecting);
+      }, { threshold: 0 }).observe(hero);
+    }
+
+    // --- Exit-intent popup: show once on mouseleave ---
+    var popup = document.getElementById('exitPopup');
+    var shown = sessionStorage.getItem('exit_popup_shown');
+    if (popup && !shown) {
+      document.documentElement.addEventListener('mouseleave', function(e) {
+        if (e.clientY <= 0 && !sessionStorage.getItem('exit_popup_shown')) {
+          popup.classList.add('visible');
+          sessionStorage.setItem('exit_popup_shown', '1');
+        }
+      });
+      document.getElementById('popupClose').addEventListener('click', function() {
+        popup.classList.remove('visible');
+      });
+      document.getElementById('popupOverlay').addEventListener('click', function() {
+        popup.classList.remove('visible');
+      });
+    }
+
+    // --- Fade-in on scroll ---
+    if (window.IntersectionObserver) {
+      var fadeObserver = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+            fadeObserver.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.1 });
+      document.querySelectorAll('.problem, .features, .social-proof, .waitlist').forEach(function(el) {
+        fadeObserver.observe(el);
+      });
+    }
+  })();
+  </script>
+</body>
+</html>

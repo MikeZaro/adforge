@@ -49,6 +49,8 @@ const selfmodRoutes = require('./routes/selfmod');
 const feedbackRoutes = require('./routes/feedback');
 const distributionRoutes = require('./routes/distribution');
 const companyRoutes = require('./routes/company');
+const supportRoutes = require('./routes/support');
+const abtestRoutes = require('./routes/abtest');
 
 // Init routes that need service dependencies
 const services = {
@@ -62,6 +64,7 @@ if (agentsRoutes.init) agentsRoutes.init(services);
 if (skillsRoutes.init) skillsRoutes.init({ ...services, app });
 if (waitlistRoutes.init) waitlistRoutes.init(services);
 if (stripeRoutes.init) stripeRoutes.init(services);
+if (supportRoutes.init) supportRoutes.init(services);
 
 // Mount all routes
 app.use(statusRoutes);
@@ -76,6 +79,8 @@ app.use(selfmodRoutes);
 app.use(feedbackRoutes);
 app.use(distributionRoutes);
 app.use(companyRoutes);
+app.use(supportRoutes);
+app.use(abtestRoutes);
 
 // Serve widget/telemetry scripts for cross-origin loading by deployed products
 app.use('/static', (req, res, next) => {

@@ -35,14 +35,23 @@ function getPipelineDayState(state, date) {
       monitor: {
         status: 'pending', signups: 0, threshold: 50,
         demandScore: 0, scoreThreshold: 60,
-        pageViews: 0, repliesOrClicks: 0, pilotInterests: 0, bookedCalls: 0,
+        pageViews: 0, uniquePageViews: 0, qualifiedLeads: 0,
+        repliesOrClicks: 0, pilotInterests: 0, bookedCalls: 0,
         scoreBreakdown: null,
         minSignups: 10,
         minConversionRate: 0.05,
         minHighIntentResponses: 3,
+        minQualifiedLeads: 2,
         reviewStatus: null,
         reviewReasons: [],
-        reviewedAt: null
+        reviewedAt: null,
+        pageviewSessions: {},
+        // Landing page analytics (populated by optimizer)
+        scrollDepthAvg: 0,
+        formViewRate: 0,
+        ctaClickRate: 0,
+        avgTimeOnPage: 0,
+        topDropOffSection: null
       },
       // Phase 3: Build (expensive, only after validation)
       spec: { status: 'pending' },
@@ -51,7 +60,17 @@ function getPipelineDayState(state, date) {
       // Phase 4: Ship
       deploy: { status: 'pending' },
       // Phase 5: Iterate
-      iterate: { status: 'pending', iteration: 0 }
+      iterate: { status: 'pending', iteration: 0 },
+      // Content iteration tracking
+      contentIteration: { status: 'pending', iteration: 0, lastIteratedAt: null },
+      // Outcome tracking (feeds back into research quality)
+      outcomes: {
+        demandValidated: null,
+        buildSucceeded: null,
+        deployed: null,
+        signupCount: 0,
+        failureReason: null
+      }
     };
   }
   return state[date];

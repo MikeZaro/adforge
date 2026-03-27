@@ -128,11 +128,31 @@ project-name/
 ## Success Criteria
 - [ ] `npm install` completes without errors
 - [ ] `npm start` starts the server on specified port
+- [ ] GET / returns interactive HTML page with forms
 - [ ] Feature 1 works end-to-end (describe test)
 - [ ] Feature 2 works end-to-end (describe test)
 - [ ] Feature 3 works end-to-end (describe test)
 - [ ] Error handling returns proper status codes
-- [ ] README explains setup and usage
+- [ ] Mock mode returns realistic data when AI proxy is unavailable
+
+## Test Scenarios
+
+For EACH core feature, write explicit test steps that automated tests can parse and execute.
+These steps verify the feature actually works end-to-end, not just that the endpoint exists.
+
+### Feature: <Feature 1 Name>
+- **Setup:** <any prerequisite API calls, e.g., POST /api/upload with body { "text": "sample data" }>
+- **Action:** <the core feature call, e.g., POST /api/generate with body { "query": "test question" }>
+- **Assert:** Response contains "<keyword from input or expected output>"
+- **Assert:** Response data length > 50
+- **Assert:** Response does NOT contain "error" or "undefined"
+
+### Feature: <Feature 2 Name>
+- **Setup:** <prerequisite if any, or "None">
+- **Action:** <endpoint call with sample body>
+- **Assert:** <what the response must contain>
+
+[Continue for each core feature]
 ```
 
 ## Implementation Patterns (MANDATORY in every spec)

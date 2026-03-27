@@ -105,7 +105,7 @@ function startScheduler(services) {
     } catch (e) { /* email reply processing not critical */ }
   }, 5 * 60 * 1000);
 
-  // Engagement collection + channel scoring + message extraction every 2 hours
+  // Engagement collection + channel scoring + message extraction + A/B evaluation every 2 hours
   setInterval(async () => {
     try {
       const hour = new Date().getHours();
@@ -114,15 +114,55 @@ function startScheduler(services) {
       const { collectAllEngagement } = require('../services/pipeline/engagementTracker');
       const { scoreChannels } = require('../services/pipeline/channelScoring');
       const { extractWinningMessages } = require('../services/pipeline/messageBank');
+      const { evaluateAllTests } = require('../services/pipeline/abTestManager');
 
       await collectAllEngagement();
       scoreChannels();
       extractWinningMessages();
+      evaluateAllTests();
       console.log('[distribution] Engagement cycle complete');
     } catch (e) { console.error('[distribution] Engagement cycle failed:', e.message); }
   }, 2 * 60 * 60 * 1000);
 
-  console.log('  Scheduler: pipeline (3min), skills (1hr), promoter (6hr), patch-monitor (5min), feedback (15min), email-replies (5min), distribution (2hr), log watcher (live)');
+  // Trend collection every 6 hours
+  setInterval(async () => {
+    try {
+      const hour = new Date().getHours();
+      if (hour < 6 || hour > 22) return;
+      console.log('[trends] Running trend collection...');
+      const { generateTrendBrief } = require('../services/pipeline/trendCollector');
+      const { loadPipelineState } = require('../services/pipeline/pipelineState');
+      const state = loadPipelineState();
+      const today = new Date().toISOString().split('T')[0];
+      const dayState = state[today];
+
+      if (dayState && dayState.slug && dayState.topProduct) {
+        // Extract keywords from product name and marketing plan
+        const keywords = dayState.topProduct.split(/[\s—–-]+/).filter(w => w.length > 3).slice(0, 5);
+        // Try to extract subreddits from marketing plan
+        const planFile = path.join(BASE_DIR, 'products', `${today}-${dayState.slug}`, 'MARKETING-PLAN.md');
+        let subreddits = [];
+        if (fs.existsSync(planFile)) {
+          const plan = fs.readFileSync(planFile, 'utf8');
+          const subMatches = plan.match(/r\/\w+/g);
+          if (subMatches) subreddits = [...new Set(subMatches)].slice(0, 5);
+        }
+        await generateTrendBrief(dayState.slug, today, keywords, subreddits);
+      }
+    } catch (e) { console.error('[trends] Trend collection failed:', e.message); }
+  }, 6 * 60 * 60 * 1000);
+
+  // Landing page optimization every 12 hours
+  setInterval(async () => {
+    try {
+      const hour = new Date().getHours();
+      if (hour < 6 || hour > 22) return;
+      const { runLandingOptimization } = require('../services/analytics/landingOptimizer');
+      runLandingOptimization();
+    } catch (e) { console.error('[landing-opt] Optimization failed:', e.message); }
+  }, 12 * 60 * 60 * 1000);
+
+  console.log('  Scheduler: pipeline (3min), skills (1hr), promoter (6hr), patch-monitor (5min), feedback (15min), email-replies (5min), distribution+A/B (2hr), trends (6hr), landing-opt (12hr), log watcher (live)');
 }
 
 module.exports = { startScheduler };

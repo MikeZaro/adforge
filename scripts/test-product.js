@@ -20,7 +20,20 @@ if (!buildDir || !fs.existsSync(buildDir)) {
   process.exit(1);
 }
 
-const results = { tests: [], passed: 0, failed: 0, errors: [], errorTypes: [], timestamp: new Date().toISOString() };
+const {
+  parseSpecScenarios, checkResponseQuality, isAiRoute,
+  checkXssReflection, checkSqlErrorExposure,
+  checkHtmlSemantics, extractInternalLinks, checkFrontendErrorHandling,
+  XSS_PAYLOAD, SQL_PAYLOAD
+} = require('./test-helpers');
+
+const results = {
+  tests: [], passed: 0, failed: 0, warnings: 0,
+  errors: [], errorTypes: [], uxWarnings: [],
+  specCompliance: { passed: 0, failed: 0, features: [] },
+  securityIssues: [],
+  timestamp: new Date().toISOString()
+};
 
 function log(msg) { console.log(`[test] ${msg}`); }
 function pass(name, detail) { results.tests.push({ name, status: 'PASS', detail }); results.passed++; log(`PASS: ${name}`); }
@@ -29,6 +42,12 @@ function fail(name, detail, errorType) {
   results.failed++; log(`FAIL: ${name} — ${detail}`);
   results.errors.push({ name, detail, errorType: errorType || null });
   if (errorType && !results.errorTypes.includes(errorType)) results.errorTypes.push(errorType);
+}
+function warn(name, detail) {
+  results.tests.push({ name, status: 'WARN', detail });
+  results.warnings++;
+  log(`WARN: ${name} — ${detail}`);
+  results.uxWarnings.push({ name, detail });
 }
 
 // --- PREFLIGHT CHECKS: Structural validation before starting server ---
@@ -183,10 +202,13 @@ function httpReq(method, urlStr, body) {
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 // Parse spec file for API endpoints
-function parseSpecEndpoints(specPath) {
-  if (!specPath || !fs.existsSync(specPath)) return [];
+function parseSpecContract(specPath) {
+  if (!specPath || !fs.existsSync(specPath)) return { endpoints: [], pages: [], requestBodies: {}, uiControls: [] };
   const content = fs.readFileSync(specPath, 'utf8');
   const endpoints = [];
+  const pages = [];
+  const requestBodies = {};
+  const uiControls = [];
 
   // Match patterns like: GET /api/something, POST /api/something
   const routeRegex = /\b(GET|POST|PUT|DELETE|PATCH)\s+(\/[^\s,`|)}\]]+)/gi;
@@ -202,7 +224,53 @@ function parseSpecEndpoints(specPath) {
       endpoints.push({ method, route });
     }
   }
-  return endpoints;
+
+  const endpointBlockRegex = /###\s+`(GET|POST|PUT|DELETE|PATCH)\s+([^`]+)`([\s\S]*?)(?=\n###\s+`|\n##\s|$)/g;
+  while ((match = endpointBlockRegex.exec(content)) !== null) {
+    const method = match[1].toUpperCase();
+    const route = match[2].trim();
+    const block = match[3];
+    const requestMatch = block.match(/Request body:[\s\S]*?```json\s*([\s\S]*?)```/i);
+    if (requestMatch) {
+      const rawJson = requestMatch[1]
+        .replace(/\/\/.*$/gm, '')
+        .trim();
+      try {
+        requestBodies[`${method} ${route}`] = JSON.parse(rawJson);
+      } catch (e) {
+        // Ignore malformed example JSON and fall back to heuristics.
+      }
+    }
+  }
+
+  const pageRegex = /(?:navigate to|visit)\s+(\/[a-z0-9/_-]+)/gi;
+  while ((match = pageRegex.exec(content)) !== null) {
+    const page = match[1];
+    if (!page.startsWith('/api') && !pages.includes(page)) {
+      pages.push(page);
+    }
+  }
+
+  const htmlPageRegex = /public\/([a-z0-9_-]+)\.html/gi;
+  while ((match = htmlPageRegex.exec(content)) !== null) {
+    const page = match[1] === 'index' ? '/' : `/${match[1]}`;
+    if (!pages.includes(page)) pages.push(page);
+  }
+
+  const controlPatterns = [
+    /click\s+"([^"]+)"/gi,
+    /shows?\s+"([^"]+)"/gi,
+    /option to\s+"([^"]+)"/gi,
+    /button\s*(?:label)?[:\s]+"([^"]+)"/gi
+  ];
+  for (const pattern of controlPatterns) {
+    while ((match = pattern.exec(content)) !== null) {
+      const label = match[1].trim();
+      if (label && !uiControls.includes(label)) uiControls.push(label);
+    }
+  }
+
+  return { endpoints, pages, requestBodies, uiControls };
 }
 
 // Scan source files for Express route definitions
@@ -239,14 +307,49 @@ function parseSourceRoutes(dir) {
 }
 
 // Build sample request body for POST endpoints based on route name
-function sampleBody(route) {
-  // Generic sample data that works for most APIs
-  return {
+function sampleBody(route, method, specContract) {
+  const specKey = `${(method || 'POST').toUpperCase()} ${route}`;
+  if (specContract && specContract.requestBodies && specContract.requestBodies[specKey]) {
+    return specContract.requestBodies[specKey];
+  }
+
+  const generic = {
     name: 'Test User', email: 'test@example.com', title: 'Engineer',
     company: 'TestCorp', message: 'Test message', headline: 'Testing',
     about: 'Test data for automated testing', description: 'Test',
     url: 'https://example.com', posts: [], tags: ['test'], query: 'test'
   };
+
+  const lower = route.toLowerCase();
+  if (lower.includes('/api/upload')) {
+    return {
+      text: '# FAQ\nPassword resets are sent from noreply@example.com within 5 minutes.',
+      files: []
+    };
+  }
+  if (lower.includes('/api/generate')) {
+    return {
+      input: 'Test input',
+      query: 'Test query',
+      tone: 'professional',
+      ticketText: 'Subject: Password reset\n\nI clicked forgot password and no email arrived.'
+    };
+  }
+  if (lower.includes('/api/feedback')) {
+    return {
+      ticketId: 'test-ticket',
+      helpful: true,
+      comment: 'Helpful response',
+      message: 'General feedback'
+    };
+  }
+  if (lower.includes('/api/waitlist')) {
+    return {
+      email: 'test@example.com',
+      source: 'automated-test'
+    };
+  }
+  return generic;
 }
 
 async function run() {
@@ -372,6 +475,18 @@ async function run() {
       } else {
         fail('UI has meaningful content', `Page too minimal (${html.length} chars, headings=${hasHeading}). Need real product UI with headings, descriptions, and forms.`);
       }
+
+      const specContract = parseSpecContract(specFile);
+      const lowerControls = (specContract.uiControls || []).map(control => control.toLowerCase());
+      const matchedControls = lowerControls.filter(control => html.includes(control));
+      const requiredMatches = Math.min(3, lowerControls.length);
+      if (requiredMatches > 0) {
+        if (matchedControls.length >= requiredMatches) {
+          pass('UI reflects spec controls', `${matchedControls.length}/${lowerControls.length} controls found`);
+        } else {
+          fail('UI reflects spec controls', `Only found ${matchedControls.length}/${lowerControls.length} expected control labels from spec user flows.`);
+        }
+      }
     }
   } catch (e) {
     fail('GET / reachable', `Could not reach GET /: ${e.message}. Add public/index.html and serve it with express.static.`);
@@ -379,7 +494,8 @@ async function run() {
 
   // --- DISCOVER ALL ROUTES ---
   // Combine routes from spec + source code scanning
-  const specRoutes = parseSpecEndpoints(specFile);
+  const specContract = parseSpecContract(specFile);
+  const specRoutes = specContract.endpoints;
   const sourceRoutes = parseSourceRoutes(buildDir);
 
   // Merge routes: spec routes are more reliable (full paths) since source routes
@@ -408,6 +524,22 @@ async function run() {
     }
   }
 
+  // --- TEST SPEC-DESCRIBED PAGES ---
+  for (const page of specContract.pages) {
+    try {
+      const res = await httpReq('GET', `${baseUrl}${page}`);
+      if (res.status === 200 && /<html|<!doctype/i.test(res.raw)) {
+        pass(`GET ${page} serves page`, 'HTML page reachable');
+      } else if (res.status === 404) {
+        fail(`GET ${page} serves page`, 'Spec page not found (404)');
+      } else {
+        fail(`GET ${page} serves page`, `Unexpected status ${res.status}`);
+      }
+    } catch (e) {
+      fail(`GET ${page} serves page`, `Request error: ${e.message}`);
+    }
+  }
+
   // --- TEST EVERY ROUTE ---
   for (const route of allRoutes) {
     const testName = `${route.method} ${route.route}`;
@@ -416,7 +548,7 @@ async function run() {
       if (route.method === 'GET') {
         res = await httpReq('GET', `${baseUrl}${route.route}`);
       } else {
-        res = await httpReq(route.method, `${baseUrl}${route.route}`, sampleBody(route.route));
+        res = await httpReq(route.method, `${baseUrl}${route.route}`, sampleBody(route.route, route.method, specContract));
       }
 
       // If 404, try with /api prefix or without it (router mount differences)
@@ -425,7 +557,7 @@ async function run() {
         try {
           const res2 = route.method === 'GET'
             ? await httpReq('GET', `${baseUrl}${alt}`)
-            : await httpReq(route.method, `${baseUrl}${alt}`, sampleBody(alt));
+            : await httpReq(route.method, `${baseUrl}${alt}`, sampleBody(alt, route.method, specContract));
           if (res2.status !== 404) {
             res = res2;
             log(`  (route ${route.route} found at ${alt})`);
@@ -461,6 +593,219 @@ async function run() {
     }
   }
 
+  // =========================================================================
+  // NEW TEST PHASES: Feature tests, Response quality, UX, Resilience/Security
+  // =========================================================================
+
+  // --- PHASE A: SPEC-DRIVEN FEATURE TESTS ---
+  log('\n--- Running spec-driven feature tests ---');
+  const scenarios = specFile ? parseSpecScenarios(specFile) : [];
+  if (scenarios.length > 0) {
+    for (const scenario of scenarios) {
+      const scenarioName = `feature: ${scenario.name}`;
+      try {
+        let lastResponse = null;
+        let allStepsOk = true;
+
+        // Execute setup + action steps
+        for (const step of scenario.steps) {
+          const res = step.method === 'GET'
+            ? await httpReq('GET', `${baseUrl}${step.route}`)
+            : await httpReq(step.method, `${baseUrl}${step.route}`, step.body);
+
+          if (res.status >= 400) {
+            fail(scenarioName, `${step.type} step failed: ${step.method} ${step.route} returned ${res.status}`, 'spec_compliance');
+            allStepsOk = false;
+            break;
+          }
+          lastResponse = res;
+        }
+
+        if (!allStepsOk || !lastResponse) continue;
+
+        // Run assertions
+        const responseText = lastResponse.raw || JSON.stringify(lastResponse.body || '');
+        let assertionsPassed = true;
+
+        for (const assertion of scenario.assertions) {
+          const checks = assertion.type === 'compound' ? assertion.checks : [assertion];
+          for (const check of checks) {
+            if (check.type === 'contains') {
+              if (!responseText.toLowerCase().includes(check.value.toLowerCase())) {
+                fail(scenarioName, `Response does not contain "${check.value}"`, 'spec_compliance');
+                assertionsPassed = false;
+              }
+            } else if (check.type === 'not_contains') {
+              if (responseText.toLowerCase().includes(check.value.toLowerCase())) {
+                fail(scenarioName, `Response contains "${check.value}" (should not)`, 'spec_compliance');
+                assertionsPassed = false;
+              }
+            } else if (check.type === 'min_length') {
+              const dataText = (lastResponse.body && lastResponse.body.data)
+                ? JSON.stringify(lastResponse.body.data)
+                : responseText;
+              if (dataText.length < check.value) {
+                fail(scenarioName, `Response length ${dataText.length} < minimum ${check.value}`, 'spec_compliance');
+                assertionsPassed = false;
+              }
+            } else if (check.type === 'status') {
+              if (lastResponse.status !== check.value) {
+                fail(scenarioName, `Expected status ${check.value}, got ${lastResponse.status}`, 'spec_compliance');
+                assertionsPassed = false;
+              }
+            }
+          }
+        }
+
+        if (assertionsPassed) {
+          pass(scenarioName, 'All assertions passed');
+          results.specCompliance.passed++;
+        } else {
+          results.specCompliance.failed++;
+        }
+        results.specCompliance.features.push({ name: scenario.name, passed: assertionsPassed });
+      } catch (e) {
+        fail(scenarioName, `Error: ${e.message}`, 'spec_compliance');
+        results.specCompliance.failed++;
+        results.specCompliance.features.push({ name: scenario.name, passed: false });
+      }
+    }
+  } else {
+    log('No Test Scenarios section found in spec — running auto-generated feature checks');
+    // Auto-check: AI-powered POST endpoints should return non-trivial responses
+    for (const route of allRoutes) {
+      if (route.method !== 'POST' || !isAiRoute(route.route)) continue;
+      try {
+        const res1 = await httpReq('POST', `${baseUrl}${route.route}`, { input: 'How to reset password', query: 'password reset', text: 'test query about passwords' });
+        const res2 = await httpReq('POST', `${baseUrl}${route.route}`, { input: 'Billing dispute process', query: 'billing dispute', text: 'test query about billing' });
+        if (res1.status >= 200 && res1.status < 300 && res2.status >= 200 && res2.status < 300) {
+          const text1 = res1.raw || '';
+          const text2 = res2.raw || '';
+          if (text1 === text2 && text1.length > 10) {
+            warn(`auto-feature: ${route.route} mock diversity`, 'Same response for different inputs — mock may be static');
+          }
+          if (text1.length < 50) {
+            warn(`auto-feature: ${route.route} response depth`, `Response only ${text1.length} chars — may not be functional`);
+          }
+        }
+      } catch (e) { /* non-critical */ }
+    }
+  }
+
+  // --- PHASE B: RESPONSE QUALITY CHECKS (on POST route results already collected) ---
+  log('\n--- Running response quality checks ---');
+  for (const route of allRoutes) {
+    if (route.method !== 'POST') continue;
+    try {
+      const body = sampleBody(route.route, route.method, specContract);
+      const res = await httpReq('POST', `${baseUrl}${route.route}`, body);
+      if (res.status >= 200 && res.status < 300) {
+        const { ok, issues } = checkResponseQuality(res.body || res.raw, route.route, isAiRoute(route.route));
+        if (!ok) {
+          for (const issue of issues) {
+            warn(`response-quality: ${route.route}`, issue);
+          }
+        }
+      }
+    } catch (e) { /* non-critical */ }
+  }
+
+  // --- PHASE C: UX QUALITY GATE ---
+  log('\n--- Running UX quality checks ---');
+  try {
+    const homeRes = await httpReq('GET', `${baseUrl}/`);
+    if (homeRes.status === 200 && homeRes.raw) {
+      // Semantic HTML
+      const { issues: htmlIssues } = checkHtmlSemantics(homeRes.raw);
+      for (const issue of htmlIssues) {
+        warn('ux: semantic HTML', issue);
+      }
+
+      // Navigation consistency: check internal links
+      const links = extractInternalLinks(homeRes.raw);
+      for (const link of links.slice(0, 10)) { // Cap at 10 to stay within time budget
+        try {
+          const linkUrl = link.startsWith('/') ? `${baseUrl}${link}` : `${baseUrl}/${link}`;
+          const linkRes = await httpReq('GET', linkUrl);
+          if (linkRes.status === 404) {
+            warn('ux: broken link', `Link "${link}" returns 404`);
+          }
+        } catch (e) { /* skip */ }
+      }
+
+      // Check error display element in HTML
+      if (!homeRes.raw.match(/class=["'][^"']*error[^"']*["']|id=["']error["']|role=["']alert["']/i)) {
+        warn('ux: error display', 'No error display element found in HTML (class="error" or role="alert")');
+      }
+    }
+
+    // Check frontend JS for error handling and loading states
+    const appJsPath = path.join(buildDir, 'public', 'app.js');
+    if (fs.existsSync(appJsPath)) {
+      const jsSource = fs.readFileSync(appJsPath, 'utf8');
+      const jsIssues = checkFrontendErrorHandling(jsSource);
+      for (const issue of jsIssues) {
+        warn('ux: frontend JS', issue);
+      }
+    }
+
+    // Empty state check: GET listing endpoints on fresh db
+    for (const route of allRoutes) {
+      if (route.method !== 'GET' || route.route === '/') continue;
+      try {
+        const res = await httpReq('GET', `${baseUrl}${route.route}`);
+        if (res.status === 200 && res.raw) {
+          if (res.raw.trim() === '[]' || res.raw.trim() === '{}') {
+            warn('ux: empty state', `${route.route} returns raw ${res.raw.trim()} — should have a wrapper or message`);
+          }
+        }
+      } catch (e) { /* skip */ }
+    }
+  } catch (e) {
+    log(`UX checks error: ${e.message}`);
+  }
+
+  // --- PHASE D: RESILIENCE & SECURITY ---
+  log('\n--- Running resilience & security tests ---');
+  for (const route of allRoutes) {
+    if (route.method !== 'POST') continue;
+    const routeName = `${route.method} ${route.route}`;
+
+    // XSS reflection check
+    try {
+      const xssBody = {};
+      const fieldNames = ['input', 'text', 'query', 'message', 'name', 'email', 'content', 'body', 'title', 'description'];
+      for (const f of fieldNames) xssBody[f] = XSS_PAYLOAD;
+
+      const res = await httpReq('POST', `${baseUrl}${route.route}`, xssBody);
+      if (checkXssReflection(res.raw)) {
+        fail(`security: XSS ${routeName}`, 'XSS payload reflected in response — sanitize user input', 'security');
+        results.securityIssues.push({ route: routeName, type: 'xss_reflection' });
+      }
+    } catch (e) { /* non-critical */ }
+
+    // SQL injection check
+    try {
+      const sqlBody = {};
+      const fieldNames = ['input', 'text', 'query', 'name', 'id'];
+      for (const f of fieldNames) sqlBody[f] = SQL_PAYLOAD;
+
+      const res = await httpReq('POST', `${baseUrl}${route.route}`, sqlBody);
+      if (checkSqlErrorExposure(res.raw)) {
+        fail(`security: SQL ${routeName}`, 'SQL error exposed in response — use parameterized queries', 'security');
+        results.securityIssues.push({ route: routeName, type: 'sql_error_exposure' });
+      }
+    } catch (e) { /* non-critical */ }
+
+    // 500 on empty body check
+    try {
+      const res = await httpReq('POST', `${baseUrl}${route.route}`, {});
+      if (res.status >= 500) {
+        fail(`resilience: empty body ${routeName}`, `Server error 500 on empty body — should return 400`, 'error_handling');
+      }
+    } catch (e) { /* non-critical */ }
+  }
+
   // --- CLEANUP ---
   cleanup(serverProc);
   writeResults();
@@ -475,7 +820,7 @@ function cleanup(proc) {
 
 function writeResults() {
   results.verdict = results.failed === 0 ? 'PASS' : 'FAIL';
-  results.summary = `${results.passed} passed, ${results.failed} failed out of ${results.tests.length} tests`;
+  results.summary = `${results.passed} passed, ${results.failed} failed, ${results.warnings} warnings out of ${results.tests.length} tests`;
   results.allEndpointsWorking = results.failed === 0;
 
   const outPath = path.join(buildDir, 'TEST-RESULTS.json');

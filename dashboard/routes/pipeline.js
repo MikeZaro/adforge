@@ -2,12 +2,23 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const { loadPipelineState, savePipelineState, getPipelineDayState, getLastPipelineCheck } = require('../../services/pipeline/pipelineState');
-const { normalizeWaitlistData } = require('../../services/integrations/waitlistService');
+const {
+  normalizeWaitlistData,
+  normalizeWaitlistEntry,
+  summarizeWaitlist
+} = require('../../services/integrations/waitlistService');
 
 const BASE_DIR = path.join(__dirname, '..', '..');
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
 
 const router = express.Router();
+
+function updateMonitorDemandFields(dayState, waitlist) {
+  if (!dayState.monitor) dayState.monitor = { status: 'pending', signups: 0, threshold: 50 };
+  const summary = summarizeWaitlist(waitlist);
+  dayState.monitor.signups = waitlist.length;
+  dayState.monitor.qualifiedLeads = summary.qualified;
+}
 
 // GET /api/pipeline
 router.get('/api/pipeline', (req, res) => {
@@ -269,7 +280,7 @@ router.post('/api/pipeline/:date/email-engagement', express.json(), (req, res) =
     if (slug) {
         const wlFile = path.join(WAITLIST_DIR, `${slug}.json`);
         if (fs.existsSync(wlFile)) {
-          const waitlist = normalizeWaitlistData(JSON.parse(fs.readFileSync(wlFile, 'utf8'))).emails;
+        const waitlist = normalizeWaitlistData(JSON.parse(fs.readFileSync(wlFile, 'utf8'))).emails;
           const entry = waitlist.find(w => w.email === email);
           if (entry) {
             const alreadyMarked = (type === 'reply' && entry.replied) || (type === 'click' && entry.clicked);
@@ -278,7 +289,9 @@ router.post('/api/pipeline/:date/email-engagement', express.json(), (req, res) =
               if (type === 'click') entry.clicked = true;
               state[date].monitor.repliesOrClicks = (state[date].monitor.repliesOrClicks || 0) + 1;
             }
-            fs.writeFileSync(wlFile, JSON.stringify(waitlist, null, 2), 'utf8');
+            const normalized = waitlist.map(normalizeWaitlistEntry);
+            updateMonitorDemandFields(state[date], normalized);
+            fs.writeFileSync(wlFile, JSON.stringify(normalized, null, 2), 'utf8');
           }
         }
       }
@@ -313,7 +326,9 @@ router.post('/api/pipeline/:date/pilot-interest', express.json(), (req, res) => 
             entry.pilotInterest = true;
             state[date].monitor.pilotInterests = (state[date].monitor.pilotInterests || 0) + 1;
           }
-          fs.writeFileSync(wlFile, JSON.stringify(waitlist, null, 2), 'utf8');
+          const normalized = waitlist.map(normalizeWaitlistEntry);
+          updateMonitorDemandFields(state[date], normalized);
+          fs.writeFileSync(wlFile, JSON.stringify(normalized, null, 2), 'utf8');
         }
       }
     }
@@ -348,7 +363,9 @@ router.post('/api/pipeline/:date/booked-call', express.json(), (req, res) => {
             entry.bookedCall = true;
             state[date].monitor.bookedCalls = (state[date].monitor.bookedCalls || 0) + 1;
           }
-          fs.writeFileSync(wlFile, JSON.stringify(waitlist, null, 2), 'utf8');
+          const normalized = waitlist.map(normalizeWaitlistEntry);
+          updateMonitorDemandFields(state[date], normalized);
+          fs.writeFileSync(wlFile, JSON.stringify(normalized, null, 2), 'utf8');
         }
       }
     }

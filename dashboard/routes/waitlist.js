@@ -3,7 +3,11 @@ const fs = require('fs');
 const path = require('path');
 const { loadPipelineState, savePipelineState } = require('../../services/pipeline/pipelineState');
 const { classifySource } = require('../../services/pipeline/demandScoring');
-const { normalizeWaitlistData } = require('../../services/integrations/waitlistService');
+const {
+  normalizeWaitlistData,
+  normalizeWaitlistEntry,
+  summarizeWaitlist
+} = require('../../services/integrations/waitlistService');
 
 const BASE_DIR = path.join(__dirname, '..', '..');
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
@@ -13,6 +17,21 @@ const router = express.Router();
 // These will be injected via init
 let sendConfirmationEmail = null;
 let appendToSheet = null;
+
+function updateMonitorFromWaitlist(dayState, waitlist) {
+  if (!dayState.monitor) dayState.monitor = { status: 'pending', signups: 0, threshold: 50 };
+  const summary = summarizeWaitlist(waitlist);
+  dayState.monitor.signups = waitlist.length;
+  dayState.monitor.qualifiedLeads = summary.qualified;
+}
+
+function derivePageviewSessionId(req) {
+  return (
+    (req.body && req.body.sessionId) ||
+    req.headers['x-mamba-session'] ||
+    `${req.ip || 'unknown'}|${req.headers['user-agent'] || 'unknown'}`
+  );
+}
 
 function init(services) {
   sendConfirmationEmail = services.sendConfirmationEmail;
@@ -49,18 +68,35 @@ router.post('/api/waitlist/:slug', express.json(), express.urlencoded({ extended
       waitlist = normalizeWaitlistData(JSON.parse(fs.readFileSync(waitlistFile, 'utf8'))).emails;
     }
 
+    const sourceType = classifySource(source);
+
     // Dedup
-    if (waitlist.some(w => w.email === email)) {
+    const existing = waitlist.find(w => w.email === email);
+    if (existing) {
+      existing.lastTouchSource = source;
+      existing.lastTouchSourceType = sourceType;
+      existing.source = source;
+      existing.sourceType = sourceType;
+      existing.utmSource = utmSource || existing.utmSource || null;
+      existing.utmMedium = utmMedium || existing.utmMedium || null;
+      existing.utmCampaign = utmCampaign || existing.utmCampaign || null;
+      existing.utmContent = utmContent || existing.utmContent || null;
+      const normalized = waitlist.map(normalizeWaitlistEntry);
+      fs.writeFileSync(waitlistFile, JSON.stringify(normalized, null, 2), 'utf8');
       const referer = req.headers.referer || '';
       const thankYou = referer.replace('index.html', 'thank-you.html').replace(/\/$/, '/thank-you.html');
       return res.redirect(thankYou || '/waitlist-thanks.html');
     }
 
-    waitlist.push({
+    waitlist.push(normalizeWaitlistEntry({
       email,
       date: new Date().toISOString(),
       source,
-      sourceType: classifySource(source),
+      sourceType,
+      firstTouchSource: source,
+      firstTouchSourceType: sourceType,
+      lastTouchSource: source,
+      lastTouchSourceType: sourceType,
       utmSource,
       utmMedium,
       utmCampaign,
@@ -69,7 +105,7 @@ router.post('/api/waitlist/:slug', express.json(), express.urlencoded({ extended
       clicked: false,
       pilotInterest: false,
       bookedCall: false
-    });
+    }));
     fs.writeFileSync(waitlistFile, JSON.stringify(waitlist, null, 2), 'utf8');
 
     // 2. Save to Google Sheet (if configured)
@@ -87,8 +123,7 @@ router.post('/api/waitlist/:slug', express.json(), express.urlencoded({ extended
     const state = loadPipelineState();
     for (const [date, dayState] of Object.entries(state)) {
       if (dayState.slug && slug.includes(dayState.slug)) {
-        if (!dayState.monitor) dayState.monitor = { status: 'pending', signups: 0, threshold: 50 };
-        dayState.monitor.signups = waitlist.length;
+        updateMonitorFromWaitlist(dayState, waitlist);
         console.log(`[waitlist] ${slug}: ${waitlist.length} signups (${email})`);
       }
     }
@@ -118,6 +153,20 @@ router.get('/api/waitlist/:slug', (req, res) => {
   }
 });
 
+// GET /api/waitlist/:slug/count — lightweight signup count for social proof
+router.get('/api/waitlist/:slug/count', (req, res) => {
+  try {
+    const waitlistFile = path.join(WAITLIST_DIR, `${req.params.slug}.json`);
+    if (!fs.existsSync(waitlistFile)) {
+      return res.json({ count: 0 });
+    }
+    const waitlist = normalizeWaitlistData(JSON.parse(fs.readFileSync(waitlistFile, 'utf8'))).emails;
+    res.json({ count: waitlist.length });
+  } catch (error) {
+    res.json({ count: 0 });
+  }
+});
+
 // GET /waitlist-thanks.html
 router.get('/waitlist-thanks.html', (req, res) => {
   res.send(`<!DOCTYPE html><html><head><title>Thanks!</title><style>body{font-family:sans-serif;background:#0a0a1a;color:#e0e0e0;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;}div{text-align:center;}h1{color:#00ff88;}</style></head><body><div><h1>You're on the list!</h1><p>We'll notify you when we launch.</p></div></body></html>`);
@@ -128,16 +177,22 @@ router.post('/api/waitlist/:slug/pageview', express.json(), (req, res) => {
   try {
     const slug = req.params.slug;
     const count = (req.body && req.body.count) || 1;
+    const sessionId = derivePageviewSessionId(req);
     const state = loadPipelineState();
 
     for (const [date, dayState] of Object.entries(state)) {
       if (dayState.slug && slug.includes(dayState.slug)) {
         if (!dayState.monitor) dayState.monitor = { status: 'pending', signups: 0, threshold: 50 };
         dayState.monitor.pageViews = (dayState.monitor.pageViews || 0) + count;
+        if (!dayState.monitor.pageviewSessions) dayState.monitor.pageviewSessions = {};
+        if (!dayState.monitor.pageviewSessions[sessionId]) {
+          dayState.monitor.pageviewSessions[sessionId] = new Date().toISOString();
+          dayState.monitor.uniquePageViews = (dayState.monitor.uniquePageViews || 0) + 1;
+        }
       }
     }
     savePipelineState(state);
-    res.json({ tracked: true, slug });
+    res.json({ tracked: true, slug, sessionId });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

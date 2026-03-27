@@ -11,6 +11,8 @@
     "runtime:check": "node -e \"require('./services/integrations/runtimeDiagnostics').logRuntimeDiagnostics()\""
   },
   "dependencies": {
-    "imap": "^0.8.19"
+    "imap": "^0.8.19",
+    "snoowrap": "^1.23.0",
+    "twitter-api-v2": "^1.29.0"
   }
 }
