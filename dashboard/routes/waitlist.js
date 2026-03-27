@@ -2,6 +2,8 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const { loadPipelineState, savePipelineState } = require('../../services/pipeline/pipelineState');
+const { classifySource } = require('../../services/pipeline/demandScoring');
+const { normalizeWaitlistData } = require('../../services/integrations/waitlistService');
 
 const BASE_DIR = path.join(__dirname, '..', '..');
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
@@ -24,6 +26,16 @@ router.post('/api/waitlist/:slug', express.json(), express.urlencoded({ extended
     const email = req.body.email;
     const source = req.headers.referer || 'direct';
 
+    // Extract UTM params from referer URL or query string
+    let utmSource = null, utmCampaign = null, utmContent = null, utmMedium = null;
+    try {
+      const refUrl = new URL(source, 'http://localhost');
+      utmSource = refUrl.searchParams.get('utm_source') || req.query.utm_source || null;
+      utmMedium = refUrl.searchParams.get('utm_medium') || req.query.utm_medium || null;
+      utmCampaign = refUrl.searchParams.get('utm_campaign') || req.query.utm_campaign || null;
+      utmContent = refUrl.searchParams.get('utm_content') || req.query.utm_content || null;
+    } catch (e) { /* ignore parse errors */ }
+
     if (!email || !email.includes('@')) {
       return res.status(400).json({ error: 'Valid email required' });
     }
@@ -34,7 +46,7 @@ router.post('/api/waitlist/:slug', express.json(), express.urlencoded({ extended
 
     let waitlist = [];
     if (fs.existsSync(waitlistFile)) {
-      waitlist = JSON.parse(fs.readFileSync(waitlistFile, 'utf8'));
+      waitlist = normalizeWaitlistData(JSON.parse(fs.readFileSync(waitlistFile, 'utf8'))).emails;
     }
 
     // Dedup
@@ -44,7 +56,20 @@ router.post('/api/waitlist/:slug', express.json(), express.urlencoded({ extended
       return res.redirect(thankYou || '/waitlist-thanks.html');
     }
 
-    waitlist.push({ email, date: new Date().toISOString(), source });
+    waitlist.push({
+      email,
+      date: new Date().toISOString(),
+      source,
+      sourceType: classifySource(source),
+      utmSource,
+      utmMedium,
+      utmCampaign,
+      utmContent,
+      replied: false,
+      clicked: false,
+      pilotInterest: false,
+      bookedCall: false
+    });
     fs.writeFileSync(waitlistFile, JSON.stringify(waitlist, null, 2), 'utf8');
 
     // 2. Save to Google Sheet (if configured)
@@ -86,7 +111,7 @@ router.get('/api/waitlist/:slug', (req, res) => {
     if (!fs.existsSync(waitlistFile)) {
       return res.json({ emails: [], count: 0 });
     }
-    const waitlist = JSON.parse(fs.readFileSync(waitlistFile, 'utf8'));
+    const waitlist = normalizeWaitlistData(JSON.parse(fs.readFileSync(waitlistFile, 'utf8'))).emails;
     res.json({ emails: waitlist, count: waitlist.length });
   } catch (error) {
     res.json({ error: error.message, count: 0 });
@@ -96,6 +121,26 @@ router.get('/api/waitlist/:slug', (req, res) => {
 // GET /waitlist-thanks.html
 router.get('/waitlist-thanks.html', (req, res) => {
   res.send(`<!DOCTYPE html><html><head><title>Thanks!</title><style>body{font-family:sans-serif;background:#0a0a1a;color:#e0e0e0;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;}div{text-align:center;}h1{color:#00ff88;}</style></head><body><div><h1>You're on the list!</h1><p>We'll notify you when we launch.</p></div></body></html>`);
+});
+
+// POST /api/waitlist/:slug/pageview — slug-based pageview tracking
+router.post('/api/waitlist/:slug/pageview', express.json(), (req, res) => {
+  try {
+    const slug = req.params.slug;
+    const count = (req.body && req.body.count) || 1;
+    const state = loadPipelineState();
+
+    for (const [date, dayState] of Object.entries(state)) {
+      if (dayState.slug && slug.includes(dayState.slug)) {
+        if (!dayState.monitor) dayState.monitor = { status: 'pending', signups: 0, threshold: 50 };
+        dayState.monitor.pageViews = (dayState.monitor.pageViews || 0) + count;
+      }
+    }
+    savePipelineState(state);
+    res.json({ tracked: true, slug });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
 });
 
 module.exports = router;

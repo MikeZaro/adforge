@@ -135,6 +135,67 @@ project-name/
 - [ ] README explains setup and usage
 ```
 
+## Implementation Patterns (MANDATORY in every spec)
+
+After the Success Criteria section, ALWAYS include this section with exact code for the Coder agent. These patterns prevent the most common build failures:
+
+```markdown
+## Implementation Patterns
+
+### SQLite Initialization (CRITICAL — follow exactly)
+\`\`\`javascript
+// src/models/db.js — Lazy-init pattern. NEVER prepare() at module scope.
+const Database = require('better-sqlite3');
+const path = require('path');
+const fs = require('fs');
+
+const dataDir = path.join(__dirname, '..', '..', 'data');
+if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+const sqlite = new Database(path.join(dataDir, 'app.db'));
+sqlite.pragma('journal_mode = WAL');
+
+let initialized = false;
+const statements = {};
+
+async function initializeSchema() {
+  if (initialized) return;
+  sqlite.exec(\`CREATE TABLE IF NOT EXISTS ...\`);
+  // Prepare statements AFTER tables exist:
+  statements.list = sqlite.prepare('SELECT ...');
+  statements.create = sqlite.prepare('INSERT ...');
+  initialized = true;
+}
+
+module.exports = { sqlite, statements, initializeSchema };
+\`\`\`
+
+### Service/Route Import Pattern (CRITICAL — prevents crash)
+\`\`\`javascript
+// CORRECT: Import full module, access statements inside functions
+const db = require('../models/db');
+router.get('/items', (req, res) => { const items = db.statements.list.all(); });
+
+// WRONG: Destructuring triggers lazy getters before init
+// const { statements } = require('../models/db'); // DO NOT DO THIS
+\`\`\`
+
+### OpenAI Proxy Setup
+\`\`\`javascript
+const OpenAI = require('openai');
+const openai = new OpenAI({
+  baseURL: process.env.OPENAI_BASE_URL || 'http://localhost:4000',
+  apiKey: 'proxy'
+});
+// Mock mode: if proxy unreachable, return sample data
+\`\`\`
+
+### Auth Integration
+- Files already in scaffold: public/auth-client.js, public/auth-styles.css, src/auth-server.js
+- In index.html: `<link rel="stylesheet" href="auth-styles.css">` + `<script src="auth-client.js"></script>`
+- In server: `app.use(require('./auth-server'))`
+- Frontend: use `window._afAuth.authFetch()` for AI endpoints
+```
+
 ## Quality Rules
 1. **Be opinionated** — Don't say "you could use X or Y." Pick one and explain why.
 2. **Be specific** — File names, function names, endpoint paths. The Coder should not have to guess.

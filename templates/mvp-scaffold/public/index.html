@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Product Name</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="auth-styles.css">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-brand">Product Name</div>
+    <button data-auth-action class="btn btn-secondary">Sign Up / Log In</button>
+  </nav>
+
+  <main class="container">
+    <section class="hero">
+      <h1>Product Headline</h1>
+      <p class="subtitle">A brief description of what this product does and the value it provides.</p>
+    </section>
+
+    <!-- Waitlist banner (shown when WAITLIST_MODE or user not logged in) -->
+    <section class="waitlist-banner" id="waitlist-banner" style="display:none">
+      <p>Join <span class="count" id="waitlist-count">0</span> others on the waitlist</p>
+      <form id="waitlist-form">
+        <input type="email" id="waitlist-email" placeholder="you@example.com" required />
+        <button type="submit" class="btn btn-primary">Join Waitlist</button>
+      </form>
+      <div id="waitlist-msg" class="waitlist-msg"></div>
+    </section>
+
+    <!-- CUSTOMIZE: Replace this form with the product's core action -->
+    <section class="card">
+      <h2>Get Started</h2>
+      <form id="main-form">
+        <div class="form-group">
+          <label for="input-field">Your Input</label>
+          <textarea id="input-field" name="input" placeholder="Enter your text here..." rows="4" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Generate</button>
+      </form>
+      <div id="loading" class="loading" style="display:none">Processing...</div>
+      <div id="results" class="results" style="display:none">
+        <h3>Results</h3>
+        <div id="results-content"></div>
+        <button class="btn btn-secondary" onclick="copyResults()">Copy to Clipboard</button>
+      </div>
+      <div id="error" class="error-message" style="display:none"></div>
+    </section>
+  </main>
+
+  <script src="auth-client.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

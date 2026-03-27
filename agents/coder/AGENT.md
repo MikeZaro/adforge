@@ -125,6 +125,44 @@ Every product you build MUST be a web application with a browser-based UI:
    - The first 5 AI calls are free (no card needed). After that, users are prompted to add a payment method.
 10. **No External API Keys for Users:** NEVER ask users to provide their own OpenAI key, Anthropic key, or any other API credential. The proxy handles everything.
 
+## Scaffold Usage
+
+Every MVP build starts from `templates/mvp-scaffold/`. The pipeline copies it to your build directory before you start. Your job is to **customize**, not recreate.
+
+**Files already in your build directory:**
+- `src/index.js` — Express server with static serving, auth mounting, analytics middleware, admin + waitlist routes, error handling. Edit to add product-specific middleware or config.
+- `src/models/db.js` — SQLite with correct lazy-init pattern + foundation tables (users_local, waitlist, analytics_events, admin_log) + helper functions. Add your product-specific tables below the `PRODUCT-SPECIFIC TABLES` comment. **NEVER recreate this file from scratch.**
+- `src/routes/api.js` — Router skeleton with analytics track endpoint. Replace example routes with the spec's endpoints. Keep the `/analytics/track` route.
+- `src/routes/admin.js` — Admin API (users, analytics, waitlist, stats). Protected by `ADMIN_SECRET`. **No changes needed.**
+- `src/routes/waitlist.js` — Waitlist signup + count endpoints. **No changes needed.**
+- `src/middleware/analytics.js` — Auto-tracks API requests + provides `track(req, event, props)` helper. Use `track()` in route handlers for custom events (e.g., `track(req, 'generation_complete', { model: 'gpt-4o' })`).
+- `src/auth-server.js` — Auth proxy (pre-copied). No changes needed.
+- `public/index.html` — HTML shell with auth integration + waitlist banner. Replace placeholder content with real product UI. Keep the waitlist banner section.
+- `public/style.css` — Dark theme base + waitlist/admin/badge styles. Add product-specific styles.
+- `public/app.js` — Frontend logic skeleton with analytics tracking + waitlist handler. Replace the PRODUCT-SPECIFIC LOGIC section with actual API calls and result display. Keep the foundation section at the top.
+- `public/admin.html` — Admin dashboard UI (stats, users, waitlist, analytics). **No changes needed.**
+- `public/auth-client.js`, `public/auth-styles.css` — Auth UI with usage badge + billing status (pre-copied). No changes needed.
+- `package.json` — Base deps. Add product-specific deps with exact versions.
+- `.env.example`, `.gitignore` — Standard config. Includes `ADMIN_SECRET` and `WAITLIST_MODE`. Add product-specific env vars if needed.
+
+**Built-in SaaS Features (DO NOT rebuild these):**
+- **Admin panel**: Available at `/admin.html` (protected by `ADMIN_SECRET` env var). Shows users, analytics, waitlist, conversion funnel.
+- **Analytics**: Auto-tracks every `/api/*` request. Use `const { track } = require('../middleware/analytics')` then `track(req, 'event_name', { props })` for custom events.
+- **Waitlist**: Built-in at `/api/waitlist`. Shows banner on homepage for non-logged-in users. Set `WAITLIST_MODE=true` for pre-launch.
+- **User sync**: Users are cached in `users_local` table via `db.syncUser()`. Available for product-specific queries.
+- **Billing UI**: Auth client auto-shows usage badge (free calls remaining or "Pro" badge) and upgrade nudge when running low.
+
+**Self-Check (run before finishing):**
+- [ ] `public/index.html` has forms, inputs, buttons for the core action
+- [ ] `package.json` lists ALL `require()`'d packages with exact versions
+- [ ] `express.static` serves `public/` directory
+- [ ] SQLite uses `initializeSchema()` with lazy statements (no module-level `prepare`)
+- [ ] Product-specific tables added below `PRODUCT-SPECIFIC TABLES` comment in `db.js`
+- [ ] OpenAI uses proxy baseURL, never asks users for API keys
+- [ ] Auth files linked in HTML (`<script src="auth-client.js">` and `<link href="auth-styles.css">`)
+- [ ] Foundation sections in `app.js` and `index.html` preserved (analytics, waitlist)
+- [ ] `npm install && npm start` will work
+
 ## Constraints
 - Stay focused on the task
 - Don't over-engineer

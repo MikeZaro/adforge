@@ -598,6 +598,34 @@ body {
 ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 2px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
 
+/* ===== DISTRIBUTION ===== */
+.dist-page { display: flex; flex-direction: column; gap: 16px; }
+.dist-header { display: flex; justify-content: space-between; align-items: center; }
+.dist-header h2 { margin: 0; color: #e0e0e0; font-size: 1.3rem; }
+.dist-table-wrap { overflow-x: auto; }
+.dist-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.dist-table th { text-align: left; padding: 8px 10px; color: #888; border-bottom: 1px solid #2a2a3a; font-weight: 500; }
+.dist-table td { padding: 8px 10px; border-bottom: 1px solid #1a1a2a; }
+.dist-chip { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 600; text-transform: capitalize; }
+.dist-chip.twitter { background: #1d9bf015; color: #1d9bf0; border: 1px solid #1d9bf030; }
+.dist-chip.reddit { background: #ff450015; color: #ff6634; border: 1px solid #ff450030; }
+.dist-chip.linkedin { background: #0a66c215; color: #5eb5f7; border: 1px solid #0a66c230; }
+.dist-chip.hackernews { background: #ff660015; color: #ff9933; border: 1px solid #ff660030; }
+.dist-bar-wrap { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+.dist-bar { height: 6px; background: #00ff88; border-radius: 3px; transition: width 0.3s; }
+.dist-hooks { display: flex; flex-direction: column; gap: 10px; padding: 8px 0; }
+.dist-hook { padding: 10px 14px; background: #12121e; border-radius: 8px; border-left: 3px solid #00ff88; }
+.dist-hook-text { font-style: italic; color: #d0d0d0; margin-bottom: 6px; }
+.dist-hook-meta { display: flex; gap: 12px; font-size: 0.8rem; color: #888; align-items: center; }
+.dist-angles { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 0; }
+.dist-angle { display: flex; gap: 12px; align-items: center; padding: 8px 14px; background: #12121e; border-radius: 8px; font-size: 0.85rem; }
+.dist-angle-type { color: #00ff88; font-weight: 600; text-transform: capitalize; }
+.dist-angle span { color: #888; }
+.dist-products { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; }
+.dist-product { padding: 10px 14px; background: #12121e; border-radius: 8px; }
+.dist-product-name { font-weight: 600; color: #e0e0e0; margin-bottom: 4px; }
+.dist-product-stats { display: flex; gap: 16px; font-size: 0.8rem; color: #888; flex-wrap: wrap; }
+
 /* ===== RESPONSIVE ===== */
 @media (max-width: 900px) {
   .sidebar { width: 56px; }

@@ -281,18 +281,27 @@ CRITICAL: Read these files first:
 ${techResearchNote}
 
 SCAFFOLD: A starter template has been copied to builds/${today}-${slug}/
-It includes: src/index.js (Express server), src/models/db.js (SQLite with correct init), src/routes/api.js (router skeleton),
-public/ (HTML/CSS/JS with auth integration), package.json (base deps), .env.example, .gitignore, and auth files.
+It includes: src/index.js (Express server with analytics + admin + waitlist wired up), src/models/db.js (SQLite with foundation tables + correct init),
+src/routes/api.js (router with analytics track endpoint), src/routes/admin.js (admin panel API), src/routes/waitlist.js (waitlist API),
+src/middleware/analytics.js (auto-tracking), public/ (HTML/CSS/JS with auth + waitlist + analytics), public/admin.html (admin dashboard),
+package.json (base deps), .env.example, .gitignore, and auth files.
+
+BUILT-IN SAAS FEATURES (already working — do NOT rebuild):
+- Admin panel at /admin.html (protected by ADMIN_SECRET env var) — user management, analytics, waitlist, conversion funnel
+- Analytics auto-tracks every /api/* request. Use track(req, 'event', {props}) from src/middleware/analytics.js for custom events
+- Waitlist at /api/waitlist — shows banner on homepage for non-logged-in users. WAITLIST_MODE=true for pre-launch
+- Auth client shows usage badge (free calls remaining / Pro) and upgrade nudge automatically
+- Foundation tables: users_local, waitlist, analytics_events, admin_log — available for product-specific queries
 
 YOUR JOB: Customize the scaffold — do NOT recreate files from scratch. Specifically:
-1. Edit src/models/db.js — Replace the example schema with the spec's data model. Keep the lazy-init pattern intact.
-2. Edit src/routes/api.js — Replace example routes with the spec's API endpoints. Keep the db module import pattern (not destructured).
-3. Edit public/index.html — Replace placeholder content with the product's real UI, forms, and copy. Keep auth script/style links.
-4. Edit public/app.js — Replace the example form handler with the product's actual API calls and result display.
+1. Edit src/models/db.js — Add product-specific tables BELOW the "PRODUCT-SPECIFIC TABLES" comment. Keep foundation tables + lazy-init pattern intact.
+2. Edit src/routes/api.js — Replace example routes with the spec's API endpoints. Keep the /analytics/track route and db module import pattern (not destructured).
+3. Edit public/index.html — Replace placeholder content with the product's real UI, forms, and copy. Keep auth script/style links AND the waitlist banner section.
+4. Edit public/app.js — Replace the PRODUCT-SPECIFIC LOGIC section with actual API calls. Keep the foundation section at the top (analytics + waitlist).
 5. Edit public/style.css — Add product-specific styles on top of the base dark theme.
 6. Edit package.json — Add any additional dependencies the spec requires (use exact versions). Keep existing base deps.
 7. Add any additional service files (src/services/*.js) the spec requires.
-8. Create .env from .env.example, adding any product-specific env vars.
+8. Create .env from .env.example, adding any product-specific env vars. Keep ADMIN_SECRET and WAITLIST_MODE.
 
 KNOWN BUG PREVENTION (these have caused failures before — DO NOT repeat):
 - SQLite: NEVER create prepared statements at module scope. They MUST be inside initializeSchema() AFTER tables exist.
@@ -474,10 +483,13 @@ All automated tests passed. Product is operational.
 ${failureDetails}
 ${errorClassification}
 ## REFERENCE: The correct base patterns are in templates/mvp-scaffold/ — read those files if unsure about the right approach:
-- templates/mvp-scaffold/src/index.js — Server setup, static serving, auth mounting
-- templates/mvp-scaffold/src/models/db.js — SQLite lazy-init pattern (the #1 source of bugs)
-- templates/mvp-scaffold/src/routes/api.js — Router pattern with correct db import
-- templates/mvp-scaffold/public/index.html — HTML structure with auth integration
+- templates/mvp-scaffold/src/index.js — Server setup, static serving, auth mounting, analytics, admin + waitlist routes
+- templates/mvp-scaffold/src/models/db.js — SQLite lazy-init pattern (the #1 source of bugs) + foundation tables
+- templates/mvp-scaffold/src/routes/api.js — Router pattern with correct db import + analytics track endpoint
+- templates/mvp-scaffold/src/routes/admin.js — Admin panel API (do not modify)
+- templates/mvp-scaffold/src/routes/waitlist.js — Waitlist API (do not modify)
+- templates/mvp-scaffold/src/middleware/analytics.js — Analytics auto-tracking
+- templates/mvp-scaffold/public/index.html — HTML structure with auth + waitlist integration
 
 ## SPEC:
 Read mvp/${today}-spec.md for what the product should do.

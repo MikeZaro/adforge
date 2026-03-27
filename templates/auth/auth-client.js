@@ -11,6 +11,7 @@ class AdForgeAuth {
 
     // Inject auth modal into page
     this._injectModal();
+    this._injectUsageBadge();
 
     // If we have a token, validate it
     if (this.token) this.checkAuth();
@@ -213,6 +214,63 @@ class AdForgeAuth {
     document.body.appendChild(prompt);
   }
 
+  _injectUsageBadge() {
+    if (document.getElementById('af-usage-badge')) return;
+    const badge = document.createElement('span');
+    badge.id = 'af-usage-badge';
+    badge.className = 'af-usage-badge';
+    badge.style.display = 'none';
+    // Insert after first auth button if found
+    const authBtn = document.querySelector('[data-auth-action]');
+    if (authBtn && authBtn.parentNode) {
+      authBtn.parentNode.insertBefore(badge, authBtn.nextSibling);
+    }
+  }
+
+  _updateUsageBadge() {
+    const badge = document.getElementById('af-usage-badge');
+    if (!badge) return;
+
+    if (!this.user) {
+      badge.style.display = 'none';
+      return;
+    }
+
+    badge.style.display = 'inline-block';
+
+    if (this.user.hasPaymentMethod) {
+      badge.textContent = 'Pro';
+      badge.className = 'af-usage-badge af-badge-pro';
+    } else if (this.user.freeCallsRemaining != null) {
+      const remaining = this.user.freeCallsRemaining;
+      badge.textContent = `${remaining} free`;
+      badge.className = 'af-usage-badge' + (remaining <= 1 ? ' af-badge-low' : '');
+
+      // Show gentle upgrade nudge when running low
+      if (remaining <= 1) {
+        this._showUpgradeNudge();
+      }
+    }
+  }
+
+  _showUpgradeNudge() {
+    if (document.getElementById('af-upgrade-nudge')) return;
+    const nudge = document.createElement('div');
+    nudge.id = 'af-upgrade-nudge';
+    nudge.className = 'af-upgrade-nudge';
+    nudge.innerHTML = `
+      <span>Running low on free calls — <a href="#" onclick="window._afAuth._startCheckout(); return false;">add a payment method</a> to keep using AI features.</span>
+      <button onclick="this.parentElement.remove()" style="background:none;border:none;color:#888;cursor:pointer;font-size:1.2em">&times;</button>
+    `;
+    document.body.prepend(nudge);
+  }
+
+  _startCheckout() {
+    if (this.user?.id) {
+      window.location.href = `/billing/checkout?userId=${this.user.id}`;
+    }
+  }
+
   _updateUI() {
     // Update any auth-aware elements on the page
     const authBtns = document.querySelectorAll('[data-auth-action]');
@@ -225,6 +283,9 @@ class AdForgeAuth {
         btn.onclick = () => this.showModal();
       }
     });
+
+    // Update usage badge
+    this._updateUsageBadge();
   }
 }
 

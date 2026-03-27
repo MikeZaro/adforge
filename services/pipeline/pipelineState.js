@@ -32,7 +32,18 @@ function getPipelineDayState(state, date) {
       content: { status: 'pending' },
       socialPost: { status: 'pending' },
       // Phase 2: Monitor waitlist
-      monitor: { status: 'pending', signups: 0, threshold: 50 },
+      monitor: {
+        status: 'pending', signups: 0, threshold: 50,
+        demandScore: 0, scoreThreshold: 60,
+        pageViews: 0, repliesOrClicks: 0, pilotInterests: 0, bookedCalls: 0,
+        scoreBreakdown: null,
+        minSignups: 10,
+        minConversionRate: 0.05,
+        minHighIntentResponses: 3,
+        reviewStatus: null,
+        reviewReasons: [],
+        reviewedAt: null
+      },
       // Phase 3: Build (expensive, only after validation)
       spec: { status: 'pending' },
       build: { status: 'pending' },

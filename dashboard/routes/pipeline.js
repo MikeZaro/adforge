@@ -2,8 +2,10 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const { loadPipelineState, savePipelineState, getPipelineDayState, getLastPipelineCheck } = require('../../services/pipeline/pipelineState');
+const { normalizeWaitlistData } = require('../../services/integrations/waitlistService');
 
 const BASE_DIR = path.join(__dirname, '..', '..');
+const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
 
 const router = express.Router();
 
@@ -102,6 +104,45 @@ router.post('/api/pipeline/:date/force-build', express.json(), (req, res) => {
   }
 });
 
+// POST /api/pipeline/:date/review-approve — approve an edge-case review
+router.post('/api/pipeline/:date/review-approve', express.json(), (req, res) => {
+  try {
+    const state = loadPipelineState();
+    const date = req.params.date;
+    if (!state[date]) return res.status(404).json({ error: 'No pipeline for this date' });
+    if (!state[date].monitor) return res.status(400).json({ error: 'No monitor state' });
+    if (state[date].monitor.status !== 'needs_review') {
+      return res.status(400).json({ error: 'Not in review state' });
+    }
+    state[date].monitor.reviewStatus = 'approved';
+    state[date].monitor.reviewedAt = new Date().toISOString();
+    savePipelineState(state);
+    console.log(`[pipeline] ${date} REVIEW APPROVED by user — gate will pass on next check`);
+    res.json({ reviewApproved: true, date });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /api/pipeline/:date/review-reject — reject an edge-case review
+router.post('/api/pipeline/:date/review-reject', express.json(), (req, res) => {
+  try {
+    const state = loadPipelineState();
+    const date = req.params.date;
+    if (!state[date]) return res.status(404).json({ error: 'No pipeline for this date' });
+    if (!state[date].monitor) return res.status(400).json({ error: 'No monitor state' });
+    state[date].monitor.reviewStatus = 'rejected';
+    state[date].monitor.reviewedAt = new Date().toISOString();
+    state[date].skipped = true;
+    state[date].skipReason = 'Rejected during manual review';
+    savePipelineState(state);
+    console.log(`[pipeline] ${date} REVIEW REJECTED by user — idea skipped`);
+    res.json({ reviewRejected: true, date });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // POST /api/pipeline/:date/feedback
 router.post('/api/pipeline/:date/feedback', express.json(), (req, res) => {
   try {
@@ -193,6 +234,128 @@ router.post('/api/pipeline/:date/signups', express.json(), (req, res) => {
     state[date].monitor.signups = req.body.count || 0;
     savePipelineState(state);
     res.json({ signups: state[date].monitor.signups, date });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /api/pipeline/:date/pageview — increment page view count
+router.post('/api/pipeline/:date/pageview', express.json(), (req, res) => {
+  try {
+    const state = loadPipelineState();
+    const date = req.params.date;
+    if (!state[date]) return res.status(404).json({ error: 'No pipeline for this date' });
+    if (!state[date].monitor) state[date].monitor = { status: 'pending', signups: 0, threshold: 50 };
+    state[date].monitor.pageViews = (state[date].monitor.pageViews || 0) + (req.body.count || 1);
+    savePipelineState(state);
+    res.json({ pageViews: state[date].monitor.pageViews, date });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /api/pipeline/:date/email-engagement — track reply or click
+router.post('/api/pipeline/:date/email-engagement', express.json(), (req, res) => {
+  try {
+    const state = loadPipelineState();
+    const date = req.params.date;
+    const { email, type } = req.body;
+    if (!state[date]) return res.status(404).json({ error: 'No pipeline for this date' });
+    if (!email || !type) return res.status(400).json({ error: 'email and type (reply|click) required' });
+    if (!state[date].monitor) state[date].monitor = { status: 'pending', signups: 0, threshold: 50 };
+
+    // Update waitlist entry
+    const slug = state[date].slug;
+    if (slug) {
+        const wlFile = path.join(WAITLIST_DIR, `${slug}.json`);
+        if (fs.existsSync(wlFile)) {
+          const waitlist = normalizeWaitlistData(JSON.parse(fs.readFileSync(wlFile, 'utf8'))).emails;
+          const entry = waitlist.find(w => w.email === email);
+          if (entry) {
+            const alreadyMarked = (type === 'reply' && entry.replied) || (type === 'click' && entry.clicked);
+            if (!alreadyMarked) {
+              if (type === 'reply') entry.replied = true;
+              if (type === 'click') entry.clicked = true;
+              state[date].monitor.repliesOrClicks = (state[date].monitor.repliesOrClicks || 0) + 1;
+            }
+            fs.writeFileSync(wlFile, JSON.stringify(waitlist, null, 2), 'utf8');
+          }
+        }
+      }
+
+      savePipelineState(state);
+      console.log(`[demand] ${date}: Email ${type} from ${email}`);
+      res.json({ repliesOrClicks: state[date].monitor.repliesOrClicks, date });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /api/pipeline/:date/pilot-interest — track pilot interest signal
+router.post('/api/pipeline/:date/pilot-interest', express.json(), (req, res) => {
+  try {
+    const state = loadPipelineState();
+    const date = req.params.date;
+    const { email } = req.body;
+    if (!state[date]) return res.status(404).json({ error: 'No pipeline for this date' });
+    if (!email) return res.status(400).json({ error: 'email required' });
+    if (!state[date].monitor) state[date].monitor = { status: 'pending', signups: 0, threshold: 50 };
+
+    // Update waitlist entry
+    const slug = state[date].slug;
+    if (slug && email) {
+      const wlFile = path.join(WAITLIST_DIR, `${slug}.json`);
+      if (fs.existsSync(wlFile)) {
+        const waitlist = normalizeWaitlistData(JSON.parse(fs.readFileSync(wlFile, 'utf8'))).emails;
+        const entry = waitlist.find(w => w.email === email);
+        if (entry) {
+          if (!entry.pilotInterest) {
+            entry.pilotInterest = true;
+            state[date].monitor.pilotInterests = (state[date].monitor.pilotInterests || 0) + 1;
+          }
+          fs.writeFileSync(wlFile, JSON.stringify(waitlist, null, 2), 'utf8');
+        }
+      }
+    }
+
+    savePipelineState(state);
+    console.log(`[demand] ${date}: Pilot interest from ${email || 'unknown'}`);
+    res.json({ pilotInterests: state[date].monitor.pilotInterests, date });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /api/pipeline/:date/booked-call — track booked demo/call
+router.post('/api/pipeline/:date/booked-call', express.json(), (req, res) => {
+  try {
+    const state = loadPipelineState();
+    const date = req.params.date;
+    const { email } = req.body;
+    if (!state[date]) return res.status(404).json({ error: 'No pipeline for this date' });
+    if (!email) return res.status(400).json({ error: 'email required' });
+    if (!state[date].monitor) state[date].monitor = { status: 'pending', signups: 0, threshold: 50 };
+
+    // Update waitlist entry
+    const slug = state[date].slug;
+    if (slug && email) {
+      const wlFile = path.join(WAITLIST_DIR, `${slug}.json`);
+      if (fs.existsSync(wlFile)) {
+        const waitlist = normalizeWaitlistData(JSON.parse(fs.readFileSync(wlFile, 'utf8'))).emails;
+        const entry = waitlist.find(w => w.email === email);
+        if (entry) {
+          if (!entry.bookedCall) {
+            entry.bookedCall = true;
+            state[date].monitor.bookedCalls = (state[date].monitor.bookedCalls || 0) + 1;
+          }
+          fs.writeFileSync(wlFile, JSON.stringify(waitlist, null, 2), 'utf8');
+        }
+      }
+    }
+
+    savePipelineState(state);
+    console.log(`[demand] ${date}: Booked call from ${email || 'unknown'}`);
+    res.json({ bookedCalls: state[date].monitor.bookedCalls, date });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

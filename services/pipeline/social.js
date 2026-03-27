@@ -5,6 +5,20 @@ const { getPipelineDayState, savePipelineState } = require('./pipelineState');
 
 let socialConfig = null;
 
+function buildUtmUrl(baseUrl, platform, contentType, slug, sectionId) {
+  if (!baseUrl) return baseUrl;
+  const sep = baseUrl.includes('?') ? '&' : '?';
+  return `${baseUrl}${sep}utm_source=${encodeURIComponent(platform)}&utm_medium=social&utm_campaign=${encodeURIComponent(slug)}&utm_content=${encodeURIComponent(sectionId || contentType)}`;
+}
+
+function injectUtmLinks(text, landingUrl, platform, contentType, slug, sectionId) {
+  if (!landingUrl || !text) return text;
+  const utmUrl = buildUtmUrl(landingUrl, platform, contentType, slug, sectionId);
+  // Replace exact landing URL occurrences (with or without trailing slash)
+  const escaped = landingUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(new RegExp(escaped + '/?', 'g'), utmUrl);
+}
+
 function loadSocialConfig() {
   const configPath = path.join(CONFIG_DIR, 'social-config.json');
   if (fs.existsSync(configPath)) {
@@ -266,10 +280,16 @@ async function checkAndPostSocial(date, state) {
     const scheduledDate = new Date(`${item.date}T${item.time}:00`);
     if (isNaN(scheduledDate.getTime()) || scheduledDate > now) continue;
 
-    const postContent = getPostContent(contentDir, item.file, item.section, item.contentRef);
+    let postContent = getPostContent(contentDir, item.file, item.section, item.contentRef);
     if (!postContent) {
       console.log(`[social] No content found for ${item.section} in ${item.file} (ref: ${item.contentRef || 'none'})`);
       continue;
+    }
+
+    // Inject UTM-tagged links for attribution tracking
+    const landingUrl = dayState.landingPage && dayState.landingPage.liveUrl;
+    if (landingUrl) {
+      postContent = injectUtmLinks(postContent, landingUrl, item.platform, item.type, slug, item.section);
     }
 
     console.log(`[social] Posting ${item.platform}/${item.section} for ${productName}`);
@@ -282,10 +302,10 @@ async function checkAndPostSocial(date, state) {
             .map(t => t.replace(/^\*{0,2}Tweet\s*\d+\s*(?:\([^)]*\))?:?\*{0,2}\s*/i, '').replace(/^---\s*$/gm, '').trim())
             .filter(t => t.length > 10 && !t.startsWith('|') && !t.startsWith('#'));
           const results = await postToTwitter(tweets.length > 0 ? tweets : [postContent.substring(0, 280)]);
-          newPosts.push({ platform: 'twitter', section: item.section, type: 'thread', urls: results.filter(r => r.url).map(r => r.url) });
+          newPosts.push({ platform: 'twitter', section: item.section, contentRef: item.contentRef, type: 'thread', urls: results.filter(r => r.url).map(r => r.url) });
         } else {
           const results = await postToTwitter([postContent.substring(0, 280)]);
-          newPosts.push({ platform: 'twitter', section: item.section, type: 'tweet', urls: results.filter(r => r.url).map(r => r.url) });
+          newPosts.push({ platform: 'twitter', section: item.section, contentRef: item.contentRef, type: 'tweet', urls: results.filter(r => r.url).map(r => r.url) });
         }
         dayState.socialPost.posted.push(item.section);
       } catch (e) {
@@ -321,6 +341,26 @@ async function checkAndPostSocial(date, state) {
     }
   }
 
+  // Persist posted tweet IDs for engagement tracking
+  if (newPosts.length > 0) {
+    const postedIdsFile = path.join(contentDir, 'POSTED-IDS.json');
+    let postedIds = [];
+    if (fs.existsSync(postedIdsFile)) {
+      try { postedIds = JSON.parse(fs.readFileSync(postedIdsFile, 'utf8')); } catch (e) { /* ignore */ }
+    }
+    for (const post of newPosts) {
+      if (post.urls) {
+          const tweetIds = post.urls.map(u => u.match(/status\/(\d+)/)).filter(Boolean).map(m => m[1]);
+          for (const tid of tweetIds) {
+            if (!postedIds.some(p => p.id === tid)) {
+              postedIds.push({ id: tid, platform: post.platform, section: post.section, contentRef: post.contentRef || null, type: post.type, postedAt: now.toISOString() });
+            }
+          }
+        }
+      }
+    fs.writeFileSync(postedIdsFile, JSON.stringify(postedIds, null, 2), 'utf8');
+  }
+
   const allPosted = schedule.every(s => dayState.socialPost.posted.includes(s.section));
   if (allPosted) {
     dayState.socialPost.status = 'complete';
@@ -337,5 +377,7 @@ module.exports = {
   parseTwitterThreads,
   parseContentSchedule,
   getPostContent,
-  checkAndPostSocial
+  checkAndPostSocial,
+  buildUtmUrl,
+  injectUtmLinks
 };

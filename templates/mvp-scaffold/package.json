@@ -1,0 +1,17 @@
+{
+  "name": "mvp-product",
+  "version": "1.0.0",
+  "description": "MVP product built by Mamba pipeline",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "11.7.0",
+    "cors": "2.8.5",
+    "dotenv": "16.4.7",
+    "express": "4.21.2",
+    "openai": "4.28.4",
+    "uuid": "9.0.1"
+  }
+}

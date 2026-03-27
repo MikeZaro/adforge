@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel</title>
+  <style>
+    :root { --bg: #0a0a0f; --surface: #13131a; --border: #1e1e2e; --text: #e2e2e8; --muted: #888; --accent: #6366f1; --green: #22c55e; --yellow: #eab308; --red: #ef4444; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* Auth gate */
+    #auth-gate { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+    #auth-gate .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 32px; max-width: 400px; width: 100%; }
+    #auth-gate input { width: 100%; padding: 10px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 14px; margin: 12px 0; }
+    #auth-gate button { width: 100%; padding: 10px; background: var(--accent); color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; }
+
+    /* Dashboard */
+    #dashboard { display: none; padding: 24px; max-width: 1200px; margin: 0 auto; }
+    h1 { font-size: 1.5em; margin-bottom: 24px; }
+    h2 { font-size: 1.1em; margin-bottom: 12px; color: var(--muted); }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 32px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .stat-card .value { font-size: 2em; font-weight: 700; }
+    .stat-card .label { color: var(--muted); font-size: 0.85em; margin-top: 4px; }
+
+    .section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; color: var(--muted); font-size: 0.8em; text-transform: uppercase; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 0.9em; }
+    tr:last-child td { border-bottom: none; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.75em; font-weight: 600; }
+    .badge-user { background: #1e293b; color: #94a3b8; }
+    .badge-admin { background: #1e1b4b; color: #a5b4fc; }
+    .badge-banned { background: #2d1515; color: #fca5a5; }
+    .badge-free { background: #1a2e1a; color: #86efac; }
+    .badge-paid { background: #1e1b4b; color: #a5b4fc; }
+    .badge-converted { background: #1a2e1a; color: #86efac; }
+    .badge-pending { background: #2d2a15; color: #fde68a; }
+
+    select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font-size: 0.85em; cursor: pointer; }
+
+    /* Funnel */
+    .funnel { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 24px; }
+    .funnel-step { flex: 1; text-align: center; }
+    .funnel-bar { background: var(--accent); border-radius: 6px 6px 0 0; min-height: 20px; transition: height 0.3s; margin: 0 auto; width: 80%; }
+    .funnel-label { font-size: 0.75em; color: var(--muted); margin-top: 6px; }
+    .funnel-count { font-size: 1.2em; font-weight: 700; margin-top: 4px; }
+
+    /* Bar chart */
+    .chart-row { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+    .chart-label { width: 100px; font-size: 0.8em; color: var(--muted); text-align: right; flex-shrink: 0; }
+    .chart-bar-bg { flex: 1; background: var(--bg); border-radius: 4px; height: 20px; overflow: hidden; }
+    .chart-bar { background: var(--accent); height: 100%; border-radius: 4px; transition: width 0.3s; min-width: 2px; }
+    .chart-count { width: 50px; font-size: 0.8em; color: var(--muted); }
+
+    .tab-bar { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab-bar button { background: var(--bg); color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 6px 14px; cursor: pointer; font-size: 0.85em; }
+    .tab-bar button.active { background: var(--accent); color: white; border-color: var(--accent); }
+    .error { color: var(--red); font-size: 0.9em; }
+    .refresh-btn { background: none; border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8em; float: right; }
+  </style>
+</head>
+<body>
+
+<!-- Auth Gate -->
+<div id="auth-gate">
+  <div class="card">
+    <h2 style="margin-bottom: 8px;">Admin Panel</h2>
+    <p style="color: var(--muted); font-size: 0.9em;">Enter the admin secret to continue.</p>
+    <input type="password" id="secret-input" placeholder="Admin Secret" autofocus />
+    <button onclick="authenticate()">Unlock</button>
+    <p id="auth-error" class="error" style="margin-top: 8px;"></p>
+  </div>
+</div>
+
+<!-- Dashboard -->
+<div id="dashboard">
+  <h1>Admin Panel <button class="refresh-btn" onclick="loadAll()">Refresh</button></h1>
+
+  <!-- Stats -->
+  <div class="stats-grid" id="stats-grid"></div>
+
+  <!-- Funnel -->
+  <div class="section">
+    <h2>Conversion Funnel</h2>
+    <div class="funnel" id="funnel"></div>
+  </div>
+
+  <!-- Tabs: Users / Waitlist / Analytics -->
+  <div class="tab-bar">
+    <button class="active" onclick="showTab('users', this)">Users</button>
+    <button onclick="showTab('waitlist', this)">Waitlist</button>
+    <button onclick="showTab('analytics', this)">Analytics</button>
+  </div>
+
+  <div class="section" id="tab-users">
+    <table>
+      <thead><tr><th>Email</th><th>Role</th><th>Plan</th><th>Free Calls</th><th>Last Seen</th><th>Actions</th></tr></thead>
+      <tbody id="users-body"></tbody>
+    </table>
+  </div>
+
+  <div class="section" id="tab-waitlist" style="display:none">
+    <table>
+      <thead><tr><th>Email</th><th>Source</th><th>Signed Up</th><th>Status</th></tr></thead>
+      <tbody id="waitlist-body"></tbody>
+    </table>
+  </div>
+
+  <div class="section" id="tab-analytics" style="display:none">
+    <h2>Events (Last 30 Days)</h2>
+    <div id="analytics-chart"></div>
+  </div>
+</div>
+
+<script>
+let adminSecret = sessionStorage.getItem('admin_secret') || '';
+
+async function adminFetch(path) {
+  const res = await fetch(path, { headers: { 'X-Admin-Secret': adminSecret } });
+  if (!res.ok) throw new Error(`${res.status}: ${res.statusText}`);
+  return res.json();
+}
+
+function authenticate() {
+  adminSecret = document.getElementById('secret-input').value;
+  adminFetch('/admin/stats').then(() => {
+    sessionStorage.setItem('admin_secret', adminSecret);
+    document.getElementById('auth-gate').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    loadAll();
+  }).catch(() => {
+    document.getElementById('auth-error').textContent = 'Invalid secret.';
+  });
+}
+
+// Auto-login if secret in session
+if (adminSecret) {
+  adminFetch('/admin/stats').then(() => {
+    document.getElementById('auth-gate').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    loadAll();
+  }).catch(() => sessionStorage.removeItem('admin_secret'));
+}
+
+document.getElementById('secret-input').addEventListener('keydown', e => { if (e.key === 'Enter') authenticate(); });
+
+async function loadAll() {
+  await Promise.all([loadStats(), loadFunnel(), loadUsers(), loadWaitlist(), loadAnalytics()]);
+}
+
+async function loadStats() {
+  try {
+    const { data } = await adminFetch('/admin/stats');
+    document.getElementById('stats-grid').innerHTML = [
+      { value: data.totalUsers, label: 'Total Users' },
+      { value: data.activeToday, label: 'Active Today' },
+      { value: data.waitlistSize, label: 'Waitlist' },
+      { value: data.conversionRate + '%', label: 'Conversion Rate' },
+      { value: data.totalEvents, label: 'Total Events' }
+    ].map(s => `<div class="stat-card"><div class="value">${s.value}</div><div class="label">${s.label}</div></div>`).join('');
+  } catch (e) { console.error('Stats error:', e); }
+}
+
+async function loadFunnel() {
+  try {
+    const { data } = await adminFetch('/admin/analytics/funnel');
+    const max = Math.max(...data.steps.map(s => s.count), 1);
+    document.getElementById('funnel').innerHTML = data.steps.map(s => {
+      const h = Math.max((s.count / max) * 120, 20);
+      return `<div class="funnel-step"><div class="funnel-bar" style="height:${h}px"></div><div class="funnel-count">${s.count}</div><div class="funnel-label">${s.name}</div></div>`;
+    }).join('');
+  } catch (e) { console.error('Funnel error:', e); }
+}
+
+async function loadUsers() {
+  try {
+    const { data } = await adminFetch('/admin/users');
+    document.getElementById('users-body').innerHTML = data.length === 0
+      ? '<tr><td colspan="6" style="color:var(--muted);text-align:center">No users yet</td></tr>'
+      : data.map(u => `<tr>
+        <td>${u.email}</td>
+        <td><span class="badge badge-${u.role}">${u.role}</span></td>
+        <td><span class="badge badge-${u.has_payment_method ? 'paid' : 'free'}">${u.has_payment_method ? 'paid' : 'free'}</span></td>
+        <td>${u.free_calls_remaining}</td>
+        <td>${u.last_seen || '-'}</td>
+        <td><select onchange="changeRole('${u.id}', this.value)">
+          ${['user','admin','banned'].map(r => `<option ${r===u.role?'selected':''}>${r}</option>`).join('')}
+        </select></td>
+      </tr>`).join('');
+  } catch (e) { console.error('Users error:', e); }
+}
+
+async function loadWaitlist() {
+  try {
+    const { data } = await adminFetch('/admin/waitlist');
+    document.getElementById('waitlist-body').innerHTML = data.length === 0
+      ? '<tr><td colspan="4" style="color:var(--muted);text-align:center">No signups yet</td></tr>'
+      : data.map(w => `<tr>
+        <td>${w.email}</td>
+        <td>${w.source}</td>
+        <td>${w.created_at}</td>
+        <td><span class="badge badge-${w.converted ? 'converted' : 'pending'}">${w.converted ? 'converted' : 'pending'}</span></td>
+      </tr>`).join('');
+  } catch (e) { console.error('Waitlist error:', e); }
+}
+
+async function loadAnalytics() {
+  try {
+    const { data } = await adminFetch('/admin/analytics?days=30');
+    const max = Math.max(...data.totals.map(t => t.count), 1);
+    document.getElementById('analytics-chart').innerHTML = data.totals.length === 0
+      ? '<p style="color:var(--muted)">No events recorded yet</p>'
+      : data.totals.map(t => `<div class="chart-row">
+        <div class="chart-label">${t.event}</div>
+        <div class="chart-bar-bg"><div class="chart-bar" style="width:${(t.count/max)*100}%"></div></div>
+        <div class="chart-count">${t.count}</div>
+      </div>`).join('');
+  } catch (e) { console.error('Analytics error:', e); }
+}
+
+async function changeRole(userId, role) {
+  try {
+    await fetch(`/admin/users/${userId}/role`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Secret': adminSecret },
+      body: JSON.stringify({ role })
+    });
+    loadUsers();
+  } catch (e) { console.error('Role change error:', e); }
+}
+
+function showTab(name, btn) {
+  document.querySelectorAll('.tab-bar button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  ['users', 'waitlist', 'analytics'].forEach(t => {
+    document.getElementById('tab-' + t).style.display = t === name ? 'block' : 'none';
+  });
+}
+</script>
+</body>
+</html>

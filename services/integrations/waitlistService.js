@@ -8,9 +8,21 @@ function getWaitlistPath(slug) {
   return path.join(WAITLIST_DIR, `${slug}.json`);
 }
 
+function normalizeWaitlistData(raw) {
+  if (Array.isArray(raw)) {
+    return { emails: raw, count: raw.length };
+  }
+
+  if (raw && Array.isArray(raw.emails)) {
+    return { emails: raw.emails, count: raw.count || raw.emails.length };
+  }
+
+  return { emails: [], count: 0 };
+}
+
 function addSignup(slug, email, source) {
   const filePath = getWaitlistPath(slug);
-  const data = readJsonSafe(filePath, { emails: [], count: 0 });
+  const data = normalizeWaitlistData(readJsonSafe(filePath, { emails: [], count: 0 }));
 
   if (data.emails.some(e => e.email === email)) {
     return { duplicate: true, count: data.count };
@@ -25,7 +37,7 @@ function addSignup(slug, email, source) {
 
 function getSignups(slug) {
   const filePath = getWaitlistPath(slug);
-  return readJsonSafe(filePath, { emails: [], count: 0 });
+  return normalizeWaitlistData(readJsonSafe(filePath, { emails: [], count: 0 }));
 }
 
-module.exports = { addSignup, getSignups };
+module.exports = { addSignup, getSignups, normalizeWaitlistData };

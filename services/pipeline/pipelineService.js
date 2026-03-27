@@ -12,6 +12,18 @@ const { loadPipelineState, savePipelineState, getPipelineDayState, setLastPipeli
 const { checkAndSpawnResearch, checkAndSpawnSpec, checkAndSpawnBuildAndResearch, checkAndSpawnDebug, checkAndSpawnMarketing, checkAndSpawnLandingPage, checkAndSpawnContent, checkAndSpawnDeploy, checkAndSpawnIterate } = require('./stepHandlers');
 const { checkAndPostSocial } = require('./social');
 const { checkForTimeouts } = require('./timeouts');
+const { computeDemandScore, evaluateHardMinimums } = require('./demandScoring');
+
+const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
+
+function loadWaitlistForSlug(slug) {
+  if (!slug) return [];
+  try {
+    const file = path.join(WAITLIST_DIR, `${slug}.json`);
+    if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) { /* ignore */ }
+  return [];
+}
 
 let lastSelfImproveDate = null;
 
@@ -110,18 +122,49 @@ async function runPipelineForDate(date, state) {
   await checkAndPostSocial(date, state);
 
   if (dayState.monitor.status !== 'gate_passed') {
-    const signups = dayState.monitor.signups || 0;
-    const threshold = dayState.monitor.threshold || 50;
-
-    if (signups >= threshold) {
+    if (dayState.monitor.reviewStatus === 'approved') {
       dayState.monitor.status = 'gate_passed';
-      console.log(`[pipeline] ${date}: GATE PASSED — ${signups} signups (threshold: ${threshold})`);
+      console.log(`[pipeline] ${date}: GATE PASSED — manual review approved`);
     } else if (dayState.monitor.forceBuild) {
       dayState.monitor.status = 'gate_passed';
       console.log(`[pipeline] ${date}: GATE FORCED by user`);
-    } else {
-      dayState.monitor.status = 'waiting';
+    } else if (dayState.monitor.status === 'needs_review') {
       return;
+    } else {
+      // Recompute demand score from current signals
+      const waitlistEntries = loadWaitlistForSlug(dayState.slug);
+      const { total, breakdown } = computeDemandScore(dayState.monitor, waitlistEntries);
+      dayState.monitor.demandScore = total;
+      dayState.monitor.scoreBreakdown = breakdown;
+
+      // Check hard minimums FIRST
+      const { result, reasons } = evaluateHardMinimums(dayState.monitor);
+      dayState.monitor.reviewReasons = reasons;
+
+      if (result === 'fail') {
+        dayState.monitor.status = 'waiting';
+        return;
+      }
+
+      if (result === 'review') {
+        dayState.monitor.status = 'needs_review';
+        console.log(`[pipeline] ${date}: NEEDS REVIEW — some hard minimums not met`);
+        return;
+      }
+
+      // All hard minimums passed — now check composite score
+      const scoreThreshold = dayState.monitor.scoreThreshold || 60;
+      if (total >= scoreThreshold) {
+        dayState.monitor.status = 'gate_passed';
+        console.log(`[pipeline] ${date}: GATE PASSED — demand score ${total}/100 (threshold: ${scoreThreshold})`);
+      } else {
+        dayState.monitor.status = 'needs_review';
+        dayState.monitor.reviewReasons = [
+          ...reasons,
+          `Composite demand score: ${total}/100 (threshold: ${scoreThreshold}) — FAIL`
+        ];
+        console.log(`[pipeline] ${date}: NEEDS REVIEW — hard minimums OK but demand score ${total} < ${scoreThreshold}`);
+      }
     }
   }
 

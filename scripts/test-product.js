@@ -20,11 +20,144 @@ if (!buildDir || !fs.existsSync(buildDir)) {
   process.exit(1);
 }
 
-const results = { tests: [], passed: 0, failed: 0, errors: [], timestamp: new Date().toISOString() };
+const results = { tests: [], passed: 0, failed: 0, errors: [], errorTypes: [], timestamp: new Date().toISOString() };
 
 function log(msg) { console.log(`[test] ${msg}`); }
 function pass(name, detail) { results.tests.push({ name, status: 'PASS', detail }); results.passed++; log(`PASS: ${name}`); }
-function fail(name, detail) { results.tests.push({ name, status: 'FAIL', detail }); results.failed++; log(`FAIL: ${name} — ${detail}`); results.errors.push({ name, detail }); }
+function fail(name, detail, errorType) {
+  results.tests.push({ name, status: 'FAIL', detail, errorType: errorType || null });
+  results.failed++; log(`FAIL: ${name} — ${detail}`);
+  results.errors.push({ name, detail, errorType: errorType || null });
+  if (errorType && !results.errorTypes.includes(errorType)) results.errorTypes.push(errorType);
+}
+
+// --- PREFLIGHT CHECKS: Structural validation before starting server ---
+function preflight() {
+  log('Running preflight checks...');
+  let preflightOk = true;
+
+  // 1. public/index.html exists
+  const indexHtml = path.join(buildDir, 'public', 'index.html');
+  if (!fs.existsSync(indexHtml)) {
+    fail('preflight: public/index.html exists',
+      'Missing public/index.html — the product has no web UI. Create public/index.html with forms, inputs, buttons for the core action. Add app.use(express.static("public")) to the server.',
+      'missing_frontend');
+    preflightOk = false;
+  } else {
+    pass('preflight: public/index.html exists', 'Found');
+  }
+
+  // 2. package.json has start script
+  const pkgPath = path.join(buildDir, 'package.json');
+  if (!fs.existsSync(pkgPath)) {
+    fail('preflight: package.json exists', 'Missing package.json', 'missing_dep');
+    return false; // Can't continue without package.json
+  }
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  if (!pkg.scripts || !pkg.scripts.start) {
+    fail('preflight: start script', 'No "start" script in package.json. Add: "scripts": { "start": "node src/index.js" }', 'missing_dep');
+    return false;
+  }
+
+  // 3. Check require()'d packages are in dependencies
+  const declaredDeps = Object.keys(pkg.dependencies || {});
+  const builtins = ['fs', 'path', 'http', 'https', 'url', 'crypto', 'os', 'util', 'stream', 'events', 'child_process', 'querystring', 'zlib', 'net', 'tls', 'dns', 'assert', 'buffer'];
+  const requireRegex = /require\s*\(\s*['"]([^./][^'"]*)['"]\s*\)/g;
+  const missingDeps = new Set();
+
+  function scanDir(dir) {
+    try {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const e of entries) {
+        if (e.name === 'node_modules' || e.name === '.git') continue;
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) scanDir(full);
+        else if (/\.(js|ts)$/.test(e.name)) {
+          const src = fs.readFileSync(full, 'utf8');
+          let m;
+          while ((m = requireRegex.exec(src)) !== null) {
+            const pkg = m[1].split('/')[0]; // handle scoped packages
+            if (!builtins.includes(pkg) && !declaredDeps.includes(pkg) && !pkg.startsWith('@')) {
+              missingDeps.add(pkg);
+            }
+          }
+          requireRegex.lastIndex = 0;
+        }
+      }
+    } catch (e) { /* skip */ }
+  }
+  scanDir(buildDir);
+
+  if (missingDeps.size > 0) {
+    const missing = Array.from(missingDeps).join(', ');
+    fail('preflight: all deps in package.json',
+      `These packages are require()'d in code but not in package.json dependencies: ${missing}. Add them with exact versions.`,
+      'missing_dep');
+    preflightOk = false;
+  } else {
+    pass('preflight: deps check', 'All require()\'d packages found in package.json');
+  }
+
+  // 4. Check for module-level db.prepare() (known SQLite bug)
+  const dbFiles = [];
+  function findDbFiles(dir) {
+    try {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const e of entries) {
+        if (e.name === 'node_modules' || e.name === '.git') continue;
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) findDbFiles(full);
+        else if (/db\.(js|ts)$/.test(e.name)) dbFiles.push(full);
+      }
+    } catch (e) { /* skip */ }
+  }
+  findDbFiles(buildDir);
+
+  for (const dbFile of dbFiles) {
+    const src = fs.readFileSync(dbFile, 'utf8');
+    // Check for prepare() calls outside of functions (module scope)
+    const lines = src.split('\n');
+    let insideFunction = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      insideFunction += (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length;
+      // If we see .prepare( at module scope (brace depth 0-1 and not inside a function declaration)
+      if (line.includes('.prepare(') && insideFunction <= 1 && !line.trim().startsWith('//')) {
+        // Check it's not inside initializeSchema or similar
+        const preceding = lines.slice(Math.max(0, i - 5), i).join('\n');
+        if (!preceding.includes('function') && !preceding.includes('=>')) {
+          fail('preflight: SQLite init pattern',
+            `${path.relative(buildDir, dbFile)}:${i + 1} — db.prepare() at module scope will crash before tables exist. Move ALL prepare() calls inside initializeSchema() function.`,
+            'db_init');
+          preflightOk = false;
+          break;
+        }
+      }
+    }
+  }
+
+  // 5. Check express.static in server entry point
+  const entryPoints = ['src/index.js', 'server/index.js', 'index.js', 'src/server.js', 'server.js'];
+  let foundEntry = null;
+  for (const ep of entryPoints) {
+    const full = path.join(buildDir, ep);
+    if (fs.existsSync(full)) { foundEntry = full; break; }
+  }
+  if (foundEntry) {
+    const serverSrc = fs.readFileSync(foundEntry, 'utf8');
+    if (!serverSrc.includes('express.static') && !serverSrc.includes('Static')) {
+      fail('preflight: express.static configured',
+        `${path.relative(buildDir, foundEntry)} does not call express.static(). Add: app.use(express.static(path.join(__dirname, "..", "public")))`,
+        'missing_frontend');
+      preflightOk = false;
+    } else {
+      pass('preflight: express.static', 'Found in server entry point');
+    }
+  }
+
+  if (preflightOk) log('All preflight checks passed');
+  return preflightOk;
+}
 
 function httpReq(method, urlStr, body) {
   return new Promise((resolve, reject) => {
@@ -117,12 +250,21 @@ function sampleBody(route) {
 }
 
 async function run() {
+  // Run preflight structural checks first
+  const preflightOk = preflight();
+  if (!preflightOk && results.failed > 2) {
+    // Too many structural issues — write results now so fix agent gets actionable errors
+    log('Preflight found critical structural issues — skipping server tests');
+    writeResults();
+    return;
+  }
+
   const pkgPath = path.join(buildDir, 'package.json');
-  if (!fs.existsSync(pkgPath)) { fail('package.json exists', 'Not found'); writeResults(); return; }
+  if (!fs.existsSync(pkgPath)) { fail('package.json exists', 'Not found', 'missing_dep'); writeResults(); return; }
 
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
   const startScript = pkg.scripts && pkg.scripts.start ? pkg.scripts.start : null;
-  if (!startScript) { fail('start script', 'No "start" script in package.json'); writeResults(); return; }
+  if (!startScript) { fail('start script', 'No "start" script in package.json', 'missing_dep'); writeResults(); return; }
   pass('package.json', `start: "${startScript}"`);
 
   // --- INSTALL ---
@@ -169,12 +311,19 @@ async function run() {
     }
 
     if (serverProc.exitCode !== null) {
-      fail('server starts', `Exited with code ${serverProc.exitCode}. Output:\n${serverOutput.slice(-800)}`);
+      // Classify the crash
+      const out = serverOutput.toLowerCase();
+      let crashType = 'server_crash';
+      if (out.includes('cannot find module')) crashType = 'missing_dep';
+      else if (out.includes('no such table') || out.includes('prepare')) crashType = 'db_init';
+      else if (out.includes('syntaxerror') || out.includes('unexpected token')) crashType = 'syntax_error';
+      else if (out.includes('eaddrinuse')) crashType = 'port_conflict';
+      fail('server starts', `Exited with code ${serverProc.exitCode}. Full output:\n${serverOutput.slice(-2000)}`, crashType);
       writeResults(); return;
     }
 
     if (!ready) {
-      fail('server starts', `No response within 15s. Output:\n${serverOutput.slice(-800)}`);
+      fail('server starts', `No response within 15s. Full output:\n${serverOutput.slice(-2000)}`, 'server_crash');
       cleanup(serverProc); writeResults(); return;
     }
 

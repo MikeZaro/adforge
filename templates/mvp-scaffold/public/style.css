@@ -1,0 +1,162 @@
+/* Base dark theme — professional, clean, responsive */
+:root {
+  --bg-primary: #0d0d1a;
+  --bg-secondary: #1a1a2e;
+  --bg-card: #16213e;
+  --text-primary: #e0e0e0;
+  --text-secondary: #a0a0b0;
+  --accent: #6366f1;
+  --accent-hover: #818cf8;
+  --border: #2a2a4a;
+  --success: #22c55e;
+  --error: #ef4444;
+  --radius: 8px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+.navbar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 24px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+}
+.nav-brand { font-weight: 700; font-size: 1.1em; color: var(--accent); }
+
+.container { max-width: 800px; margin: 0 auto; padding: 32px 24px; }
+
+.hero { text-align: center; margin-bottom: 32px; }
+.hero h1 { font-size: 2em; margin-bottom: 8px; }
+.subtitle { color: var(--text-secondary); font-size: 1.1em; }
+
+.card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 24px;
+}
+.card h2 { margin-bottom: 16px; font-size: 1.3em; }
+
+.form-group { margin-bottom: 16px; }
+.form-group label {
+  display: block; margin-bottom: 6px;
+  font-size: 0.9em; color: var(--text-secondary);
+}
+
+input[type="text"], input[type="email"], input[type="number"],
+input[type="url"], textarea, select {
+  width: 100%; padding: 10px 12px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: 0.95em;
+  transition: border-color 0.15s;
+}
+input:focus, textarea:focus, select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+textarea { resize: vertical; font-family: inherit; }
+
+.btn {
+  padding: 10px 20px;
+  border: none; border-radius: var(--radius);
+  font-size: 0.95em; font-weight: 600;
+  cursor: pointer; transition: all 0.15s;
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), #8b5cf6);
+  color: #fff;
+}
+.btn-primary:hover { opacity: 0.9; }
+.btn-secondary {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+.loading {
+  text-align: center; padding: 16px;
+  color: var(--accent); font-style: italic;
+}
+
+.results {
+  margin-top: 20px; padding: 16px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.results h3 { margin-bottom: 12px; font-size: 1.1em; }
+
+.error-message {
+  margin-top: 12px; padding: 10px 14px;
+  background: rgba(239,68,68,0.1);
+  border: 1px solid rgba(239,68,68,0.3);
+  border-radius: var(--radius);
+  color: var(--error); font-size: 0.9em;
+}
+
+/* Waitlist banner */
+.waitlist-banner {
+  background: linear-gradient(135deg, var(--bg-secondary), var(--bg-card));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  text-align: center;
+}
+.waitlist-banner p { color: var(--text-secondary); margin-bottom: 12px; }
+.waitlist-banner .count { color: var(--accent); font-weight: 700; }
+.waitlist-banner form { display: flex; gap: 8px; max-width: 400px; margin: 0 auto; }
+.waitlist-banner input[type="email"] { flex: 1; }
+.waitlist-banner .btn { white-space: nowrap; }
+.waitlist-banner .waitlist-msg { margin-top: 8px; font-size: 0.9em; }
+.waitlist-banner .waitlist-msg.success { color: var(--success); }
+.waitlist-banner .waitlist-msg.error { color: var(--error); }
+
+/* Usage badge (next to auth button) */
+.af-usage-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 0.75em;
+  font-weight: 600;
+  margin-left: 8px;
+  background: #1a2e1a;
+  color: #86efac;
+  vertical-align: middle;
+}
+.af-badge-pro { background: #1e1b4b; color: #a5b4fc; }
+.af-badge-low { background: #2d2a15; color: #fde68a; }
+
+/* Upgrade nudge bar */
+.af-upgrade-nudge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 20px;
+  background: linear-gradient(135deg, #1e1b4b, #312e81);
+  color: #c7d2fe;
+  font-size: 0.85em;
+  text-align: center;
+}
+.af-upgrade-nudge a { color: #a5b4fc; font-weight: 600; }
+
+@media (max-width: 600px) {
+  .container { padding: 16px; }
+  .hero h1 { font-size: 1.5em; }
+  .card { padding: 16px; }
+  .waitlist-banner form { flex-direction: column; }
+}
