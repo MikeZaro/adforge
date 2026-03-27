@@ -45,6 +45,8 @@ const skillsRoutes = require('./routes/skills');
 const waitlistRoutes = require('./routes/waitlist');
 const stripeRoutes = require('./routes/stripe');
 const selfmodRoutes = require('./routes/selfmod');
+const feedbackRoutes = require('./routes/feedback');
+const distributionRoutes = require('./routes/distribution');
 
 // Init routes that need service dependencies
 const services = {
@@ -69,6 +71,14 @@ app.use(skillsRoutes);
 app.use(waitlistRoutes);
 app.use(stripeRoutes);
 app.use(selfmodRoutes);
+app.use(feedbackRoutes);
+app.use(distributionRoutes);
+
+// Serve widget/telemetry scripts for cross-origin loading by deployed products
+app.use('/static', (req, res, next) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  next();
+}, express.static(path.join(BASE_DIR, 'templates')));
 
 // --- Startup ---
 async function start() {

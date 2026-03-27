@@ -28,6 +28,14 @@
                     <span class="tab-icon">S</span>
                     <span>Skills</span>
                 </button>
+                <button class="tab" data-tab="feedback" onclick="switchTab('feedback')">
+                    <span class="tab-icon">F</span>
+                    <span>Feedback</span>
+                </button>
+                <button class="tab" data-tab="distribution" onclick="switchTab('distribution')">
+                    <span class="tab-icon">D</span>
+                    <span>Distribution</span>
+                </button>
             </div>
 
             <div class="sidebar-products" id="sidebarProducts"></div>
@@ -144,6 +152,16 @@
             <!-- SKILLS TAB -->
             <div class="tab-content" id="tab-skills">
                 <div id="skillsPage"><p class="muted">Loading skills...</p></div>
+            </div>
+
+            <!-- DISTRIBUTION TAB -->
+            <div class="tab-content" id="tab-distribution">
+                <div id="distributionPage"><p class="muted">Loading distribution data...</p></div>
+            </div>
+
+            <!-- FEEDBACK TAB -->
+            <div class="tab-content" id="tab-feedback">
+                <div id="feedbackPage"><p class="muted">Loading feedback...</p></div>
             </div>
 
             <!-- PRODUCT DETAIL -->

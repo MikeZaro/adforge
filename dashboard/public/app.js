@@ -48,6 +48,7 @@ function fileIcon(p) {
 function getProductStatus(day) {
   if (!day) return { label: 'Pending', cls: 'pending' };
   if (day.skipped) return { label: 'Skipped', cls: 'pending' };
+  if (day.monitor && day.monitor.status === 'needs_review') return { label: 'Needs Review', cls: 'pending' };
   if (day.deploy && day.deploy.status === 'complete') return { label: 'Deployed', cls: 'complete' };
   for (const s of STEPS) {
     if (day[s] && day[s].status === 'waiting') return { label: 'Validating', cls: 'running' };
@@ -74,6 +75,8 @@ function switchTab(tabId) {
   document.getElementById(`tab-${tabId}`).classList.add('active');
   if (tabId === 'products') loadProductsPage();
   if (tabId === 'skills') loadSkillsPage();
+  if (tabId === 'distribution') loadDistributionPage();
+  if (tabId === 'feedback') loadFeedbackPage();
 }
 
 function openProduct(date) {
@@ -206,6 +209,23 @@ function renderKanban(pipeline) {
         <button onclick="skipDay('${pipeline.date}')" class="pd-btn secondary" style="font-size:0.7em;padding:4px 10px;color:var(--muted)">Skip</button>
       </div>
     </div>` + rHtml;
+  }
+
+  // Add needs_review gate as kanban item
+  if (day.monitor && day.monitor.status === 'needs_review') {
+    const reasons = (day.monitor.reviewReasons || []).map(r => {
+      const passed = r.includes('PASS');
+      return `<div style="font-size:0.7em;color:${passed ? 'var(--green)' : '#ff6b6b'}">${passed ? '&#10003;' : '&#10007;'} ${esc(r)}</div>`;
+    }).join('');
+    rHtml += `<div class="kanban-item running" style="border-left:3px solid #f5a623">
+      <div class="ki-name">Needs Review</div>
+      <div class="ki-time">${day.topProduct ? esc(day.topProduct.split('—')[0]) : ''}</div>
+      ${reasons}
+      <div style="margin-top:8px;display:flex;gap:8px">
+        <button onclick="approveReview('${pipeline.date}')" class="pd-btn primary" style="font-size:0.7em;padding:4px 10px">Approve</button>
+        <button onclick="rejectReview('${pipeline.date}')" class="pd-btn danger" style="font-size:0.7em;padding:4px 10px">Reject</button>
+      </div>
+    </div>`;
   }
 
   // Add deploy approval gate
@@ -432,14 +452,77 @@ function renderCurrentTask(pipeline) {
             <button onclick="rejectDeploy('${pipeline.date}')" class="pd-btn danger">Reject — Needs Work</button>
           </div>
         </div>`;
+    } else if (day.monitor && day.monitor.status === 'needs_review') {
+      const mon = day.monitor || {};
+      const demandScore = mon.demandScore || 0;
+      const scoreThreshold = mon.scoreThreshold || 60;
+      const reasons = mon.reviewReasons || [];
+
+      nameEl.textContent = 'Needs Review — Edge Case';
+
+      const reasonsHtml = reasons.map(r => {
+        const passed = r.includes('PASS');
+        const color = passed ? 'var(--green)' : '#ff6b6b';
+        const icon = passed ? '&#10003;' : '&#10007;';
+        return `<div style="font-size:0.8em;color:${color};padding:2px 0">${icon} ${esc(r)}</div>`;
+      }).join('');
+
+      detailEl.innerHTML = `
+        <div style="border-left:3px solid #f5a623;padding-left:12px">
+          <strong>${esc(product)}</strong> — Some promotion criteria not met
+          <div style="margin-top:8px">${reasonsHtml}</div>
+          <div style="margin-top:8px;font-size:0.75em;color:var(--muted)">
+            Demand Score: ${demandScore}/${scoreThreshold} &middot;
+            ${mon.signups || 0} signups &middot; ${mon.pageViews || 0} views &middot;
+            ${mon.repliesOrClicks || 0} replies &middot; ${mon.pilotInterests || 0} pilot &middot;
+            ${mon.bookedCalls || 0} calls
+          </div>
+          <div style="margin-top:12px;display:flex;gap:10px">
+            <button onclick="approveReview('${pipeline.date}')" class="pd-btn primary">Approve Anyway</button>
+            <button onclick="rejectReview('${pipeline.date}')" class="pd-btn danger">Reject</button>
+          </div>
+        </div>`;
     } else if (waiting) {
-      const signups = day.monitor ? (day.monitor.signups || 0) : 0;
-      const threshold = day.monitor ? (day.monitor.threshold || 50) : 50;
-      nameEl.textContent = `Validating — ${signups}/${threshold} signups`;
-      detailEl.innerHTML = `<strong>${esc(product)}</strong> — Landing page live, collecting signups.<br>
-        <div style="margin-top:8px;background:rgba(255,255,255,0.06);border-radius:6px;height:8px;overflow:hidden">
-          <div style="height:100%;width:${Math.min((signups/threshold)*100,100)}%;background:var(--green);transition:width 0.3s"></div>
+      const mon = day.monitor || {};
+      const demandScore = mon.demandScore || 0;
+      const scoreThreshold = mon.scoreThreshold || 60;
+      const signups = mon.signups || 0;
+      const bd = mon.scoreBreakdown || {};
+      const reasons = mon.reviewReasons || [];
+
+      nameEl.textContent = `Validating — Demand Score: ${demandScore}/${scoreThreshold}`;
+
+      const barStyle = 'height:6px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,0.06);margin-top:2px';
+      const fillStyle = (pct) => `height:100%;width:${Math.min(pct,100)}%;background:var(--green);transition:width 0.3s`;
+      const sigRow = (label, val, max) => `<div style="display:flex;align-items:center;gap:8px;font-size:0.75em;color:var(--muted)">
+        <span style="width:70px">${label}</span>
+        <div style="flex:1;${barStyle}"><div style="${fillStyle((val/max)*100)}"></div></div>
+        <span style="width:40px;text-align:right">${val}/${max}</span></div>`;
+
+      const reasonsHtml = reasons.length > 0
+        ? `<div style="margin-top:8px;border-top:1px solid rgba(255,255,255,0.06);padding-top:8px">
+            ${reasons.map(r => {
+              const passed = r.includes('PASS');
+              const color = passed ? 'var(--green)' : 'var(--muted)';
+              return `<div style="font-size:0.75em;color:${color}">${passed ? '&#10003;' : '&#10007;'} ${esc(r)}</div>`;
+            }).join('')}
+          </div>`
+        : '';
+
+      detailEl.innerHTML = `<strong>${esc(product)}</strong> — Collecting demand signals<br>
+        <div style="margin-top:8px;background:rgba(255,255,255,0.06);border-radius:6px;height:10px;overflow:hidden">
+          <div style="height:100%;width:${Math.min((demandScore/scoreThreshold)*100,100)}%;background:var(--green);transition:width 0.3s"></div>
         </div>
+        <div style="margin-top:10px;display:flex;flex-direction:column;gap:4px">
+          ${sigRow('Volume', bd.volume || 0, 15)}
+          ${sigRow('Sources', bd.sourceQuality || 0, 15)}
+          ${sigRow('Convert', bd.conversion || 0, 15)}
+          ${sigRow('Replies', bd.replyRate || 0, 20)}
+          ${sigRow('Pilot', bd.pilotInterest || 0, 15)}
+          ${sigRow('Calls', bd.bookedCalls || 0, 20)}
+        </div>
+        ${reasonsHtml}
+        <div style="margin-top:8px;font-size:0.75em;color:var(--muted)">${signups} signups · ${mon.pageViews || 0} views · ${mon.repliesOrClicks || 0} replies · ${mon.pilotInterests || 0} pilot · ${mon.bookedCalls || 0} calls</div>
         <div style="margin-top:12px"><a href="#" onclick="openProduct('${pipeline.date}');return false" class="pd-btn secondary" style="font-size:0.8em">View Product</a></div>`;
     } else if (running) {
       nameEl.textContent = STEP_LABELS[running];
@@ -1161,6 +1244,16 @@ async function skipDay(date) {
   refreshAfterAction();
 }
 
+async function approveReview(date) {
+  await fetch(`/api/pipeline/${date}/review-approve`, { method:'POST', headers:{'Content-Type':'application/json'} });
+  refreshAfterAction();
+}
+
+async function rejectReview(date) {
+  await fetch(`/api/pipeline/${date}/review-reject`, { method:'POST', headers:{'Content-Type':'application/json'} });
+  refreshAfterAction();
+}
+
 async function submitFeedback(date) {
   const input = document.getElementById('feedbackInput');
   if (!input || !input.value.trim()) return;
@@ -1256,6 +1349,169 @@ async function launchProduct(buildDir, date) {
 async function stopProduct(buildDir, date) {
   await fetch(`/api/builds/${buildDir}/stop`, { method:'POST', headers:{'Content-Type':'application/json'} });
   loadProductDetail(date);
+}
+
+// ===== DISTRIBUTION =====
+async function loadDistributionPage() {
+  const el = document.getElementById('distributionPage');
+  try {
+    const res = await fetch('/api/distribution');
+    const data = await res.json();
+    renderDistribution(el, data);
+  } catch (e) {
+    el.innerHTML = '<p class="muted">Failed to load distribution data</p>';
+  }
+}
+
+function renderDistribution(el, data) {
+  let html = '<div class="dist-page">';
+
+  // Refresh button
+  html += '<div class="dist-header"><h2>Distribution Analytics</h2><button class="btn primary" onclick="refreshDistribution()">Refresh Data</button></div>';
+
+  // Channel Leaderboard
+  html += '<div class="card"><div class="card-header"><span class="card-title">Channel Leaderboard</span></div><div class="dist-table-wrap">';
+  if (data.channels && data.channels.length > 0) {
+    html += '<table class="dist-table"><thead><tr><th>#</th><th>Channel</th><th>Score</th><th>Posts</th><th>Impressions</th><th>Eng. Rate</th><th>Conv. Rate</th><th>Conversions</th></tr></thead><tbody>';
+    data.channels.forEach((ch, i) => {
+      const barW = Math.min(ch.score, 100);
+      html += `<tr><td>${i+1}</td><td><span class="dist-chip ${ch.platform}">${esc(ch.platform)}</span> ${esc(ch.contentType)}</td>
+        <td><div class="dist-bar-wrap"><div class="dist-bar" style="width:${barW}%"></div><span>${ch.score}</span></div></td>
+        <td>${ch.postCount}</td><td>${ch.totalImpressions.toLocaleString()}</td>
+        <td>${ch.engagementRate}%</td><td>${ch.conversionRate}%</td><td>${ch.totalConversions}</td></tr>`;
+    });
+    html += '</tbody></table>';
+  } else {
+    html += '<p class="muted">No channel data yet. Posts need engagement data to score channels.</p>';
+  }
+  html += '</div></div>';
+
+  // Winning Hooks
+  html += '<div class="card"><div class="card-header"><span class="card-title">Winning Hooks</span></div><div class="dist-hooks">';
+  if (data.hooks && data.hooks.length > 0) {
+    data.hooks.forEach(h => {
+      html += `<div class="dist-hook"><div class="dist-hook-text">"${esc(h.text)}"</div>
+        <div class="dist-hook-meta"><span class="dist-chip ${h.platform}">${esc(h.platform)}</span>
+        <span>${h.engagement} eng</span><span>${h.conversions} conv</span></div></div>`;
+    });
+  } else {
+    html += '<p class="muted">No winning hooks extracted yet.</p>';
+  }
+  html += '</div></div>';
+
+  // Best Angles
+  html += '<div class="card"><div class="card-header"><span class="card-title">Best Angles</span></div><div class="dist-angles">';
+  if (data.angles && data.angles.length > 0) {
+    data.angles.forEach(a => {
+      html += `<div class="dist-angle"><span class="dist-angle-type">${esc(a.type)}</span>
+        <span>avg ${a.avgEngagement} eng</span><span>${a.totalConversions} conv</span><span>${a.postCount} posts</span></div>`;
+    });
+  } else {
+    html += '<p class="muted">No angle data yet.</p>';
+  }
+  html += '</div></div>';
+
+  // Per-Product Engagement
+  html += '<div class="card"><div class="card-header"><span class="card-title">Product Engagement</span></div><div class="dist-products">';
+  if (data.products && data.products.length > 0) {
+    data.products.forEach(p => {
+      html += `<div class="dist-product"><div class="dist-product-name">${esc(p.name)}</div>
+        <div class="dist-product-stats">
+          <span>${p.postCount} posts</span>
+          <span>${p.totalImpressions.toLocaleString()} impr</span>
+          <span>${p.totalEngagement} eng (${p.engagementRate}%)</span>
+          <span>${p.totalConversions} conv</span>
+        </div></div>`;
+    });
+  } else {
+    html += '<p class="muted">No product engagement data yet.</p>';
+  }
+  html += '</div></div>';
+
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+async function refreshDistribution() {
+  const el = document.getElementById('distributionPage');
+  el.innerHTML = '<p class="muted">Refreshing... collecting engagement data...</p>';
+  try {
+    await fetch('/api/distribution/refresh', { method: 'POST' });
+    await loadDistributionPage();
+  } catch (e) {
+    el.innerHTML = '<p class="muted">Refresh failed</p>';
+  }
+}
+
+// ===== FEEDBACK TAB =====
+async function loadFeedbackPage() {
+  const el = document.getElementById('feedbackPage');
+  el.innerHTML = '<p class="muted">Loading feedback data...</p>';
+
+  try {
+    const res = await fetch('/api/feedback');
+    const data = await res.json();
+    const products = data.products || [];
+
+    if (products.length === 0) {
+      el.innerHTML = '<div class="card"><h3>No Feedback Yet</h3><p class="muted">Feedback will appear here once deployed products start receiving user input.</p></div>';
+      return;
+    }
+
+    let html = '<h2>Customer Feedback</h2>';
+
+    for (const p of products) {
+      const name = p.slug.replace(/^\d{4}-\d{2}-\d{2}-/, '').split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
+      html += '<div class="card" style="margin-bottom:16px">';
+      html += '<h3>' + name + '</h3>';
+      html += '<div style="display:flex;gap:16px;margin-bottom:12px;flex-wrap:wrap">';
+      html += '<span class="badge">Total: ' + p.total + '</span>';
+
+      var typeColors = { form: '#6366f1', email_reply: '#10b981', telemetry: '#64748b', bug_report: '#ef4444' };
+      for (var type in (p.byType || {})) {
+        var color = typeColors[type] || '#64748b';
+        html += '<span class="badge" style="background:' + color + '20;color:' + color + ';border:1px solid ' + color + '40">' + type.replace('_', ' ') + ': ' + p.byType[type] + '</span>';
+      }
+      html += '</div>';
+
+      var catColors = { bug: '#ef4444', feature_request: '#8b5cf6', ux_issue: '#f59e0b', praise: '#10b981', general: '#64748b', error: '#ef4444', usage: '#3b82f6' };
+      if (Object.keys(p.byCategory || {}).length > 0) {
+        html += '<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">';
+        for (var cat in p.byCategory) {
+          var c = catColors[cat] || '#64748b';
+          html += '<span style="font-size:12px;color:' + c + '">' + cat.replace('_', ' ') + ': ' + p.byCategory[cat] + '</span>';
+        }
+        html += '</div>';
+      }
+
+      if (p.recent && p.recent.length > 0) {
+        html += '<div style="border-top:1px solid #333;padding-top:10px;margin-top:8px">';
+        html += '<h4 style="margin:0 0 8px;font-size:13px;color:#888">Recent Feedback</h4>';
+        for (var i = 0; i < Math.min(p.recent.length, 8); i++) {
+          var entry = p.recent[i];
+          var msg = (entry.content && entry.content.message) || '(no message)';
+          var entryType = entry.type.replace('_', ' ');
+          var entryCat = (entry.category || '').replace('_', ' ');
+          var date = entry.metadata.receivedAt ? new Date(entry.metadata.receivedAt).toLocaleDateString() : '';
+          var catColor = catColors[entry.category] || '#888';
+
+          html += '<div style="padding:6px 0;border-bottom:1px solid #222;font-size:13px">';
+          html += '<span style="color:' + catColor + ';font-weight:600;text-transform:uppercase;font-size:11px">' + entryCat + '</span>';
+          html += ' <span style="color:#666;font-size:11px">' + entryType + ' &middot; ' + date + '</span>';
+          html += '<div style="color:#ccc;margin-top:2px">' + msg.slice(0, 200).replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</div>';
+          html += '</div>';
+        }
+        html += '</div>';
+      }
+
+      html += '</div>';
+    }
+
+    el.innerHTML = html;
+  } catch (err) {
+    el.innerHTML = '<div class="card"><p class="muted">Failed to load feedback: ' + err.message + '</p></div>';
+  }
 }
 
 // ===== INIT =====

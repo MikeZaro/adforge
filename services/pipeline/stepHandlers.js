@@ -11,6 +11,8 @@ const { spawnAgent } = require('../agents/agentService');
 const { updateAgentStatus } = require('../agents/agentState');
 const { getPipelineDayState, savePipelineState } = require('./pipelineState');
 const { getEmailConfig } = require('../integrations/emailService');
+const { getChannelIntelligence } = require('./channelScoring');
+const { getMessageIntelligence } = require('./messageBank');
 
 // ============================================================================
 // PIPELINE STEP 1: MARKET RESEARCH
@@ -248,6 +250,23 @@ Go.`;
     dayState.techResearch.status = 'complete';
   }
 
+  // COPY SCAFFOLD TEMPLATE into build directory
+  const scaffoldDir = path.join(BASE_DIR, 'templates', 'mvp-scaffold');
+  if (fs.existsSync(scaffoldDir) && !fs.existsSync(buildDir)) {
+    console.log(`[pipeline] Copying scaffold template to ${buildDir}`);
+    const copyRecursive = (src, dest) => {
+      if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
+      const entries = fs.readdirSync(src, { withFileTypes: true });
+      for (const entry of entries) {
+        const srcPath = path.join(src, entry.name);
+        const destPath = path.join(dest, entry.name);
+        if (entry.isDirectory()) copyRecursive(srcPath, destPath);
+        else fs.copyFileSync(srcPath, destPath);
+      }
+    };
+    copyRecursive(scaffoldDir, buildDir);
+  }
+
   // SPAWN CODER (parallel with researcher)
   const techResearchNote = fs.existsSync(techResearchPath)
     ? `5. mvp/${today}-tech-research.md — Tech research with API docs and examples (READ THIS)`
@@ -256,58 +275,41 @@ Go.`;
   const coderTask = `You are the Coder agent. Your mission: build a complete, working MVP from the spec.
 
 CRITICAL: Read these files first:
-1. agents/coder/AGENT.md — Your protocol
+1. agents/coder/AGENT.md — Your protocol and scaffold usage guide
 2. mvp/${today}-spec.md — The MVP specification (follow this EXACTLY)
-3. .learnings/LEARNINGS.md — Past coding insights
-4. .learnings/ERRORS.md — Known issues to avoid
+3. .learnings/ERRORS.md — Known issues to avoid (especially SQLite init and import ordering)
 ${techResearchNote}
 
-Build the entire project at: builds/${today}-${slug}/
+SCAFFOLD: A starter template has been copied to builds/${today}-${slug}/
+It includes: src/index.js (Express server), src/models/db.js (SQLite with correct init), src/routes/api.js (router skeleton),
+public/ (HTML/CSS/JS with auth integration), package.json (base deps), .env.example, .gitignore, and auth files.
 
-WEB APP REQUIREMENTS (MANDATORY):
-- The product MUST have a public/ folder with index.html as the main interactive UI
-- The server entry point MUST include: app.use(express.static(path.join(__dirname, '..', 'public'))) or equivalent
-- GET / MUST serve public/index.html — a page where users DO the core action
-- public/index.html must have forms, inputs, buttons — the user interacts with it to get value
-- public/app.js handles frontend logic: form submissions via fetch(), displaying results, copy-to-clipboard
-- public/style.css makes it look professional (dark theme, clean layout, responsive)
-- If the spec says "Chrome extension" or "CLI tool" — IGNORE that and build a web app instead
-  - Replace "scrape from page" → "user pastes text into a textarea"
-  - Replace "browser popup" → "web page with a form"
-- A non-technical user visiting the URL must immediately understand what to do and be able to use it
+YOUR JOB: Customize the scaffold — do NOT recreate files from scratch. Specifically:
+1. Edit src/models/db.js — Replace the example schema with the spec's data model. Keep the lazy-init pattern intact.
+2. Edit src/routes/api.js — Replace example routes with the spec's API endpoints. Keep the db module import pattern (not destructured).
+3. Edit public/index.html — Replace placeholder content with the product's real UI, forms, and copy. Keep auth script/style links.
+4. Edit public/app.js — Replace the example form handler with the product's actual API calls and result display.
+5. Edit public/style.css — Add product-specific styles on top of the base dark theme.
+6. Edit package.json — Add any additional dependencies the spec requires (use exact versions). Keep existing base deps.
+7. Add any additional service files (src/services/*.js) the spec requires.
+8. Create .env from .env.example, adding any product-specific env vars.
 
-AI PROXY INTEGRATION (MANDATORY — users NEVER provide API keys):
-- Initialize OpenAI with: new OpenAI({ baseURL: process.env.OPENAI_BASE_URL || 'http://localhost:4000', apiKey: 'proxy' })
-- Set in .env: OPENAI_BASE_URL=http://localhost:4000
-- The proxy handles auth, billing, and API key management — products just forward requests
-- If proxy is unreachable, return realistic mock/sample data so the product works offline
-- NEVER ask users for their own API keys
+KNOWN BUG PREVENTION (these have caused failures before — DO NOT repeat):
+- SQLite: NEVER create prepared statements at module scope. They MUST be inside initializeSchema() AFTER tables exist.
+- Imports: NEVER destructure db exports at import time (const { statements } = require(...)). Use: const db = require('./models/db') and access db.statements inside functions.
+- Frontend: public/index.html MUST exist with <form>, <input>, and <button> elements. GET / must serve HTML, not JSON.
+- Proxy: Initialize OpenAI with: new OpenAI({ baseURL: process.env.OPENAI_BASE_URL || 'http://localhost:4000', apiKey: 'proxy' })
+- Mock mode: If proxy unreachable, return realistic sample data so the product works offline for testing.
+- Port: Always use process.env.PORT || 3000 (never hardcode).
 
-USER AUTH (MANDATORY — copy these template files into the build):
-- Read and copy templates/auth/auth-client.js → public/auth-client.js
-- Read and copy templates/auth/auth-styles.css → public/auth-styles.css
-- Read and copy templates/auth/auth-server.js → require it in the server and mount: app.use(require('./auth-server'))
-- In public/index.html add: <link rel="stylesheet" href="auth-styles.css"> and <script src="auth-client.js"></script>
-- Add an auth button in the header/nav: <button data-auth-action>Sign Up / Log In</button>
-- For any endpoint that calls AI, accept the user's token from the Authorization header and pass it through to the proxy
-- Use window._afAuth.authFetch() in frontend JS instead of plain fetch() for AI-powered features
-- First 5 AI calls are free. After that, users add a card via Stripe to continue.
-
-General requirements:
-- Create EVERY file listed in the spec's File Structure section
-- Include package.json with ALL dependencies (use exact versions)
-- Write real, working code — not pseudocode or placeholders
-- Implement all API endpoints from the spec
-- Set up the database/data model as specified
-- Include basic error handling (try/catch, proper HTTP status codes)
-- Include a README.md with: setup instructions, how to run, how to test
-- Make it runnable with: npm install && npm start
-
-Quality:
-- Clean, readable code with clear variable names
-- Each file should be complete and functional
-- The frontend UI must be polished and usable — not a blank page or JSON dump
-- Products must work for REAL USERS — not developers. Zero setup, zero config.
+SELF-CHECK before finishing:
+[ ] public/index.html has forms, inputs, buttons for the core action
+[ ] package.json lists ALL require()'d packages with exact versions
+[ ] express.static serves public/ directory
+[ ] SQLite uses initializeSchema() with lazy statements (no module-level prepare)
+[ ] OpenAI uses proxy baseURL, never asks users for API keys
+[ ] Auth files are linked in HTML (<script src="auth-client.js"> and <link href="auth-styles.css">)
+[ ] npm install && npm start will work (no missing deps, no syntax errors)
 
 No human input. Fully autonomous. Build it all.
 
@@ -438,10 +440,44 @@ All automated tests passed. Product is operational.
 
     const fileList = sourceFiles.map((f, i) => `${i + 1}. builds/${today}-${slug}/${f}`).join('\n');
 
+    // Classify the error type for targeted fix hints
+    const errorHints = [];
+    const fl = failureDetails.toLowerCase();
+    if (fl.includes('no <form') || fl.includes('not html') || fl.includes('not an html') || fl.includes('returns json')) {
+      errorHints.push('ERROR TYPE: missing_frontend — The product has no web UI.\n  FIX: Create public/index.html with forms/inputs/buttons. Add app.use(express.static("public")) to server. Reference templates/mvp-scaffold/public/ for correct structure.');
+    }
+    if (fl.includes('no such table') || fl.includes('prepare') || fl.includes('not initialized')) {
+      errorHints.push('ERROR TYPE: db_init — SQLite prepared statements created before tables exist.\n  FIX: Move ALL db.prepare() calls inside initializeSchema() AFTER CREATE TABLE. Use lazy getters. Reference templates/mvp-scaffold/src/models/db.js for correct pattern.');
+    }
+    if (fl.includes('cannot find module') || fl.includes('module not found')) {
+      errorHints.push('ERROR TYPE: missing_dep — A required npm package is not in package.json.\n  FIX: Add the missing package to package.json dependencies with an exact version.');
+    }
+    if (fl.includes('404') && fl.includes('route not connected')) {
+      errorHints.push('ERROR TYPE: route_404 — Route defined but not mounted.\n  FIX: Check app.use() calls in src/index.js. Ensure router is mounted at the correct prefix (e.g., app.use("/api", apiRoutes)).');
+    }
+    if (fl.includes('api key') || fl.includes('unauthorized') || fl.includes('openai')) {
+      errorHints.push('ERROR TYPE: api_key — External API key required for testing.\n  FIX: Add mock/fallback mode. If OPENAI_BASE_URL is unreachable or returns error, return realistic sample data.');
+    }
+    if (fl.includes('eaddrinuse')) {
+      errorHints.push('ERROR TYPE: port_conflict — Port already in use.\n  FIX: Ensure server uses process.env.PORT || 3000. Never hardcode port.');
+    }
+    if (fl.includes('syntaxerror') || fl.includes('unexpected token')) {
+      errorHints.push('ERROR TYPE: syntax_error — JavaScript syntax error prevents server from starting.\n  FIX: Check the stack trace for file and line number. Common causes: missing comma, unmatched bracket, bad template literal.');
+    }
+    const errorClassification = errorHints.length > 0
+      ? `\n## ERROR CLASSIFICATION:\n${errorHints.join('\n\n')}\n`
+      : '';
+
     const fixTask = `You are the Fix Agent. The ${productName} MVP failed automated testing. Your job: read the failures, read the code, fix the bugs.
 
 ## TEST FAILURES (iteration ${iteration + 1}/${maxIterations}):
 ${failureDetails}
+${errorClassification}
+## REFERENCE: The correct base patterns are in templates/mvp-scaffold/ — read those files if unsure about the right approach:
+- templates/mvp-scaffold/src/index.js — Server setup, static serving, auth mounting
+- templates/mvp-scaffold/src/models/db.js — SQLite lazy-init pattern (the #1 source of bugs)
+- templates/mvp-scaffold/src/routes/api.js — Router pattern with correct db import
+- templates/mvp-scaffold/public/index.html — HTML structure with auth integration
 
 ## SPEC:
 Read mvp/${today}-spec.md for what the product should do.
@@ -450,23 +486,11 @@ Read mvp/${today}-spec.md for what the product should do.
 ${fileList}
 
 ## YOUR MISSION:
-1. Read the test failures above carefully
+1. Read the test failures and error classification above
 2. Read the relevant source files to understand the bug
 3. FIX the code by editing files directly
 4. Focus on making the failing tests pass — don't rewrite everything
-5. Common fixes: missing routes, wrong ports, bad imports, missing error handling, missing deps in package.json
-
-SPECIAL CASES:
-- If test says "No <form>, <input>, or <button>" or "GET / not HTML" or "GET / returns JSON":
-  → The product is missing a web UI. Create public/index.html with a complete HTML form for the core feature.
-  → Add public/style.css (professional dark theme) and public/app.js (fetch API calls, display results)
-  → Add app.use(express.static('public')) to the server entry point
-  → The UI must let users DO the core action — not just show stats
-- If test says "External API key required" or "OpenAI API error":
-  → Add a mock/fallback mode: detect placeholder API keys and return realistic sample data
-  → The product must be fully testable and demo-able without any external API keys
-- If test says "404 Not Found — route not connected":
-  → The route exists in code but isn't mounted. Check for missing app.use() or router mounting.
+5. If unsure about the correct pattern, read the scaffold reference files listed above
 
 DO NOT run shell commands. Only read and edit files.
 DO NOT read image files (png, jpg, ico, svg).
@@ -537,6 +561,10 @@ Include:
 
 Be specific. Use real stats from the research. This plan drives everything that follows.
 
+${(() => {
+  const channelIntel = getChannelIntelligence();
+  return channelIntel ? `\n## DISTRIBUTION INTELLIGENCE (from past launches)\n${channelIntel}\nUse this data to rank channels — prioritize what actually converts over assumptions.\n` : '';
+})()}
 Go.`;
 
   const runId = await spawnAgent(`marketing-plan-${today}`, 'claude-sonnet-4-6', 900, task, 'marketing', 'low');
@@ -664,6 +692,14 @@ Required:
 
 Use REAL copy. Voice: solo founder solving their own problem. Include the landing page URL in CTAs.
 
+${(() => {
+  const channelIntel = getChannelIntelligence();
+  const messageIntel = getMessageIntelligence();
+  let intel = '';
+  if (channelIntel) intel += `\n## DISTRIBUTION INTELLIGENCE (from past launches)\n${channelIntel}\nAllocate more content to high-converting channels. Deprioritize low-performers.\n`;
+  if (messageIntel) intel += `\n## WINNING MESSAGES (reuse/adapt these patterns)\n${messageIntel}\nAdapt these hooks and angles for this product. Don't copy verbatim — match the pattern.\n`;
+  return intel;
+})()}
 Go.`;
 
   const runId = await spawnAgent(`content-${today}`, 'claude-sonnet-4-6', 900, contentTask, 'content', 'low');
@@ -887,6 +923,13 @@ async function checkAndSpawnIterate(today, state) {
     const fileList = sourceFiles.map(f => `- builds/${today}-${slug}/${f}`).join('\n');
 
     const changelogContent = fs.existsSync(changelog) ? fs.readFileSync(changelog, 'utf8') : 'No changes yet.';
+
+    // Ensure feedback is freshly aggregated before review
+    try {
+      const { aggregateFeedbackForSlug } = require('../feedback/feedbackAggregator');
+      aggregateFeedbackForSlug(slug, today);
+    } catch (e) { /* non-critical */ }
+
     const feedbackContent = fs.existsSync(feedback) ? fs.readFileSync(feedback, 'utf8') : 'No user feedback yet.';
 
     const reviewTask = `You are the Product Review Agent. Analyze this deployed product and identify concrete improvements.

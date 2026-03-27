@@ -49,8 +49,11 @@ async function sendConfirmationEmail(email, productName) {
       ? emailConfig.products[productName.toLowerCase()].from_name
       : productName;
 
+    const slug = productName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+$/, '');
+
     await emailTransport.sendMail({
       from: `"${fromName}" <${emailConfig.defaults.smtp_user}>`,
+      replyTo: `"${fromName} Feedback" <${emailConfig.defaults.smtp_user.replace('@', `+${slug}@`)}>`,
       to: email,
       subject: `You're on the ${productName} waitlist!`,
       html: html
