@@ -1,0 +1,29 @@
+# Password Reset
+To reset your password, click "Forgot Password" on the login page. You'll receive an email from noreply@ourapp.com within 5 minutes. Check your spam folder if you don't see it. The reset link expires after 24 hours.
+
+# Billing Questions
+All invoices are sent on the 1st of each month to your account email. You can download past invoices from Settings > Billing. We accept all major credit cards and ACH transfers. Contact billing@ourapp.com for payment issues.
+
+# Feature Requests
+We prioritize features based on user feedback. Submit your request via the in-app feedback button or email support@ourapp.com. We review all suggestions monthly and notify you if your feature is added to the roadmap.
+
+# Account Settings
+You can update your account information at any time by visiting Settings > Profile. Changes to your email address require verification via a confirmation link. Your billing information is stored securely and encrypted.
+
+# API Access
+API keys can be generated from Settings > Developer. Each key can be scoped to specific permissions. Rate limits apply based on your plan tier. Contact sales@ourapp.com for enterprise API access.
+
+# Data Export
+You can export all your data at any time from Settings > Data & Privacy. Exports are provided in JSON format and include all your content, settings, and activity history. Processing typically takes 5-10 minutes.
+
+# Two-Factor Authentication
+We strongly recommend enabling 2FA for enhanced security. Go to Settings > Security and choose either SMS or authenticator app. Recovery codes will be provided during setup - store these safely.
+
+# Subscription Management
+You can upgrade, downgrade, or cancel your subscription at any time from Settings > Billing. Changes take effect at the end of your current billing cycle. Refunds are prorated for downgrades.
+
+# Browser Support
+We officially support the latest versions of Chrome, Firefox, Safari, and Edge. For the best experience, ensure your browser is up to date. Some features may not work properly in Internet Explorer.
+
+# Mobile Apps
+Our iOS and Android apps are available in the App Store and Google Play. Mobile apps sync automatically with your web account. Push notifications can be configured in app settings.

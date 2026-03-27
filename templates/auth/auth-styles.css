@@ -1,0 +1,44 @@
+/* AdForge Auth Styles — Include in product's public/ folder */
+.af-modal-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7); z-index: 10000;
+  display: flex; align-items: center; justify-content: center;
+}
+.af-modal {
+  background: #1a1a2e; border: 1px solid #333; border-radius: 12px;
+  width: 380px; max-width: 90vw; overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+.af-modal-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 20px; border-bottom: 1px solid #333;
+}
+.af-tabs { display: flex; gap: 4px; }
+.af-tab {
+  background: none; border: none; color: #888; font-size: 0.9em;
+  padding: 6px 14px; border-radius: 6px; cursor: pointer;
+  transition: all 0.15s;
+}
+.af-tab:hover { color: #ccc; }
+.af-tab.active { background: rgba(99,102,241,0.2); color: #818cf8; }
+.af-close {
+  background: none; border: none; color: #666; font-size: 1.4em;
+  cursor: pointer; line-height: 1;
+}
+.af-close:hover { color: #fff; }
+.af-form { padding: 20px; }
+.af-subtitle { color: #888; font-size: 0.82em; margin-bottom: 16px; }
+.af-input {
+  display: block; width: 100%; padding: 10px 12px; margin-bottom: 10px;
+  background: #0d0d1a; border: 1px solid #333; border-radius: 6px;
+  color: #e0e0e0; font-size: 0.9em;
+}
+.af-input:focus { border-color: #6366f1; outline: none; }
+.af-btn {
+  display: block; width: 100%; padding: 10px; margin-top: 6px;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #fff; border: none; border-radius: 6px; font-weight: 600;
+  cursor: pointer; font-size: 0.9em; transition: opacity 0.15s;
+}
+.af-btn:hover { opacity: 0.9; }
+.af-error { color: #ef4444; font-size: 0.8em; margin-top: 8px; min-height: 1em; }

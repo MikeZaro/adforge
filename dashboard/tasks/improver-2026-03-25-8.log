@@ -1,0 +1,23 @@
+Let me read the manifest.json and scraper.js to understand what needs to be removed:
+Now I understand the issue. The manifest loads `content/scraper.js` as a content script, but popup.js uses `chrome.scripting.executeScript` instead. I need to:
+1. Remove the `content_scripts` entry from manifest.json
+2. Remove the unused scraper.js file
+Now I'll effectively remove the unused `scraper.js` by replacing it with a deprecation notice:
+Let me verify the changes:
+## ✅ Mission Complete
+
+**Fixed Issue:**
+- **Remove unused content script** — Cleaned up technical debt
+
+**Changes Made:**
+
+| File | Change |
+|------|--------|
+| `extension/manifest.json` | Removed `content_scripts` entry that was loading `scraper.js` on every LinkedIn profile |
+| `extension/content/scraper.js` | Replaced 150+ lines of unused code with 3-line deprecation notice |
+
+**Result:** The extension no longer loads an unused content script on every LinkedIn profile page. This:
+- Saves memory on every LinkedIn profile visit
+- Eliminates maintenance confusion
+- Keeps the working `chrome.scripting.executeScript` approach in popup.js as the single source of truth for profile scraping
+EXIT_CODE=0

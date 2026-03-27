@@ -1,0 +1,45 @@
+Now I understand the structure. I need to add a LinkedIn URL input at the top with a "Fetch Profile" button, create a new API endpoint, and wire up the frontend. Let me implement this:
+Let me check if `node-fetch` is already a dependency:
+Let me verify all the changes are properly applied:
+All changes have been successfully applied. Here's a summary of what was implemented:
+
+## ✅ LinkedIn URL Import Feature Complete
+
+### Changes Made:
+
+**1. `server/public/index.html`**
+- Added a "LinkedIn URL" input field at the top of the form
+- Added a "Fetch Profile" button with loading state
+- Added a helpful hint: "Drop a LinkedIn URL to auto-fill the form below"
+- Added a divider separating the URL import from manual fields
+
+**2. `server/public/style.css`**
+- Added styles for `.url-import-section` (the URL input container)
+- Added styles for `.url-input-row` (flex row with input + button)
+- Added styles for `.fetch-btn` (matches existing button design)
+- Added styles for `.url-hint` (subtle helper text)
+- Added styles for `.form-divider` (visual separator)
+
+**3. `server/routes/api.js`**
+- Added new `POST /api/scrape-url` endpoint that:
+  - Validates LinkedIn URL format
+  - Fetches the page and extracts data from meta tags (og:title, og:description)
+  - Parses name, headline, company, role, and location from metadata
+  - Falls back to extracting name from URL username if fetch fails
+  - Returns profile data in a consistent format
+
+**4. `server/public/app.js`**
+- Added event listener for the "Fetch Profile" button
+- Added logic to call `/api/scrape-url` and pre-fill all form fields
+- Added loading state management for the fetch button
+- Added success toast message when data is loaded
+
+**5. `package.json`**
+- Added `node-fetch` dependency for server-side HTTP requests
+
+### User Experience:
+1. User pastes a LinkedIn URL (e.g., `https://linkedin.com/in/sarah-chen`)
+2. Clicks "Fetch Profile"
+3. Form fields auto-populate with extracted data
+4. User reviews/edits if needed, then clicks "Generate Opening Lines"
+EXIT_CODE=0

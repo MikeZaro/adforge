@@ -1,0 +1,71 @@
+{
+  "tests": [
+    {
+      "name": "package.json",
+      "status": "PASS",
+      "detail": "start: \"node src/index.js\""
+    },
+    {
+      "name": "npm install",
+      "status": "PASS",
+      "detail": "OK"
+    },
+    {
+      "name": "server starts",
+      "status": "PASS",
+      "detail": "Port 9363"
+    },
+    {
+      "name": "GET / serves HTML",
+      "status": "PASS",
+      "detail": "HTML document detected"
+    },
+    {
+      "name": "UI has interactive elements",
+      "status": "PASS",
+      "detail": "form=false, input=true, button=true"
+    },
+    {
+      "name": "UI has meaningful content",
+      "status": "PASS",
+      "detail": "4543 chars with headings"
+    },
+    {
+      "name": "POST /api/upload",
+      "status": "PASS",
+      "detail": "400 validation — {\"success\":false,\"message\":\"No files or text provided\"}"
+    },
+    {
+      "name": "POST /api/generate",
+      "status": "PASS",
+      "detail": "400 validation — {\"success\":false,\"message\":\"Ticket text is required\"}"
+    },
+    {
+      "name": "POST /api/feedback",
+      "status": "PASS",
+      "detail": "400 validation — {\"success\":false,\"message\":\"Ticket ID is required\"}"
+    },
+    {
+      "name": "GET /api/stats",
+      "status": "PASS",
+      "detail": "200 — {\"totalTickets\":0,\"avgConfidence\":0,\"totalDocuments\":0,\"totalChunks\":0,\"estimatedTimeSaved\":\"0 minut"
+    },
+    {
+      "name": "GET /api/knowledge",
+      "status": "PASS",
+      "detail": "200 — {\"documents\":[]}"
+    },
+    {
+      "name": "GET /api/recent-tickets",
+      "status": "PASS",
+      "detail": "200 — {\"tickets\":[]}"
+    }
+  ],
+  "passed": 12,
+  "failed": 0,
+  "errors": [],
+  "timestamp": "2026-03-26T01:56:18.442Z",
+  "verdict": "PASS",
+  "summary": "12 passed, 0 failed out of 12 tests",
+  "allEndpointsWorking": true
+}

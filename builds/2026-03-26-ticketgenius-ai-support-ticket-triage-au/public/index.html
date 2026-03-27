@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TicketGenius - AI Support Ticket Assistant</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎫 TicketGenius</h1>
+      <p class="subtitle">AI-powered support ticket responses in seconds</p>
+      <nav>
+        <a href="/" class="active">Generator</a>
+        <a href="stats.html">Stats</a>
+      </nav>
+    </header>
+
+    <main>
+      <!-- Knowledge Base Upload Section -->
+      <section class="card">
+        <h2>📚 Knowledge Base</h2>
+        <p class="description">Upload your support docs, FAQs, or paste text to train the AI</p>
+        
+        <div class="upload-zone">
+          <div class="file-input-wrapper">
+            <label for="file-upload" class="btn btn-secondary">
+              📁 Choose Files (PDF, TXT, MD)
+            </label>
+            <input 
+              type="file" 
+              id="file-upload" 
+              accept=".pdf,.txt,.md" 
+              multiple
+              style="display: none;">
+            <span id="file-count" class="file-count"></span>
+          </div>
+
+          <div class="or-divider">OR</div>
+
+          <div class="text-upload">
+            <textarea 
+              id="paste-text" 
+              placeholder="Paste documentation text here..."
+              rows="4"></textarea>
+          </div>
+
+          <button id="upload-btn" class="btn btn-primary">
+            ⬆️ Upload to Knowledge Base
+          </button>
+
+          <div id="upload-status" class="status-message"></div>
+        </div>
+
+        <!-- Knowledge Base List -->
+        <div id="knowledge-list" class="knowledge-list"></div>
+      </section>
+
+      <!-- Ticket Response Generator -->
+      <section class="card">
+        <h2>✨ Generate Response</h2>
+        <p class="description">Paste a support ticket and get an AI-drafted response</p>
+
+        <div class="generator-form">
+          <label for="ticket-text">Support Ticket:</label>
+          <textarea 
+            id="ticket-text" 
+            placeholder="Subject: Can't reset my password&#10;&#10;I clicked 'forgot password' 3 times but never got the email..."
+            rows="6"></textarea>
+
+          <label>Response Tone:</label>
+          <div class="tone-selector">
+            <label class="radio-label">
+              <input type="radio" name="tone" value="professional" checked>
+              <span>Professional</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="tone" value="friendly">
+              <span>Friendly</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="tone" value="technical">
+              <span>Technical</span>
+            </label>
+          </div>
+
+          <button id="generate-btn" class="btn btn-primary btn-large">
+            🚀 Generate Response
+          </button>
+
+          <div id="generate-status" class="status-message"></div>
+        </div>
+      </section>
+
+      <!-- Generated Response Section -->
+      <section id="response-section" class="card" style="display: none;">
+        <div class="response-header">
+          <h2>📝 Generated Response</h2>
+          <div id="confidence-badge" class="confidence-badge"></div>
+        </div>
+
+        <div class="response-content">
+          <textarea 
+            id="response-text" 
+            rows="12"
+            placeholder="Your AI-generated response will appear here..."></textarea>
+
+          <div class="response-actions">
+            <button id="copy-btn" class="btn btn-primary">
+              📋 Copy to Clipboard
+            </button>
+            <button id="feedback-good" class="btn btn-secondary feedback-btn">
+              👍 Good
+            </button>
+            <button id="feedback-bad" class="btn btn-secondary feedback-btn">
+              👎 Needs Work
+            </button>
+          </div>
+
+          <div id="copy-status" class="status-message"></div>
+
+          <!-- Sources Section -->
+          <details class="sources-section">
+            <summary>📖 Sources Used (<span id="source-count">0</span>)</summary>
+            <div id="sources-list" class="sources-list"></div>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>TicketGenius - Save 20 minutes per ticket with AI-powered responses</p>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

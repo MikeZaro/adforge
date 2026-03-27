@@ -1,0 +1,36 @@
+Now I'll implement all four fixes. Let me make the changes:
+
+**Fix 1 & 4: Update dashboard.html** - Add navigation back to app and remove fake Handlebars syntax (simplified for manual replacement):
+**Fix 2: Create generation-detail.html template**:
+**Fix 2 & 4: Update server/index.js** - Add new route and fix template rendering:
+Now add the helper functions that the new route needs:
+**Fix 3: Update index.html** - Change dashboard link text for clarity:
+Let me verify the changes are complete by checking the modified server/index.js:
+All four issues have been fixed:
+
+## Summary of Changes
+
+### 1. ✅ Navigation link back to main app from dashboard (HIGH)
+- Added `<nav class="nav-bar">` with "← Back to App" link in `dashboard.html`
+- Styled to match the purple gradient aesthetic
+
+### 2. ✅ Human-readable generation details (HIGH)
+- Created new route `GET /generations/:id` in `server/index.js`
+- Created new template `server/views/generation-detail.html` with:
+  - Prospect name, company, role displayed prominently
+  - Formatted timestamp ("2h ago" style)
+  - Color-coded line type labels (Casual/Professional/Pain Point)
+  - Copy button for each generated line with toast feedback
+  - Navigation links to dashboard and main app
+- Updated dashboard links from `/api/generations/:id` → `/generations/:id`
+
+### 3. ✅ Main app clarity (MED)
+- Changed footer link from `View Dashboard →` to `📊 View Stats` in `index.html`
+- Makes it clear the dashboard is secondary analytics, not the main app
+
+### 4. ✅ Dashboard template maintainability (LOW)
+- Removed brittle Handlebars-style syntax (`{{#if}}`, `{{#each}}`, `{{else}}`, `{{/if}}`)
+- Replaced with simple marker comment `<!-- GENERATIONS_LIST -->`
+- Server-side code now generates the full list HTML cleanly
+- Added helper functions: `escapeJs()` and `formatLineType()`
+EXIT_CODE=0

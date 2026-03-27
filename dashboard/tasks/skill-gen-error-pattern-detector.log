@@ -1,0 +1,26 @@
+[33m[agent/embedded][39m [33mread tool called without path: toolCallId=toolu_0173hj4WVaxiXqDkWCUWizdp argsType=object[39m
+[33m[agent/embedded][39m [33mread tool called without path: toolCallId=toolu_01TEZWMbpbcMWBvSYPxwZUMD argsType=object[39m
+[tools] exec failed: At line:1 char:59
++ cd C:/Users/zarom/.openclaw/skills/error-pattern-detector && find . - ...
++                                                           ~~
+The token '&&' is not a valid statement separator in this version.
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : InvalidEndOfLine
+
+Command exited with code 1
+[tools] exec failed: Get-ChildItem : A positional parameter cannot be found that accepts argument 
+'C:\Users\zarom\.openclaw\skills\error-pattern-detector'.
+At line:1 char:1
++ dir /s /b C:\Users\zarom\.openclaw\skills\error-pattern-detector
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidArgument: (:) [Get-ChildItem], ParameterBindingException
+    + FullyQualifiedErrorId : PositionalParameterNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+
+Command exited with code 1
+[33m[agent/embedded][39m [33mread tool called without path: toolCallId=toolu_017MBvwvHWVD6PgCxU2EskUJ argsType=object[39m
+[33m[agent/embedded][39m [33mread tool called without path: toolCallId=toolu_01TgX9MgfsDhJaSJFs2RmsAd argsType=object[39m
+[33m[agent/embedded][39m [33mread tool called without path: toolCallId=toolu_01CxmGoD66w27qrX2RHYnyMR argsType=object[39m
+[33m[agent/embedded][39m [33mread tool called without path: toolCallId=toolu_01NDgVGVZThut9J1Xv2i9TT7 argsType=object[39m
+[33m[agent/embedded][39m [33mread tool called without path: toolCallId=toolu_013vzN2YHbxtLEPoUbEe1x8k argsType=object[39m
+⚠️ 🛠️ Exec: `dir /s /b ~\.openclaw\skills\error-pattern-detector` failed: Get-ChildItem : A positional parameter cannot be found that accepts argument
+EXIT_CODE=0

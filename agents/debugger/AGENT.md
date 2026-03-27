@@ -142,9 +142,31 @@ Log to `.learnings/ERRORS.md`:
 [What might help]
 ```
 
-### Before Major Debugging Work
-1. **Read `.learnings/ERRORS.md`** — Check for similar recurring errors
-2. **Read `.learnings/LEARNINGS.md`** — Look for relevant patterns (grep for error type)
-3. Apply any relevant insights to your approach
+### Before Major Debugging Work (Pattern Detection)
+1. **Check for recurring patterns** — Use error-pattern-detector skill:
+   ```bash
+   python3 ~/.openclaw/skills/error-pattern-detector/scripts/detect_patterns.py --area <area>
+   ```
+2. **Read prevention snippets** if pattern exists:
+   ```bash
+   cat .learnings/snippets/<pattern-name>.md
+   ```
+3. **Read `.learnings/ERRORS.md`** — Check for similar recurring errors
+4. **Read `.learnings/LEARNINGS.md`** — Look for relevant patterns (grep for error type)
+5. Apply any relevant insights to your approach
+
+### After Fixing a Recurring Error (3+ occurrences)
+Generate a prevention snippet for future use:
+```bash
+python3 ~/.openclaw/skills/error-pattern-detector/scripts/generate_snippets.py <error-id>
+```
+
+Then update the error entry in ERRORS.md with:
+```markdown
+**Prevention-Snippet**: snippets/<pattern-name>.md
+```
 
 This compounds: every error debugged → better at future errors.
+
+## Skills
+Check the **AVAILABLE SKILLS** section at the end of your task prompt. If a skill is relevant to your current task, read its SKILL.md for the full protocol before proceeding. Skills extend your capabilities — use them.

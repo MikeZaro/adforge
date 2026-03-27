@@ -1,0 +1,40 @@
+[tools] read failed: ENOENT: no such file or directory, access 'C:\Users\zarom\adforge\dashboard\mvp\2026-03-25-spec.md'
+[tools] read failed: ENOENT: no such file or directory, access 'C:\Users\zarom\adforge\dashboard\builds\2026-03-25-leadscout-ai-powered-cold-outreach-resea\server\index.js'
+I can see the issue. The server has no route for `GET /` - it only has `/api/*`, `/dashboard`, and `/health` routes. I need to:
+
+1. Create a `public/` folder with `index.html`, `style.css`, and `app.js`
+2. Add `express.static('public')` to serve the root page
+
+Let me create the web UI files:
+Now I need to add static file serving to the server. I'll add `express.static('public')` before the API routes:
+**Fix complete.** 
+
+I created a complete web UI for the root page:
+
+1. **`server/public/index.html`** - Full HTML form with:
+   - Name (required), Company, Headline, Role, Location inputs
+   - About section and Recent Posts textareas
+   - "Generate Opening Lines" submit button
+   - Results section to display generated lines with copy buttons
+   - Stats footer and dashboard link
+
+2. **`server/public/style.css`** - Professional dark theme with:
+   - GitHub-inspired color palette
+   - Responsive form layout
+   - Animated results cards with line type badges
+   - Toast notifications for copy confirmation
+
+3. **`server/public/app.js`** - Client-side JavaScript with:
+   - Form submission handling via fetch to `/api/generate`
+   - Dynamic results rendering
+   - Clipboard copy functionality
+   - Stats loading from `/api/stats`
+   - Loading states and error handling
+
+4. **`server/index.js`** - Added static file serving:
+   ```javascript
+   app.use(express.static(path.join(__dirname, 'public')));
+   ```
+
+Now `GET /` serves `public/index.html` and returns **200 OK** with a complete HTML form UI.
+EXIT_CODE=0

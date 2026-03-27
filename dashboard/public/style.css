@@ -286,6 +286,53 @@ body {
 .idle-msg { text-align: center; padding: 40px 16px; color: var(--muted); font-size: 0.82em; }
 .idle-icon { font-size: 1.5em; font-family: 'SF Mono', monospace; color: rgba(255,255,255,0.06); margin-bottom: 8px; }
 
+/* ===== SKILL PROPOSALS ===== */
+.skill-queue { max-height: 300px; overflow-y: auto; }
+
+.skill-proposal {
+  padding: 10px 16px; border-bottom: 1px solid var(--border);
+  animation: fadeIn 0.3s ease;
+}
+.skill-proposal:last-child { border-bottom: none; }
+.skill-proposal.dismissed { animation: fadeOut 0.5s ease forwards; }
+
+.skill-name { font-weight: 600; font-size: 0.85em; color: var(--text); margin-bottom: 2px; }
+.skill-desc { font-size: 0.75em; color: var(--text2); line-height: 1.4; margin-bottom: 6px; }
+.skill-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+
+.skill-agent-badge {
+  font-size: 0.6em; font-weight: 700; text-transform: uppercase;
+  padding: 1px 6px; border-radius: 4px;
+  background: rgba(77,166,255,0.1); color: var(--blue);
+}
+
+.skill-priority-badge {
+  font-size: 0.6em; font-weight: 700; text-transform: uppercase;
+  padding: 1px 6px; border-radius: 4px;
+}
+.skill-priority-badge.high { background: rgba(0,255,136,0.1); color: var(--green); }
+.skill-priority-badge.medium { background: rgba(255,170,0,0.1); color: var(--yellow); }
+.skill-priority-badge.low { background: rgba(255,255,255,0.05); color: var(--muted); }
+
+.skill-status {
+  font-size: 0.65em; color: var(--muted); font-style: italic;
+}
+.skill-status.generating { color: var(--yellow); }
+.skill-status.deployed { color: var(--green); }
+
+.skill-actions { display: flex; gap: 6px; }
+
+.skill-btn {
+  padding: 4px 12px; border-radius: 4px; font-size: 0.72em; font-weight: 600;
+  cursor: pointer; border: none; transition: all 0.12s;
+}
+.skill-btn.approve { background: rgba(0,255,136,0.15); color: var(--green); }
+.skill-btn.approve:hover { background: rgba(0,255,136,0.25); }
+.skill-btn.dismiss { background: rgba(255,255,255,0.04); color: var(--muted); }
+.skill-btn.dismiss:hover { background: rgba(255,255,255,0.08); }
+
+.skill-empty { padding: 20px 16px; text-align: center; color: var(--muted); font-size: 0.75em; }
+
 /* ===== FEEDBACK ===== */
 .feedback-section { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
 
@@ -403,6 +450,147 @@ body {
 .pd-content-tab.active { color: var(--pink); border-bottom-color: var(--pink); }
 .pd-content-panel { display: none; }
 .pd-content-panel.active { display: block; }
+
+/* ===== SKILLS PAGE ===== */
+.skills-section { margin-bottom: 20px; }
+
+.skills-section-header {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+}
+
+.skills-section-icon {
+  width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 0.7em; border-radius: 6px;
+  font-family: 'SF Mono', 'Monaco', monospace;
+}
+.skills-section-icon.agent-icon { background: rgba(0,255,136,0.12); color: var(--green); }
+.skills-section-icon.installed-icon { background: rgba(167,139,250,0.12); color: var(--purple); }
+.skills-section-icon.proposal-icon { background: rgba(255,170,0,0.12); color: var(--yellow); }
+.skills-section-icon.workflow-icon { background: rgba(77,166,255,0.12); color: var(--blue); }
+.skills-section-icon.script-icon { background: rgba(244,114,182,0.12); color: var(--pink); }
+
+.skills-section-title {
+  font-size: 0.8em; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 1px; color: var(--text2);
+}
+
+.skills-section-count {
+  font-size: 0.65em; background: rgba(255,255,255,0.06); color: var(--muted);
+  padding: 2px 8px; border-radius: 10px; font-weight: 600;
+}
+
+.skills-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+
+.skill-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 12px 14px; transition: all 0.12s;
+}
+.skill-card:hover { border-color: rgba(255,255,255,0.1); }
+
+.skill-card-top {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+}
+
+.skill-card-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.skill-card-dot.agent-dot { background: var(--green); }
+.skill-card-dot.installed-dot { background: var(--purple); }
+.skill-card-dot.deployed-dot { background: var(--green); }
+.skill-card-dot.generating-dot { background: var(--yellow); animation: pulse 1.5s ease infinite; }
+.skill-card-dot.pending-dot { background: var(--muted); }
+.skill-card-dot.workflow-dot { background: var(--blue); }
+.skill-card-dot.script-dot { background: var(--pink); }
+
+.skill-card-name {
+  font-weight: 600; font-size: 0.88em; color: var(--text); flex: 1;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.skill-card-type-badge {
+  font-size: 0.6em; font-weight: 700; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 4px; white-space: nowrap; flex-shrink: 0;
+}
+.skill-card-type-badge.agent-badge { background: rgba(0,255,136,0.1); color: var(--green); }
+.skill-card-type-badge.installed-badge { background: rgba(167,139,250,0.1); color: var(--purple); }
+.skill-card-type-badge.deployed-badge { background: rgba(0,255,136,0.1); color: var(--green); }
+.skill-card-type-badge.generating-badge { background: rgba(255,170,0,0.1); color: var(--yellow); }
+.skill-card-type-badge.pending-badge { background: rgba(255,255,255,0.04); color: var(--muted); }
+.skill-card-type-badge.workflow-badge { background: rgba(77,166,255,0.1); color: var(--blue); }
+.skill-card-type-badge.script-badge { background: rgba(244,114,182,0.1); color: var(--pink); }
+
+.skill-card-role {
+  font-size: 0.78em; color: var(--blue); font-weight: 600; margin-bottom: 4px;
+}
+
+.skill-card-desc {
+  font-size: 0.75em; color: var(--text2); line-height: 1.4;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+.skill-card-meta {
+  display: flex; gap: 8px; margin-top: 6px; align-items: center;
+}
+
+.skill-card-agent {
+  font-size: 0.65em; color: var(--muted); font-weight: 500;
+}
+
+.skill-card-priority {
+  font-size: 0.6em; font-weight: 700; text-transform: uppercase;
+  padding: 1px 6px; border-radius: 4px;
+}
+.skill-card-priority.priority-high { background: rgba(0,255,136,0.1); color: var(--green); }
+.skill-card-priority.priority-medium { background: rgba(255,170,0,0.1); color: var(--yellow); }
+.skill-card-priority.priority-low { background: rgba(255,255,255,0.04); color: var(--muted); }
+
+/* ===== API ROUTES ===== */
+.skills-section-icon.route-icon { background: rgba(255,170,0,0.12); color: var(--yellow); }
+
+.routes-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.routes-col {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.routes-col-label {
+  padding: 8px 14px; font-size: 0.7em; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 1px; border-bottom: 2px solid var(--border);
+  display: flex; align-items: center; gap: 8px;
+}
+.routes-col-label.get-label { color: var(--green); border-bottom-color: rgba(0,255,136,0.3); }
+.routes-col-label.post-label { color: var(--yellow); border-bottom-color: rgba(255,170,0,0.3); }
+
+.routes-col-count {
+  font-size: 0.85em; background: rgba(255,255,255,0.06); color: var(--muted);
+  padding: 1px 6px; border-radius: 8px;
+}
+
+.routes-list { max-height: 400px; overflow-y: auto; }
+
+.route-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 5px 14px; border-bottom: 1px solid rgba(255,255,255,0.02);
+  transition: background 0.1s;
+}
+.route-item:hover { background: rgba(255,255,255,0.03); }
+.route-item:last-child { border-bottom: none; }
+
+.route-method {
+  font-size: 0.6em; font-weight: 800; font-family: 'SF Mono', monospace;
+  padding: 2px 6px; border-radius: 3px; min-width: 36px; text-align: center;
+}
+.route-method.get { background: rgba(0,255,136,0.1); color: var(--green); }
+.route-method.post { background: rgba(255,170,0,0.1); color: var(--yellow); }
+
+.route-path {
+  font-family: 'SF Mono', 'Monaco', monospace; font-size: 0.78em; color: var(--text2);
+}
+
+@media (max-width: 900px) { .routes-columns { grid-template-columns: 1fr; } }
 
 /* ===== SCROLLBAR ===== */
 ::-webkit-scrollbar { width: 4px; }

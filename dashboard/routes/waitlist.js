@@ -1,0 +1,102 @@
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const { loadPipelineState, savePipelineState } = require('../../services/pipeline/pipelineState');
+
+const BASE_DIR = path.join(__dirname, '..', '..');
+const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
+
+const router = express.Router();
+
+// These will be injected via init
+let sendConfirmationEmail = null;
+let appendToSheet = null;
+
+function init(services) {
+  sendConfirmationEmail = services.sendConfirmationEmail;
+  appendToSheet = services.appendToSheet;
+}
+
+// POST /api/waitlist/:slug
+router.post('/api/waitlist/:slug', express.json(), express.urlencoded({ extended: true }), async (req, res) => {
+  try {
+    const slug = req.params.slug;
+    const email = req.body.email;
+    const source = req.headers.referer || 'direct';
+
+    if (!email || !email.includes('@')) {
+      return res.status(400).json({ error: 'Valid email required' });
+    }
+
+    // 1. Save to JSON file (always — this is the backup)
+    if (!fs.existsSync(WAITLIST_DIR)) fs.mkdirSync(WAITLIST_DIR, { recursive: true });
+    const waitlistFile = path.join(WAITLIST_DIR, `${slug}.json`);
+
+    let waitlist = [];
+    if (fs.existsSync(waitlistFile)) {
+      waitlist = JSON.parse(fs.readFileSync(waitlistFile, 'utf8'));
+    }
+
+    // Dedup
+    if (waitlist.some(w => w.email === email)) {
+      const referer = req.headers.referer || '';
+      const thankYou = referer.replace('index.html', 'thank-you.html').replace(/\/$/, '/thank-you.html');
+      return res.redirect(thankYou || '/waitlist-thanks.html');
+    }
+
+    waitlist.push({ email, date: new Date().toISOString(), source });
+    fs.writeFileSync(waitlistFile, JSON.stringify(waitlist, null, 2), 'utf8');
+
+    // 2. Save to Google Sheet (if configured)
+    const productName = slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    if (appendToSheet) {
+      appendToSheet(email, productName, source).catch(() => {});
+    }
+
+    // 3. Send confirmation email (if configured)
+    if (sendConfirmationEmail) {
+      sendConfirmationEmail(email, productName).catch(() => {});
+    }
+
+    // 4. Update pipeline monitor signup count
+    const state = loadPipelineState();
+    for (const [date, dayState] of Object.entries(state)) {
+      if (dayState.slug && slug.includes(dayState.slug)) {
+        if (!dayState.monitor) dayState.monitor = { status: 'pending', signups: 0, threshold: 50 };
+        dayState.monitor.signups = waitlist.length;
+        console.log(`[waitlist] ${slug}: ${waitlist.length} signups (${email})`);
+      }
+    }
+    savePipelineState(state);
+
+    // 5. Redirect to thank you page
+    const referer = req.headers.referer || '';
+    const thankYou = referer.replace('index.html', 'thank-you.html').replace(/\/$/, '/thank-you.html');
+    res.redirect(thankYou || '/waitlist-thanks.html');
+  } catch (error) {
+    console.error('Waitlist error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/waitlist/:slug
+router.get('/api/waitlist/:slug', (req, res) => {
+  try {
+    const waitlistFile = path.join(WAITLIST_DIR, `${req.params.slug}.json`);
+    if (!fs.existsSync(waitlistFile)) {
+      return res.json({ emails: [], count: 0 });
+    }
+    const waitlist = JSON.parse(fs.readFileSync(waitlistFile, 'utf8'));
+    res.json({ emails: waitlist, count: waitlist.length });
+  } catch (error) {
+    res.json({ error: error.message, count: 0 });
+  }
+});
+
+// GET /waitlist-thanks.html
+router.get('/waitlist-thanks.html', (req, res) => {
+  res.send(`<!DOCTYPE html><html><head><title>Thanks!</title><style>body{font-family:sans-serif;background:#0a0a1a;color:#e0e0e0;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;}div{text-align:center;}h1{color:#00ff88;}</style></head><body><div><h1>You're on the list!</h1><p>We'll notify you when we launch.</p></div></body></html>`);
+});
+
+module.exports = router;
+module.exports.init = init;

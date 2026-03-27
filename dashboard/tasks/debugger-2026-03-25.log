@@ -1,0 +1,30 @@
+Now reading all source files:
+I've reviewed all files. Found bugs to fix:
+
+**Bug 1 (CRITICAL):** `.env` has `PORT=3001` but extension/docs expect port 3000
+**Bug 2 (MINOR):** README incorrectly says "better-sqlite3" but code uses "sql.js"
+
+Fixing now:
+Now writing the debug report:
+**Mission complete.**
+
+## Summary
+
+**Files reviewed:** 17 source files + spec  
+**Bugs found:** 2  
+**Bugs fixed:** 2  
+
+### Fixed:
+1. **PORT=3001 → PORT=3000** in `.env` — Extension would have failed to connect
+2. **README tech stack** — Changed "better-sqlite3" to "sql.js - WebAssembly" for accuracy
+
+### Verdict: **✅ PASS**
+
+All spec features implemented correctly:
+- LinkedIn profile extraction ✅
+- AI-powered line generation ✅  
+- One-click copy ✅
+- Usage dashboard ✅
+
+Full report written to `builds/2026-03-25-leadscout-ai-powered-cold-outreach-resea/DEBUG-REPORT.md`
+EXIT_CODE=0

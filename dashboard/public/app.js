@@ -73,6 +73,7 @@ function switchTab(tabId) {
   if (btn) btn.classList.add('active');
   document.getElementById(`tab-${tabId}`).classList.add('active');
   if (tabId === 'products') loadProductsPage();
+  if (tabId === 'skills') loadSkillsPage();
 }
 
 function openProduct(date) {
@@ -92,7 +93,7 @@ function openProduct(date) {
 
 let activityEntries = []; // persistent log
 
-async function loadLive() {
+async function loadLive(forceRender) {
   try {
     const [statusRes, pipelineRes, agentsRes] = await Promise.all([
       fetch('/api/status'), fetch('/api/pipeline'), fetch('/api/agents')
@@ -102,7 +103,7 @@ async function loadLive() {
     const agents = await agentsRes.json();
 
     const hash = JSON.stringify({ status, pipeline, agents });
-    const changed = hash !== lastHash;
+    const changed = hash !== lastHash || forceRender;
     lastHash = hash;
 
     // Sidebar status
@@ -130,10 +131,21 @@ async function loadLive() {
       renderSidebarProducts(pipeline);
     }
 
-    // Always update live agents + activity log
+    // Always update live agents + activity log + skill queue
     renderLiveAgents(agents);
+    loadSkillQueue();
 
   } catch (e) { console.error('loadLive failed:', e); }
+}
+
+// Immediately refresh UI after user actions — retries until server reflects the change
+async function refreshAfterAction() {
+  lastHash = '';
+  // First try immediately
+  await loadLive(true);
+  // Retry after short delays to catch server-side processing
+  setTimeout(() => { lastHash = ''; loadLive(true); }, 500);
+  setTimeout(() => { lastHash = ''; loadLive(true); }, 1500);
 }
 
 // ===== PIPELINE MINI BAR =====
@@ -185,7 +197,31 @@ function renderKanban(pipeline) {
 
   // Add approval gates as items
   if (day.research && day.research.status === 'complete' && !day.approved && !day.skipped) {
-    rHtml = `<div class="kanban-item running"><div class="ki-name">Awaiting Approval</div><div class="ki-time">${day.topProduct ? esc(day.topProduct.split('—')[0]) : ''}</div></div>` + rHtml;
+    const score = day.topScore ? ` (${day.topScore}/10)` : '';
+    rHtml = `<div class="kanban-item running" style="border-left:3px solid var(--accent)">
+      <div class="ki-name">Awaiting Approval</div>
+      <div class="ki-time">${day.topProduct ? esc(day.topProduct.split('—')[0]) : ''}${score}</div>
+      <div style="margin-top:8px;display:flex;gap:8px">
+        <button onclick="approveDay('${pipeline.date}')" class="pd-btn primary" style="font-size:0.7em;padding:4px 10px">Approve</button>
+        <button onclick="skipDay('${pipeline.date}')" class="pd-btn secondary" style="font-size:0.7em;padding:4px 10px;color:var(--muted)">Skip</button>
+      </div>
+    </div>` + rHtml;
+  }
+
+  // Add deploy approval gate
+  const debugDone = day.debug && day.debug.status === 'complete';
+  const deployDone = day.deploy && day.deploy.status === 'complete';
+  if (debugDone && !day.approvedForDeploy && !deployDone) {
+    const slug = day.slug || (day.spec ? day.spec.slug : '');
+    const buildDir = `${pipeline.date}-${slug}`;
+    rHtml += `<div class="kanban-item running" style="border-left:3px solid var(--accent)">
+      <div class="ki-name">Ready to Deploy</div>
+      <div class="ki-time">${day.topProduct ? esc(day.topProduct.split('—')[0]) : ''}</div>
+      <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+        <button onclick="launchAndTest('${buildDir}','${pipeline.date}')" class="pd-btn secondary" style="font-size:0.7em;padding:4px 10px">Test First</button>
+        <button onclick="approveDeploy('${pipeline.date}')" class="pd-btn primary" style="font-size:0.7em;padding:4px 10px">Deploy</button>
+      </div>
+    </div>`;
   }
 
   pending.innerHTML = pHtml || '<div style="padding:8px;color:var(--muted);font-size:0.75em;text-align:center">—</div>';
@@ -236,6 +272,56 @@ function addActivityFromPipeline(pipeline) {
 }
 
 // ===== FEEDBACK FROM CARD =====
+// ===== SKILL PROPOSALS =====
+async function loadSkillQueue() {
+  try {
+    const res = await fetch('/api/skills/queue');
+    const data = await res.json();
+    const container = document.getElementById('skillQueue');
+    const countEl = document.getElementById('skillCount');
+
+    const pending = data.proposals.filter(p => p.status === 'proposed');
+    if (countEl) countEl.textContent = pending.length;
+
+    if (data.proposals.length === 0) {
+      container.innerHTML = '<div class="skill-empty">No proposals yet. Next one in ~1 hour.</div>';
+      return;
+    }
+
+    container.innerHTML = data.proposals.slice(0, 10).map(p => {
+      const isPending = p.status === 'proposed';
+      const statusHtml = p.status === 'generating' ? '<span class="skill-status generating">Generating...</span>'
+        : p.status === 'deployed' ? '<span class="skill-status deployed">Deployed</span>'
+        : p.status === 'approved' ? '<span class="skill-status generating">Queued</span>'
+        : '';
+
+      return `<div class="skill-proposal ${p.status === 'dismissed' ? 'dismissed' : ''}">
+        <div class="skill-name">${esc(p.name)}</div>
+        <div class="skill-desc">${esc(p.description)}</div>
+        <div class="skill-meta">
+          <span class="skill-agent-badge">${esc(p.agent)}</span>
+          <span class="skill-priority-badge ${p.priority}">${p.priority}</span>
+          ${statusHtml}
+        </div>
+        ${isPending ? `<div class="skill-actions">
+          <button class="skill-btn approve" onclick="approveSkill('${p.id}')">Approve</button>
+          <button class="skill-btn dismiss" onclick="dismissSkill('${p.id}')">Dismiss</button>
+        </div>` : ''}
+      </div>`;
+    }).join('');
+  } catch (e) { /* silent */ }
+}
+
+async function approveSkill(id) {
+  await fetch(`/api/skills/${id}/approve`, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+  loadSkillQueue();
+}
+
+async function dismissSkill(id) {
+  await fetch(`/api/skills/${id}/dismiss`, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+  loadSkillQueue();
+}
+
 async function submitFeedbackFromCard() {
   const input = document.getElementById('feedbackInput');
   if (!input || !input.value.trim()) return;
@@ -524,6 +610,182 @@ function renderSidebarProducts(pipeline) {
 // ================================================================
 // PRODUCTS PAGE
 // ================================================================
+// ================================================================
+// SKILLS TAB
+// ================================================================
+
+async function loadSkillsPage() {
+  const container = document.getElementById('skillsPage');
+  try {
+    const res = await fetch('/api/skills/all');
+    const data = await res.json();
+
+    const routeCount = data.routes ? data.routes.length : 0;
+    const totalCount = data.agents.length + data.workflows.length + data.scripts.length +
+                       data.installed.length + data.proposals.length + routeCount;
+
+    let html = `
+      <div class="products-page-header">
+        <h2>Skills &amp; Capabilities</h2>
+        <span class="products-page-count">${totalCount} total</span>
+      </div>`;
+
+    // Agents section
+    if (data.agents.length > 0) {
+      html += `<div class="skills-section">
+        <div class="skills-section-header">
+          <span class="skills-section-icon agent-icon">A</span>
+          <span class="skills-section-title">Agents</span>
+          <span class="skills-section-count">${data.agents.length}</span>
+        </div>
+        <div class="skills-grid">`;
+      for (const a of data.agents) {
+        html += `<div class="skill-card">
+          <div class="skill-card-top">
+            <span class="skill-card-dot agent-dot"></span>
+            <span class="skill-card-name">${esc(a.name)}</span>
+            <span class="skill-card-type-badge agent-badge">agent</span>
+          </div>
+          ${a.role ? `<div class="skill-card-role">${esc(a.role)}</div>` : ''}
+          ${a.description ? `<div class="skill-card-desc">${esc(a.description)}</div>` : ''}
+        </div>`;
+      }
+      html += `</div></div>`;
+    }
+
+    // Installed Skills section
+    if (data.installed.length > 0) {
+      html += `<div class="skills-section">
+        <div class="skills-section-header">
+          <span class="skills-section-icon installed-icon">+</span>
+          <span class="skills-section-title">Installed Skills</span>
+          <span class="skills-section-count">${data.installed.length}</span>
+        </div>
+        <div class="skills-grid">`;
+      for (const s of data.installed) {
+        html += `<div class="skill-card">
+          <div class="skill-card-top">
+            <span class="skill-card-dot installed-dot"></span>
+            <span class="skill-card-name">${esc(s.name)}</span>
+            <span class="skill-card-type-badge installed-badge">installed</span>
+          </div>
+          ${s.description ? `<div class="skill-card-desc">${esc(s.description)}</div>` : ''}
+        </div>`;
+      }
+      html += `</div></div>`;
+    }
+
+    // Skill Proposals section
+    if (data.proposals.length > 0) {
+      html += `<div class="skills-section">
+        <div class="skills-section-header">
+          <span class="skills-section-icon proposal-icon">?</span>
+          <span class="skills-section-title">Skill Proposals</span>
+          <span class="skills-section-count">${data.proposals.length}</span>
+        </div>
+        <div class="skills-grid">`;
+      for (const p of data.proposals) {
+        const statusCls = p.status === 'deployed' ? 'deployed' : p.status === 'generating' ? 'generating' : 'pending';
+        html += `<div class="skill-card">
+          <div class="skill-card-top">
+            <span class="skill-card-dot ${statusCls}-dot"></span>
+            <span class="skill-card-name">${esc(p.name)}</span>
+            <span class="skill-card-type-badge ${statusCls}-badge">${esc(p.status)}</span>
+          </div>
+          ${p.description ? `<div class="skill-card-desc">${esc(p.description)}</div>` : ''}
+          <div class="skill-card-meta">
+            ${p.agent ? `<span class="skill-card-agent">Agent: ${esc(p.agent)}</span>` : ''}
+            ${p.priority ? `<span class="skill-card-priority priority-${p.priority}">${esc(p.priority)}</span>` : ''}
+          </div>
+        </div>`;
+      }
+      html += `</div></div>`;
+    }
+
+    // Workflows section
+    if (data.workflows.length > 0) {
+      html += `<div class="skills-section">
+        <div class="skills-section-header">
+          <span class="skills-section-icon workflow-icon">W</span>
+          <span class="skills-section-title">Workflows</span>
+          <span class="skills-section-count">${data.workflows.length}</span>
+        </div>
+        <div class="skills-grid">`;
+      for (const w of data.workflows) {
+        html += `<div class="skill-card">
+          <div class="skill-card-top">
+            <span class="skill-card-dot workflow-dot"></span>
+            <span class="skill-card-name">${esc(w.name)}</span>
+            <span class="skill-card-type-badge workflow-badge">workflow</span>
+          </div>
+          <div class="skill-card-desc">${esc(w.file)}</div>
+        </div>`;
+      }
+      html += `</div></div>`;
+    }
+
+    // Scripts section
+    if (data.scripts.length > 0) {
+      html += `<div class="skills-section">
+        <div class="skills-section-header">
+          <span class="skills-section-icon script-icon">&gt;</span>
+          <span class="skills-section-title">Scripts</span>
+          <span class="skills-section-count">${data.scripts.length}</span>
+        </div>
+        <div class="skills-grid">`;
+      for (const s of data.scripts) {
+        const sizeLabel = s.size > 10000 ? `${(s.size / 1024).toFixed(1)} KB` : `${s.size} B`;
+        html += `<div class="skill-card">
+          <div class="skill-card-top">
+            <span class="skill-card-dot script-dot"></span>
+            <span class="skill-card-name">${esc(s.name)}</span>
+            <span class="skill-card-type-badge script-badge">${sizeLabel}</span>
+          </div>
+          ${s.description ? `<div class="skill-card-desc">${esc(s.description)}</div>` : ''}
+        </div>`;
+      }
+      html += `</div></div>`;
+    }
+
+    // API Routes section
+    if (data.routes && data.routes.length > 0) {
+      const getRoutes = data.routes.filter(r => r.method === 'GET');
+      const postRoutes = data.routes.filter(r => r.method === 'POST');
+      html += `<div class="skills-section">
+        <div class="skills-section-header">
+          <span class="skills-section-icon route-icon">/</span>
+          <span class="skills-section-title">API Routes</span>
+          <span class="skills-section-count">${data.routes.length}</span>
+        </div>
+        <div class="routes-columns">
+          <div class="routes-col">
+            <div class="routes-col-label get-label">GET <span class="routes-col-count">${getRoutes.length}</span></div>
+            <div class="routes-list">`;
+      for (const r of getRoutes) {
+        html += `<div class="route-item">
+          <span class="route-method get">GET</span>
+          <span class="route-path">${esc(r.path)}</span>
+        </div>`;
+      }
+      html += `</div></div>
+          <div class="routes-col">
+            <div class="routes-col-label post-label">POST <span class="routes-col-count">${postRoutes.length}</span></div>
+            <div class="routes-list">`;
+      for (const r of postRoutes) {
+        html += `<div class="route-item">
+          <span class="route-method post">POST</span>
+          <span class="route-path">${esc(r.path)}</span>
+        </div>`;
+      }
+      html += `</div></div></div></div>`;
+    }
+
+    container.innerHTML = html;
+  } catch (err) {
+    container.innerHTML = `<p class="muted">Failed to load skills: ${esc(err.message)}</p>`;
+  }
+}
+
 async function loadProductsPage() {
   const container = document.getElementById('productsPage');
   try {
@@ -886,12 +1148,17 @@ async function loadPdLogs(date) {
 // ===== ACTIONS =====
 async function approveDay(date) {
   await fetch(`/api/pipeline/${date}/approve`, { method:'POST', headers:{'Content-Type':'application/json'} });
-  lastHash = ''; loadLive();
+  refreshAfterAction();
+}
+
+async function approveDeploy(date) {
+  await fetch(`/api/pipeline/${date}/approve-deploy`, { method:'POST', headers:{'Content-Type':'application/json'} });
+  refreshAfterAction();
 }
 
 async function skipDay(date) {
   await fetch(`/api/pipeline/${date}/skip`, { method:'POST', headers:{'Content-Type':'application/json'} });
-  lastHash = ''; loadLive();
+  refreshAfterAction();
 }
 
 async function submitFeedback(date) {
@@ -908,12 +1175,12 @@ async function submitFeedback(date) {
 
 async function iteratePause(date) {
   await fetch(`/api/pipeline/${date}/iterate-pause`, { method:'POST', headers:{'Content-Type':'application/json'} });
-  lastHash = ''; loadLive();
+  refreshAfterAction();
 }
 
 async function iterateResume(date) {
   await fetch(`/api/pipeline/${date}/iterate-resume`, { method:'POST', headers:{'Content-Type':'application/json'} });
-  lastHash = ''; loadLive();
+  refreshAfterAction();
 }
 
 async function launchAndTest(buildDir, date) {

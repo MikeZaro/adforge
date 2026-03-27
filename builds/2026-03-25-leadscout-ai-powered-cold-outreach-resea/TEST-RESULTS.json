@@ -13,7 +13,7 @@
     {
       "name": "server starts",
       "status": "PASS",
-      "detail": "Port 9280"
+      "detail": "Port 9186"
     },
     {
       "name": "GET / serves HTML",
@@ -33,17 +33,17 @@
     {
       "name": "POST /api/generate",
       "status": "PASS",
-      "detail": "200 — {\"id\":\"gen_7eb6d7f3\",\"lines\":[{\"type\":\"casual\",\"text\":\"Hey Test! Saw your work at TestCorp — really "
+      "detail": "200 — {\"id\":\"gen_2dfc7dfb\",\"lines\":[{\"type\":\"casual\",\"text\":\"Hey Test! Saw your work at TestCorp — really "
     },
     {
       "name": "GET /api/generations",
       "status": "PASS",
-      "detail": "200 — {\"generations\":[{\"id\":\"gen_7eb6d7f3\",\"prospectName\":\"Test User\",\"company\":\"TestCorp\",\"createdAt\":\"20"
+      "detail": "200 — {\"generations\":[{\"id\":\"gen_2dfc7dfb\",\"prospectName\":\"Test User\",\"company\":\"TestCorp\",\"createdAt\":\"20"
     },
     {
       "name": "GET /api/stats",
       "status": "PASS",
-      "detail": "200 — {\"today\":11,\"allTime\":11,\"lastGeneration\":\"2026-03-25T23:34:43.636Z\"}"
+      "detail": "200 — {\"today\":2,\"allTime\":15,\"lastGeneration\":\"2026-03-26T00:22:43.395Z\",\"firstGeneration\":\"2026-03-25T21"
     },
     {
       "name": "GET /dashboard",
@@ -53,7 +53,7 @@
     {
       "name": "GET /health",
       "status": "PASS",
-      "detail": "200 — {\"status\":\"ok\",\"timestamp\":\"2026-03-25T23:34:43.656Z\"}"
+      "detail": "200 — {\"status\":\"ok\",\"timestamp\":\"2026-03-26T00:22:43.413Z\"}"
     },
     {
       "name": "POST /scrape-url",
@@ -64,7 +64,7 @@
   "passed": 12,
   "failed": 0,
   "errors": [],
-  "timestamp": "2026-03-25T23:34:40.761Z",
+  "timestamp": "2026-03-26T00:22:40.862Z",
   "verdict": "PASS",
   "summary": "12 passed, 0 failed out of 12 tests",
   "allEndpointsWorking": true

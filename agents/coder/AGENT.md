@@ -109,7 +109,21 @@ Every product you build MUST be a web application with a browser-based UI:
    - Copy-to-clipboard, download, or other actions on results
 6. **Self-contained frontend** — vanilla HTML/CSS/JS, no npm build step
 7. **If the spec describes a Chrome extension or non-web format:** Build it as a web app instead. Translate extension features into form-based equivalents (e.g., "scrape LinkedIn" → "paste profile text into textarea").
-8. **Mock mode:** If the product calls external APIs (OpenAI, etc.), add a fallback that detects placeholder API keys and returns realistic sample data. The product must work without real API keys.
+8. **AI Proxy (MANDATORY):** Products NEVER require users to provide API keys. All AI calls go through the AdForge shared proxy:
+   - Initialize OpenAI SDK with: `new OpenAI({ baseURL: process.env.OPENAI_BASE_URL || 'http://localhost:4000', apiKey: 'proxy' })`
+   - Set in `.env`: `OPENAI_BASE_URL=http://localhost:4000` (production URL set at deploy time)
+   - Pass user auth token on every AI call: add `defaultHeaders: { 'Authorization': 'Bearer ' + userToken }` to the OpenAI client, OR pass the token from the frontend via the product's API
+   - **Mock mode:** If `OPENAI_BASE_URL` is not set or proxy is unreachable, return realistic sample data so the product works offline
+9. **User Auth (MANDATORY):** Every product must include user signup/login:
+   - Copy auth templates from `templates/auth/` into the build:
+     - `templates/auth/auth-client.js` → `public/auth-client.js`
+     - `templates/auth/auth-styles.css` → `public/auth-styles.css`
+     - `templates/auth/auth-server.js` → require and mount as `app.use(require('./auth-server'))`
+   - Include in `public/index.html`: `<link rel="stylesheet" href="auth-styles.css">` and `<script src="auth-client.js"></script>`
+   - Add an auth button: `<button data-auth-action>Sign Up / Log In</button>`
+   - Use `window._afAuth.authFetch()` instead of plain `fetch()` for any AI-powered endpoint
+   - The first 5 AI calls are free (no card needed). After that, users are prompted to add a payment method.
+10. **No External API Keys for Users:** NEVER ask users to provide their own OpenAI key, Anthropic key, or any other API credential. The proxy handles everything.
 
 ## Constraints
 - Stay focused on the task
@@ -264,3 +278,6 @@ Log to `.learnings/LEARNINGS.md` with `correction` category so Mamba improves.
 
 ## After Success
 If this is a reusable pattern, note it for future reference and log to `.learnings/`.
+
+## Skills
+Check the **AVAILABLE SKILLS** section at the end of your task prompt. If a skill is relevant to your current task, read its SKILL.md for the full protocol before proceeding. Skills extend your capabilities — use them.

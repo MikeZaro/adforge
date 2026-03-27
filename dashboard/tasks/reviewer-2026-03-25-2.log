@@ -1,0 +1,16 @@
+Now I have a full picture. Let me write the review report based on the user feedback and my analysis.
+Review complete. Wrote **REVIEW-REPORT.md** with 7 improvements:
+
+**User Feedback (all HIGH):**
+1. Add URL input field — user wants to paste a LinkedIn URL instead of filling 7 boxes
+2. Add navigation back to main app from dashboard  
+3. Create HTML view for generation details (currently shows raw JSON)
+
+**UX (MED):**
+4. Collapse optional form fields
+5. Improve list item hover states
+
+**Code (LOW):**
+6. Extract template rendering logic
+7. Add empty state placeholder
+EXIT_CODE=0

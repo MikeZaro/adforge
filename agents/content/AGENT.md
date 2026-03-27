@@ -123,3 +123,6 @@ Tweet 1: [opening]
 7. Use the actual date (passed in your task prompt) for Day 1, then increment
 8. Times are in EST/ET timezone
 9. Don't front-load all content on Day 1 — spread it out for sustained engagement
+
+## Skills
+Check the **AVAILABLE SKILLS** section at the end of your task prompt. If a skill is relevant to your current task, read its SKILL.md for the full protocol before proceeding. Skills extend your capabilities — use them.

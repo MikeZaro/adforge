@@ -1,0 +1,4 @@
+#!/bin/bash
+cd "C:/Users/zarom/adforge"
+openclaw agent --local --session-id "coder-2026-03-25" --thinking medium --timeout 2400 --message "Read the file at C:/Users/zarom/adforge/dashboard/tasks/coder-2026-03-25.md for your complete mission instructions. Follow them exactly. Write all output files as specified. Go." > "C:/Users/zarom/adforge/dashboard/tasks/coder-2026-03-25.log" 2>&1
+echo "EXIT_CODE=$?" >> "C:/Users/zarom/adforge/dashboard/tasks/coder-2026-03-25.log"

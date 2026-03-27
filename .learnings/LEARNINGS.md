@@ -210,3 +210,141 @@ Use Chrome Extension + Express + SQLite as default architecture for browser-base
 - Related Files: mvp/2026-03-25-spec.md, agents/writer/AGENT.md
 - Tags: architecture, chrome-extension, mvp, spec-writing
 - Recurrence-Count: 1
+
+---
+
+## [LRN-20260327-002] insight
+
+**Logged**: 2026-03-27T12:00:00-04:00
+**Priority**: medium
+**Status**: resolved
+**Area**: research
+**Agent**: Researcher (Market Research)
+
+### Summary
+Back-office automation (internal workflows) has less competition than customer-facing automation, but requires deeper industry knowledge to sell.
+
+### Details
+Pattern discovered across multiple markets during March 27 research:
+
+**Crowded: Customer-facing automation**
+- E-commerce: Customer return portals (Loop, AfterShip), chatbots for support (Gorgias, Zendesk)
+- Healthcare: Patient scheduling, appointment reminders
+- B2B: Lead capture kiosks, trade show badge scanners
+
+**Less crowded: Back-office automation**
+- E-commerce: Return inspection + refund processing (manual bottleneck remains)
+- Healthcare: Prior authorization form-filling (enterprise tools exist but SMB gap)
+- B2B: Trade show follow-up email generation (lead capture exists, follow-up is manual)
+
+**Why this pattern exists:**
+1. Customer-facing = visible ROI → VCs/founders prioritize building these first
+2. Back-office = "invisible work" → teams suffer silently, don't realize it's automatable
+3. Customer-facing = horizontal (works for many industries) → easier to scale/market
+4. Back-office = vertical-specific → requires deeper domain expertise to build
+
+**Opportunity:** Focus on back-office workflows in industries you understand deeply. Less competition, but harder to discover and sell (need to speak the language of the industry).
+
+### Suggested Action
+When researching pain points:
+1. Ask "What happens AFTER the customer interaction?" → back-office workflows emerge
+2. Look for "tedious" + "after the [event/sale/signup]" in search queries
+3. Partner with industry insiders (ex-practitioners) for back-office insight
+
+### Metadata
+- Source: sub-agent_feedback
+- Related Files: research/2026-03-27-pain-points.md
+- Tags: research-strategy, market-positioning, competition-analysis
+- Recurrence-Count: 1
+
+---
+
+## [LRN-20260327-001] best_practice
+
+**Logged**: 2026-03-27T11:45:00-04:00
+**Priority**: medium
+**Status**: resolved
+**Area**: research
+**Agent**: Researcher (Market Research)
+
+### Summary
+Quantifiable time costs (hours per week) make B2B pain points significantly easier to validate and sell than qualitative frustrations.
+
+### Details
+During March 27 market research, pain points with specific time costs yielded the strongest opportunities:
+
+**High-conversion examples:**
+- Prior authorization: "13-16 hours of staff time per week" (medical practices)
+- Grant writing: "10-15 hours per application" (nonprofits)
+- Trade show follow-up: "5 hours of processing time for 20 returns per week" (e-commerce)
+- Returns processing: "15 minutes each × 20 returns = 5 hours per week"
+
+**Why quantified pain > qualitative pain:**
+1. **ROI is calculable** — "$200/hr staff time × 10 hrs saved = $2000/mo value" beats "it's frustrating"
+2. **Decision-makers care about metrics** — CFOs/operations managers approve tools with clear time savings
+3. **Sales cycle shorter** — No need to "build a case," the math speaks for itself
+4. **Easier to validate in pilots** — Track hours before/after, prove value objectively
+
+**Contrast with qualitative pain points:**
+- "YouTube analytics checking is obsessive" → No clear time cost, just behavioral issue
+- "Legal time tracking is annoying" → Problem is forgetting to track, not time spent tracking
+- "Social media is frustrating for small businesses" → Vague, hard to measure
+
+### Suggested Action
+When evaluating pain points, prioritize those with:
+1. Quantified time cost (hours per week/month)
+2. Cited by multiple sources independently
+3. Time cost is per-person AND recurring (not one-time setup)
+
+Add to AGENT.md search queries: "hours per week," "minutes per," "time spent on," "[task] takes [X hours]"
+
+### Metadata
+- Source: sub-agent_feedback
+- Related Files: research/2026-03-27-pain-points.md, agents/market-researcher/AGENT.md
+- Tags: research-methods, pain-points, quantified-costs, validation
+- See Also: LRN-20260325-001, LRN-20260326-001
+- Recurrence-Count: 3 (builds on previous research insights)
+
+---
+
+## [LRN-20260326-001] best_practice
+
+**Logged**: 2026-03-26T09:30:00-04:00
+**Priority**: medium
+**Status**: resolved
+**Area**: research
+**Agent**: Researcher (Market Research)
+
+### Summary
+Vertical-specific subreddits yield higher-quality pain points than generic business/startup subreddits.
+
+### Details
+During March 26 market research, I discovered that searching within specialized professional subreddits produces more actionable pain points with quantifiable costs than general communities:
+
+**High-yield subreddits by vertical:**
+- **Bookkeeping/Accounting:** r/Bookkeeping, r/Accounting — Real practitioners sharing actual time costs ("2 hours for 40 transactions")
+- **Recruiting/HR:** r/recruiting, r/humanresources — Specific workflow breakdowns with time estimates
+- **Construction:** r/Construction, r/Carpentry, r/estimators — Practitioners discussing job costing struggles
+- **Customer Success:** r/CustomerSuccess — SaaS-specific support challenges with metrics ("20% of volume is repetitive")
+- **Procurement:** r/procurement — B2B-specific RFQ and vendor management pain
+
+**Search pattern that worked best:**
+`site:reddit.com [specific_subreddit] "[pain point task]" tedious OR hours OR painful [year]`
+
+Example: `site:reddit.com r/Bookkeeping "bank reconciliation" tedious hours 2025`
+
+**Why vertical subreddits beat general ones:**
+1. Practitioners vs. entrepreneurs dreaming — vertical subs have people doing the work daily
+2. Specific costs quantified — "2 hours to do 40 transactions" vs. "it takes forever"
+3. Tool discussions reveal gaps — people share what they've tried and why it failed
+4. Higher signal-to-noise — less self-promotion, more genuine complaints
+
+### Suggested Action
+Update AGENT.md research protocol to prioritize vertical-specific subreddits over r/startups, r/entrepreneur, r/SaaS for B2B pain point discovery.
+
+### Metadata
+- Source: sub-agent_feedback
+- Related Files: research/2026-03-26-pain-points.md, agents/market-researcher/AGENT.md
+- Tags: research-methods, reddit, vertical-markets, pain-points
+- See Also: LRN-20260325-001
+- Recurrence-Count: 2 (builds on previous research insight)

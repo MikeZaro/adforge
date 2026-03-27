@@ -215,4 +215,7 @@ Could not determine <what was unclear>
 [What info would have helped]
 ```
 
+## Skills
+Check the **AVAILABLE SKILLS** section at the end of your task prompt. If a skill is relevant to your current task, read its SKILL.md for the full protocol before proceeding. Skills extend your capabilities — use them.
+
 ---

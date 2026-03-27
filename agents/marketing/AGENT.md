@@ -117,3 +117,6 @@ Effective landing page pattern for <product type>
 ### Suggested Action
 [How to apply to similar products]
 ```
+
+## Skills
+Check the **AVAILABLE SKILLS** section at the end of your task prompt. If a skill is relevant to your current task, read its SKILL.md for the full protocol before proceeding. Skills extend your capabilities — use them.

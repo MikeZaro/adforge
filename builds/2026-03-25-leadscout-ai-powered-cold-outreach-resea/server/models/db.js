@@ -258,10 +258,19 @@ function getStats() {
   }
   lastStmt.free();
 
+  // Get first generation timestamp (for avg per day calculation)
+  let firstStmt = db.prepare('SELECT created_at FROM generations ORDER BY created_at ASC LIMIT 1');
+  let firstGeneration = null;
+  if (firstStmt.step()) {
+    firstGeneration = firstStmt.getAsObject().created_at;
+  }
+  firstStmt.free();
+
   return {
     today: today || 0,
     allTime: total || 0,
-    lastGeneration
+    lastGeneration,
+    firstGeneration
   };
 }
 

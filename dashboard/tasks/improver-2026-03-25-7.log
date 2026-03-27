@@ -1,0 +1,45 @@
+Let me read the relevant files to fix the issues.
+Now I understand the issue. The `getStats()` function in `db.js` doesn't return `firstGeneration`, only `lastGeneration`. And `server/index.js` incorrectly uses `lastGeneration` to calculate the average per day.
+
+**Task 1:** Fix the "Avg Per Day" calculation
+**Task 2:** Skip per rule #7 (Chrome extension files)
+
+Let me fix both files:
+Done. Let me verify both fixes are correct:
+**All fixes complete.**
+
+## Summary
+
+### ✅ Task 1: Fixed "Avg Per Day" calculation
+
+**Problem:** The dashboard was using `stats.lastGeneration` (most recent) instead of the first generation timestamp, producing wildly incorrect averages.
+
+**Fix applied:**
+
+1. **`server/models/db.js`** — Added `firstGeneration` to `getStats()`:
+   ```javascript
+   // Get first generation timestamp (for avg per day calculation)
+   let firstStmt = db.prepare('SELECT created_at FROM generations ORDER BY created_at ASC LIMIT 1');
+   let firstGeneration = null;
+   if (firstStmt.step()) {
+     firstGeneration = firstStmt.getAsObject().created_at;
+   }
+   firstStmt.free();
+   ```
+
+2. **`server/index.js`** — Updated calculation to use `firstGeneration`:
+   ```javascript
+   if (stats.allTime > 0 && stats.firstGeneration) {
+     const firstGen = new Date(stats.firstGeneration);
+     // ...
+   }
+   ```
+
+**Result:** If a user made 100 generations over 30 days, it now correctly shows ~3.3/day instead of ~100/day.
+
+---
+
+### ⏭️ Task 2: Skipped (per rule #7)
+
+Chrome extension duplicate scraping logic skipped — rule states "Skip improvements about Chrome extension files — this is a web app."
+EXIT_CODE=0

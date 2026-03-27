@@ -1,0 +1,50 @@
+[33m[agent/embedded][39m [33mread tool called without path: toolCallId=toolu_01T45emCxM8qab74ztZH7HNg argsType=object[39m
+[33m[agent/embedded][39m [33mread tool called without path: toolCallId=toolu_01G5mDJCMa2eLvufF7RSEPKY argsType=object[39m
+I'll read the mission file and execute the task.
+I'll create the Product Hunt Launcher skill. First, let me read the reference skill to understand the format.
+Perfect! Now I'll create the Product Hunt Launcher skill following this format.
+Now I'll write the SKILL.md file:
+Perfect! The Product Hunt Launcher skill has been created successfully. Let me verify the file structure:
+## ✅ Skill Generation Complete
+
+**Skill Created:** `product-hunt-launcher`
+
+**Location:** `C:\Users\zarom\.openclaw\skills\product-hunt-launcher\SKILL.md`
+
+**Size:** 14.6 KB
+
+### What Was Built
+
+A comprehensive OpenClaw skill that helps the content agent prepare complete Product Hunt launch materials:
+
+**Core Capabilities:**
+1. **Tagline generation** - 60-char hooks with 3 variants + rationale
+2. **Description writing** - Structured, scannable, benefit-focused copy
+3. **Maker comment** - Authentic, engagement-driving first comment
+4. **First-day promotion plan** - Hour-by-hour tactics across platforms
+5. **Timing recommendations** - Competitive analysis + optimal launch windows
+6. **Complete launch kit** - All components in one coordinated package
+
+**Key Features:**
+- Follows proven PH best practices (no fluff, specific outcomes, humble tone)
+- Platform-specific tactics (Twitter, Reddit, LinkedIn, HN, Slack)
+- Avoids common mistakes (asking for upvotes, defensive responses, vague messaging)
+- Includes research methodology (competitive analysis, post-mortems)
+- Post-launch retrospective template for continuous learning
+
+**Integration:**
+- Ready for immediate use by content agent
+- Follows OpenClaw skill specification (YAML frontmatter, proper structure)
+- No external scripts needed (pure prompt-based)
+- Integrates with `.learnings/` for post-launch insights
+
+### Usage
+
+Content agent can now be prompted with:
+- "Generate PH launch kit for [product]"
+- "Write 3 tagline options for [product]"
+- "Help me plan first-day promotion strategy"
+- "Analyze timing for launching [category] product"
+
+The skill will guide the agent through the complete 6-step protocol to deliver publication-ready launch materials.
+EXIT_CODE=0

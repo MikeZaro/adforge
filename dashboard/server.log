@@ -1,0 +1,631 @@
+[email] Gmail SMTP configured: biztoolkitz@gmail.com
+[sheets] Google Sheets configured
+[self-improve] Running daily self-improvement cycle...
+Mamba Dashboard running at http://localhost:3000
+Pipeline: enabled (checks every 10 min, 6AM-10PM)
+  Research → Spec → Build+Research → Debug (fully autonomous)
+API endpoints:
+  GET  /api/status - System status
+  GET  /api/pipeline - Pipeline progress
+  GET  /api/research - Market research reports
+  GET  /api/agents - Agent statuses
+  POST /api/spawn/:type - Spawn agent (debugger, coder, researcher, writer)
+[self-improve]   Gaps JSON written to C:\Users\zarom\adforge\knowledge\2026-03-26-gaps.json
+[self-improve] Step: Discover — proposing a new skill...
+[self-improve]   Proposed: product-hunt-launcher (high) — Prepares Product Hunt launch materials: tagline, description...
+[self-improve] ==================================================
+[self-improve] Cycle complete: 0 gaps, 0 from gaps, +1 proactive proposal
+[startup] Pipeline check complete
+[pipeline] Spawned skill-gen-product-hunt-launcher (PID: 148592)
+[skills] Generating approved skill: product-hunt-launcher
+[pipeline] Spawned skill-gen-feedback-widget (PID: 108684)
+[skills] Generating approved skill: feedback-widget
+[watcher] Agent finished (skill-gen-product-hunt-launcher.log) — triggering pipeline check
+[watcher] Agent finished (coder-2026-03-24.log) — triggering pipeline check
+[skills] Deployed: product-hunt-launcher
+[skills] Deployed: feedback-widget
+[watcher] Agent finished (skill-gen-feedback-widget.log) — triggering pipeline check
+[watcher] Agent finished (coder-2026-03-24.log) — triggering pipeline check
+[email] Gmail SMTP configured: biztoolkitz@gmail.com
+[sheets] Google Sheets configured
+[self-improve] Running daily self-improvement cycle...
+Mamba Dashboard running at http://localhost:3000
+Pipeline: enabled (checks every 10 min, 6AM-10PM)
+  Research → Spec → Build+Research → Debug (fully autonomous)
+API endpoints:
+  GET  /api/status - System status
+  GET  /api/pipeline - Pipeline progress
+  GET  /api/research - Market research reports
+  GET  /api/agents - Agent statuses
+  POST /api/spawn/:type - Spawn agent (debugger, coder, researcher, writer)
+[self-improve]   Gaps JSON written to C:\Users\zarom\adforge\knowledge\2026-03-26-gaps.json
+[self-improve] Step: Discover — proposing a new skill...
+[self-improve]   Proposed: headline-optimizer (high) — Generates A/B testable headlines using proven copywriting fr...
+[self-improve] ==================================================
+[self-improve] Cycle complete: 0 gaps, 0 from gaps, +1 proactive proposal
+[startup] Pipeline check complete
+[email] Gmail SMTP configured: biztoolkitz@gmail.com
+[sheets] Google Sheets configured
+[self-improve] Running daily self-improvement cycle...
+node:events:486
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: listen EADDRINUSE: address already in use :::3000
+    at Server.setupListenHandle [as _listen2] (node:net:2016:16)
+    at listenInCluster (node:net:2073:12)
+    at Server.listen (node:net:2178:7)
+    at app.listen (C:\Users\zarom\adforge\dashboard\node_modules\express\lib\application.js:635:24)
+    at Object.<anonymous> (C:\Users\zarom\adforge\dashboard\server.js:3458:5)
+    at Module._compile (node:internal/modules/cjs/loader:1811:14)
+    at Object..js (node:internal/modules/cjs/loader:1942:10)
+    at Module.load (node:internal/modules/cjs/loader:1532:32)
+    at Module._load (node:internal/modules/cjs/loader:1334:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:255:19)
+Emitted 'error' event on Server instance at:
+    at emitErrorNT (node:net:2052:8)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 3000
+}
+
+Node.js v25.6.1
+[email] Gmail SMTP configured: biztoolkitz@gmail.com
+[sheets] Google Sheets configured
+[self-improve] Running daily self-improvement cycle...
+Mamba Dashboard running at http://localhost:3000
+Pipeline: enabled (checks every 10 min, 6AM-10PM)
+  Research → Spec → Build+Research → Debug (fully autonomous)
+API endpoints:
+  GET  /api/status - System status
+  GET  /api/pipeline - Pipeline progress
+  GET  /api/research - Market research reports
+  GET  /api/agents - Agent statuses
+  POST /api/spawn/:type - Spawn agent (debugger, coder, researcher, writer)
+[self-improve]   Gaps JSON written to C:\Users\zarom\adforge\knowledge\2026-03-26-gaps.json
+[self-improve] Step: Discover — proposing a new skill...
+[self-improve]   Proposed: landing-page-templates (high) — Pre-built HTML/CSS section templates: hero with stats, featu...
+[self-improve] ==================================================
+[self-improve] Cycle complete: 0 gaps, 0 from gaps, +1 proactive proposal
+[startup] Pipeline check complete
+[email] nodemailer not installed — email disabled
+[sheets] googleapis not installed — Sheets disabled
+[self-improve] Running daily self-improvement cycle...
+[self-improve]   Gaps JSON written to C:\Users\zarom\adforge\knowledge\2026-03-26-gaps.json
+[self-improve] Step: Discover — proposing a new skill...
+[self-improve]   Proposed: stripe-integration (high) — Adds Stripe payment processing to products: checkout session...
+[self-improve] ==================================================
+[self-improve] Cycle complete: 0 gaps, 0 from gaps, +1 proactive proposal
+  Scheduler: pipeline (3min), skills (1hr), log watcher (live)
+
+=== MAMBA DASHBOARD ===
+  http://localhost:3000
+  Pipeline: enabled (checks every 3 min, 6AM-10PM)
+  Research → Spec → Build+Research → Debug (fully autonomous)
+API endpoints:
+  GET  /api/status - System status
+  GET  /api/pipeline - Pipeline progress
+  GET  /api/research - Market research reports
+  GET  /api/agents - Agent statuses
+  POST /api/spawn/:type - Spawn agent (debugger, coder, researcher, writer)
+
+C:\Users\zarom\adforge\scheduler\index.js:19
+    checkPipeline().catch(err => console.error('[scheduler] Pipeline check failed:', err.message));
+    ^
+
+TypeError: checkPipeline is not a function
+    at Timeout._onTimeout (C:\Users\zarom\adforge\scheduler\index.js:19:5)
+    at listOnTimeout (node:internal/timers:605:17)
+    at process.processTimers (node:internal/timers:541:7)
+
+Node.js v25.6.1
+[email] nodemailer not installed — email disabled
+[sheets] googleapis not installed — Sheets disabled
+[self-improve] Running daily self-improvement cycle...
+[self-improve]   Gaps JSON written to C:\Users\zarom\adforge\knowledge\2026-03-26-gaps.json
+[self-improve] Step: Discover — proposing a new skill...
+[self-improve]   Proposed: user-onboarding-flow (high) — Generates first-run onboarding flows for web apps: welcome m...
+[self-improve] ==================================================
+[self-improve] Cycle complete: 0 gaps, 0 from gaps, +1 proactive proposal
+  Scheduler: pipeline (3min), skills (1hr), log watcher (live)
+
+=== MAMBA DASHBOARD ===
+  http://localhost:3000
+  Pipeline: enabled (checks every 3 min, 6AM-10PM)
+  Research → Spec → Build+Research → Debug (fully autonomous)
+API endpoints:
+  GET  /api/status - System status
+  GET  /api/pipeline - Pipeline progress
+  GET  /api/research - Market research reports
+  GET  /api/agents - Agent statuses
+  POST /api/spawn/:type - Spawn agent (debugger, coder, researcher, writer)
+
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[skills] Running hourly skill discovery...
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[skills] [self-improve]   Proposed: email-sequence-writer (medium) — Creates drip email sequences for waitlist signups: welcome, ...
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[skills] Running hourly skill discovery...
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[skills] [self-improve]   Proposed: cold-email-templates (medium) — Proven cold outreach email templates for different industrie...
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[self-improve] Running daily self-improvement cycle...
+[self-improve]   Gaps JSON written to C:\Users\zarom\adforge\knowledge\2026-03-27-gaps.json
+[self-improve] Step: Discover — proposing a new skill...
+[self-improve]   Proposed: analytics-tracker (medium) — Adds lightweight analytics to deployed products: page views,...
+[self-improve] ==================================================
+[self-improve] Cycle complete: 0 gaps, 0 from gaps, +1 proactive proposal
+[pipeline] Spawned market-research-2026-03-27 (PID: 36032)
+[pipeline] Research spawned for 2026-03-27
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[pipeline] 2026-03-27: rese:running mark:pending land:pending cont:pending moni:pending spec:pending buil:pending debu:pending depl:pending iter:pending
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[pipeline] 2026-03-27: rese:running mark:pending land:pending cont:pending moni:pending spec:pending buil:pending debu:pending depl:pending iter:pending
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[watcher] Agent finished (market-research-2026-03-27.log) — triggering pipeline check
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[skills] Running hourly skill discovery...
+[skills] [self-improve]   Proposed: ab-test-framework (medium) — Simple A/B testing for landing pages. Randomly assigns visit...
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[skills] Running hourly skill discovery...
+[skills] [self-improve]   Proposed: waitlist-analytics (medium) — Tracks waitlist signup sources, conversion rates, geographic...
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[skills] Running hourly skill discovery...
+[skills] [self-improve]   Proposed: social-proof-generator (medium) — Generates realistic social proof elements for landing pages:...
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[skills] Running hourly skill discovery...
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[skills] [self-improve]   Proposed: error-pattern-detector (medium) — Analyzes .learnings/ERRORS.md for recurring patterns across ...
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[skills] Running hourly skill discovery...
+[skills] [self-improve]   Proposed: competitor-page-analyzer (medium) — Fetches and analyzes competitor landing pages to extract: va...
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[skills] Running hourly skill discovery...
+[skills] [self-improve]   Proposed: seo-meta-generator (medium) — Generates optimized meta titles, descriptions, and Open Grap...
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[watcher] Agent finished (coder-2026-03-24.log) — triggering pipeline check
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js
+[social] Posting reddit/saas-launch for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Posting twitter/stat-tweet-2 for TicketGenius — AI Support Ticket Triage & Auto-Response
+[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'
+Require stack:
+- C:\Users\zarom\adforge\services\pipeline\social.js
+- C:\Users\zarom\adforge\services\pipeline\pipelineService.js
+- C:\Users\zarom\adforge\dashboard\server.js

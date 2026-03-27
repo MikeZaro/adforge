@@ -1,0 +1,23 @@
+{
+  "timestamp": "2026-03-26T00:00:00.000Z",
+  "answers": {
+    "learningScope": "4",
+    "youtubeChannels": "2",
+    "skillGenerationTrigger": "3",
+    "skillStorage": "2",
+    "agentIntegration": "3",
+    "runFrequency": "1",
+    "currentAgents": "6",
+    "successMetric": "3"
+  },
+  "resolved": {
+    "learningScope": "All Equally",
+    "youtubeChannels": "Broad search",
+    "skillGenerationTrigger": "Both (scheduled + gap-driven)",
+    "skillStorage": "Local JSON",
+    "agentIntegration": "Hybrid (auto-assign + manual review)",
+    "runFrequency": "Daily",
+    "currentAgents": 6,
+    "successMetric": "Revenue impact"
+  }
+}

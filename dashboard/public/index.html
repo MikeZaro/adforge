@@ -24,6 +24,10 @@
                     <span class="tab-icon">P</span>
                     <span>Products</span>
                 </button>
+                <button class="tab" data-tab="skills" onclick="switchTab('skills')">
+                    <span class="tab-icon">S</span>
+                    <span>Skills</span>
+                </button>
             </div>
 
             <div class="sidebar-products" id="sidebarProducts"></div>
@@ -107,6 +111,15 @@
                             </div>
                         </div>
 
+                        <!-- Skill Proposals -->
+                        <div class="card" id="skillCard">
+                            <div class="card-header">
+                                <span class="card-title">Skill Proposals</span>
+                                <span class="card-badge" id="skillCount">0</span>
+                            </div>
+                            <div id="skillQueue" class="skill-queue"></div>
+                        </div>
+
                         <!-- Feedback + Current Product -->
                         <div class="card" id="feedbackCard">
                             <div class="card-header">
@@ -126,6 +139,11 @@
             <!-- PRODUCTS TAB -->
             <div class="tab-content" id="tab-products">
                 <div id="productsPage"><p class="muted">Loading...</p></div>
+            </div>
+
+            <!-- SKILLS TAB -->
+            <div class="tab-content" id="tab-skills">
+                <div id="skillsPage"><p class="muted">Loading skills...</p></div>
             </div>
 
             <!-- PRODUCT DETAIL -->

@@ -1,0 +1,50 @@
+Let me read the relevant source files to understand the current implementation.
+Now I understand the codebase. Let me implement all three fixes:
+
+**Task 1 & 3:** Fix URL fetch reliability with AbortController and improve error messaging in `api.js`
+**Task 2:** Improve URL validation UX in `app.js`
+**Task 1 continued:** Add info banner UI in `index.html`
+Now let me add the info banner HTML element and its styles:
+All three tasks completed. Let me verify the changes were applied correctly:
+All fixes have been implemented successfully:
+
+## Summary of Changes
+
+### Task 1: Fix URL fetch reliability and improve error messaging
+**Files:** `server/routes/api.js` + `server/public/app.js` + `server/public/index.html`
+
+- Added server-side validation for Sales Navigator and mobile LinkedIn URLs with specific error messages
+- Added `limitedData` flag to API response to distinguish partial from full results
+- Shows prominent notice: "Limited data available — for full profile extraction, use the Chrome extension on LinkedIn"
+- Always pre-populates whatever fields ARE available (at minimum name from URL)
+- Added info banner HTML element with warning styling for partial data feedback
+
+### Task 2: Improve URL input validation UX
+**File:** `server/public/app.js`
+
+- Created `validateLinkedInUrl()` function with specific error messages:
+  - Sales Navigator URLs: "Sales Navigator URLs are not supported — please use the standard LinkedIn profile URL (linkedin.com/in/username)"
+  - Mobile LinkedIn URLs: "Mobile LinkedIn URLs detected — please use the desktop profile URL (linkedin.com/in/username)"
+  - Company pages, jobs, posts, etc. get appropriate error messages
+
+### Task 3: Add request timeout configuration with AbortController
+**File:** `server/routes/api.js`
+
+```javascript
+const controller = new AbortController();
+const timeoutId = setTimeout(() => controller.abort(), 10000);
+try {
+  response = await fetch(url, { signal: controller.signal, ... });
+} finally {
+  clearTimeout(timeoutId);
+}
+```
+
+- Handles `AbortError` with user-friendly message: "Request timed out — LinkedIn may be slow or blocking requests."
+- Handles network errors with: "Network error — please check your internet connection."
+
+### Bonus: Added CSS styling
+**File:** `server/public/style.css`
+
+- Added `.url-info-banner` styles with `info`, `warning`, and `success` variants matching the existing design language
+EXIT_CODE=0

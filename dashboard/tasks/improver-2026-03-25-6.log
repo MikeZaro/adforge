@@ -1,0 +1,22 @@
+Let me read the current popup.css to understand what needs to be updated:
+Now I have a clear picture of both files. I'll update the popup.css to match the dark theme from the web app:
+**Done.** Updated the Chrome extension popup to match the professional dark theme.
+
+## Changes Made to `extension/popup/popup.css`:
+
+| Element | Before | After |
+|---------|--------|-------|
+| **Body background** | Purple gradient `#667eea → #764ba2` | Dark `#0d1117` |
+| **Cards** (profile, state, lines) | White `#fff` | Dark `#161b22` with border |
+| **Line cards** | Light `#f9fafb` | Dark `#21262d` |
+| **Text colors** | Dark `#333`, `#666` | Light `#e6edf3`, `#8b949e` |
+| **Header title** | White text | Blue-purple gradient text |
+| **Buttons** | Purple gradient | Blue-purple gradient (matching web) |
+| **Badge: casual** | Blue `#dbeafe/#2563eb` | Green `rgba(63,185,80,0.15)/#3fb950` |
+| **Badge: professional** | Green `#d1fae5/#059669` | Blue `rgba(88,166,255,0.15)/#58a6ff` |
+| **Badge: pain_point** | Yellow `#fef3c7/#d97706` | Warning `rgba(210,153,34,0.15)/#d29922` |
+| **Copy button** | White with light border | Dark `#161b22` with dark border |
+| **Footer link** | White with opacity | Blue accent `#58a6ff` |
+
+Added CSS variables matching the web app for maintainability. The extension popup now seamlessly matches the dashboard — no more jarring visual transition when users click "📊 Dashboard".
+EXIT_CODE=0

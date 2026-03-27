@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>You're on the list! — TicketGenius</title>
+    <meta name="description" content="Thanks for joining the TicketGenius waitlist. We'll be in touch soon.">
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        .thank-you {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 40px 24px;
+            background: radial-gradient(ellipse 80% 50% at 50% 0%, var(--accent-glow), transparent);
+        }
+        
+        .thank-you-content {
+            max-width: 600px;
+        }
+        
+        .thank-you-icon {
+            font-size: 80px;
+            margin-bottom: 32px;
+            display: block;
+        }
+        
+        .thank-you-title {
+            font-size: clamp(32px, 5vw, 48px);
+            font-weight: 700;
+            margin-bottom: 16px;
+            letter-spacing: -0.02em;
+        }
+        
+        .thank-you-message {
+            font-size: 18px;
+            color: var(--text-secondary);
+            margin-bottom: 40px;
+            line-height: 1.7;
+        }
+        
+        .thank-you-next {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 32px;
+            margin-bottom: 40px;
+        }
+        
+        .thank-you-next h3 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+        
+        .thank-you-next ul {
+            list-style: none;
+            text-align: left;
+        }
+        
+        .thank-you-next li {
+            padding: 8px 0;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+        
+        .thank-you-next li::before {
+            content: "✓";
+            color: var(--success);
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+        
+        .back-link {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 500;
+        }
+        
+        .back-link:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <section class="thank-you">
+        <div class="thank-you-content">
+            <span class="thank-you-icon">🎉</span>
+            <h1 class="thank-you-title">You're on the list!</h1>
+            <p class="thank-you-message">Thanks for joining the TicketGenius waitlist. We're building something special for support teams like yours—and you'll be among the first to try it.</p>
+            
+            <div class="thank-you-next">
+                <h3>What happens next?</h3>
+                <ul>
+                    <li>We'll send you a confirmation email shortly</li>
+                    <li>You'll get early access before the public launch</li>
+                    <li>Founding members get special pricing locked in forever</li>
+                    <li>We'll keep you updated on our progress (no spam, promise)</li>
+                </ul>
+            </div>
+            
+            <p><a href="index.html" class="back-link">← Back to homepage</a></p>
+        </div>
+    </section>
+</body>
+</html>

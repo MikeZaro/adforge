@@ -1,0 +1,56 @@
+[tools] read failed: ENOENT: no such file or directory, access 'C:\Users\zarom\adforge\mvp\2026-03-25-tech-research.md'
+[tools] exec failed: At line:1 char:110
++ ... cout-ai-powered-cold-outreach-resea/extension/icons" 2>nul || mkdir " ...
++                                                                ~~
+The token '||' is not a valid statement separator in this version.
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : InvalidEndOfLine
+
+Command exited with code 1
+[tools] exec failed: At line:1 char:3
++ if not exist "C:\Users\zarom\adforge\builds\2026-03-25-leadscout-ai-p ...
++   ~
+Missing '(' after 'if' in if statement.
+    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+    + FullyQualifiedErrorId : MissingOpenParenthesisInIfStatement
+
+Command exited with code 1
+Now I'll build the complete LeadScout MVP. Based on the spec and learnings (especially ERR-20260324-002/003 about SQLite initialization order), I'll create all files.
+Now creating the Chrome extension files:
+Now creating the README and placeholder icons:
+Now let me create simple placeholder icons using a Node script (since canvas may not be available) or provide instructions. I'll write minimal PNG files:
+Now let me verify the build is complete by listing all files and doing a final check:
+All files present. Let me verify the package.json structure and run a quick syntax check:
+All server-side syntax checks passed. Let me also validate the extension files:
+All syntax checks passed. Writing the build completion summary:
+## ✅ Build Complete
+
+**LeadScout MVP** — AI-powered cold email personalization from LinkedIn profiles.
+
+### Files Created (21 total)
+
+| Component | Files |
+|-----------|-------|
+| **Server** | `package.json`, `.env.example`, `server/index.js`, `server/routes/api.js`, `server/services/openai.js`, `server/services/prompts.js`, `server/models/db.js`, `server/views/dashboard.html` |
+| **Extension** | `manifest.json`, `popup/popup.html`, `popup/popup.css`, `popup/popup.js`, `content/scraper.js`, `background/service-worker.js`, `icons/*` |
+| **Docs** | `README.md`, `BUILD-COMPLETE.md` |
+
+### Applied Learnings
+- ✅ **ERR-20260324-002/003**: SQLite statements created after schema init (not at module scope)
+- ✅ **ERR-20260324-004**: All frontend files included
+
+### Syntax Validation
+All 8 JS files pass `node -c` check. Manifest JSON validated.
+
+### To Test
+```bash
+cd builds/2026-03-25-leadscout-ai-powered-cold-outreach-resea
+npm install
+cp .env.example .env  # Add OPENAI_API_KEY
+npm start
+# Load extension: chrome://extensions → Load unpacked → extension/
+```
+
+Build output at:
+`C:\Users\zarom\adforge\builds\2026-03-25-leadscout-ai-powered-cold-outreach-resea\`
+EXIT_CODE=0

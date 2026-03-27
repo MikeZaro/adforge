@@ -160,4 +160,7 @@ Source or information about X is outdated/broken
 [Alternative sources to use]
 ```
 
+## Skills
+Check the **AVAILABLE SKILLS** section at the end of your task prompt. If a skill is relevant to your current task, read its SKILL.md for the full protocol before proceeding. Skills extend your capabilities — use them.
+
 ---

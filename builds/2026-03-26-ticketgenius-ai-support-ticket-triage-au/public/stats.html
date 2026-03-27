@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TicketGenius - Statistics</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎫 TicketGenius</h1>
+      <p class="subtitle">Analytics Dashboard</p>
+      <nav>
+        <a href="/">Generator</a>
+        <a href="stats.html" class="active">Stats</a>
+      </nav>
+    </header>
+
+    <main>
+      <!-- Stats Cards -->
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon">🎫</div>
+          <div class="stat-value" id="stat-tickets">-</div>
+          <div class="stat-label">Tickets Processed</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon">📊</div>
+          <div class="stat-value" id="stat-confidence">-</div>
+          <div class="stat-label">Avg Confidence</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon">📚</div>
+          <div class="stat-value" id="stat-docs">-</div>
+          <div class="stat-label">Documents Uploaded</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon">⏱️</div>
+          <div class="stat-value" id="stat-time">-</div>
+          <div class="stat-label">Time Saved</div>
+        </div>
+      </section>
+
+      <!-- Recent Tickets -->
+      <section class="card">
+        <h2>📋 Recent Tickets</h2>
+        <div id="recent-tickets-status" class="status-message"></div>
+        <div id="recent-tickets" class="tickets-table"></div>
+      </section>
+
+      <!-- Knowledge Base Stats -->
+      <section class="card">
+        <h2>📚 Knowledge Base</h2>
+        <div id="kb-stats">
+          <p>Total chunks: <strong id="stat-chunks">-</strong></p>
+          <p class="description">Chunks are 500-token segments of your documentation used for semantic search.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>TicketGenius - Save 20 minutes per ticket with AI-powered responses</p>
+    </footer>
+  </div>
+
+  <script>
+    // Load stats on page load
+    async function loadStats() {
+      try {
+        const response = await fetch('/api/stats');
+        const data = await response.json();
+
+        document.getElementById('stat-tickets').textContent = data.totalTickets || 0;
+        document.getElementById('stat-confidence').textContent = data.avgConfidence ? `${data.avgConfidence}%` : 'N/A';
+        document.getElementById('stat-docs').textContent = data.totalDocuments || 0;
+        document.getElementById('stat-time').textContent = data.estimatedTimeSaved || '0 minutes';
+        document.getElementById('stat-chunks').textContent = data.totalChunks || 0;
+
+      } catch (error) {
+        console.error('Failed to load stats:', error);
+      }
+    }
+
+    async function loadRecentTickets() {
+      const statusEl = document.getElementById('recent-tickets-status');
+      const tableEl = document.getElementById('recent-tickets');
+
+      try {
+        const response = await fetch('/api/recent-tickets');
+        const data = await response.json();
+
+        if (!data.tickets || data.tickets.length === 0) {
+          tableEl.innerHTML = '<p class="empty-state">No tickets processed yet. Generate your first response to see stats!</p>';
+          return;
+        }
+
+        const table = document.createElement('table');
+        table.innerHTML = `
+          <thead>
+            <tr>
+              <th>Ticket Preview</th>
+              <th>Confidence</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${data.tickets.map(ticket => {
+              const preview = ticket.ticket_text.slice(0, 100) + (ticket.ticket_text.length > 100 ? '...' : '');
+              const confidence = ticket.confidence || 'N/A';
+              const confidenceClass = confidence >= 80 ? 'high' : confidence >= 60 ? 'medium' : 'low';
+              const date = new Date(ticket.created_at).toLocaleString();
+              
+              return `
+                <tr>
+                  <td class="ticket-preview">${escapeHtml(preview)}</td>
+                  <td>
+                    <span class="confidence-badge ${confidenceClass}">
+                      ${confidence}${typeof confidence === 'number' ? '%' : ''}
+                    </span>
+                  </td>
+                  <td class="ticket-date">${date}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        `;
+
+        tableEl.innerHTML = '';
+        tableEl.appendChild(table);
+
+      } catch (error) {
+        console.error('Failed to load recent tickets:', error);
+        statusEl.textContent = 'Failed to load recent tickets';
+        statusEl.className = 'status-message error';
+      }
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Load data on page load
+    loadStats();
+    loadRecentTickets();
+
+    // Refresh every 30 seconds
+    setInterval(() => {
+      loadStats();
+      loadRecentTickets();
+    }, 30000);
+  </script>
+</body>
+</html>

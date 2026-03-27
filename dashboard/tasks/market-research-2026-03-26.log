@@ -1,0 +1,37 @@
+[tools] exec failed: Get-ChildItem : A parameter cannot be found that matches parameter name 'la'.
+At line:1 char:4
++ ls -la research/
++    ~~~
+    + CategoryInfo          : InvalidArgument: (:) [Get-ChildItem], ParameterBindingException
+    + FullyQualifiedErrorId : NamedParameterNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand
+
+Command exited with code 1
+Now I have the full context. Previous research covered:
+- **2026-03-24:** Invoice follow-up, agency onboarding, receipt scanning, review responses, podcast repurposing
+- **2026-03-25:** Cold outreach, property maintenance, contractor quoting, SaaS churn, social media content
+
+Starting fresh research across new industries. Running searches sequentially per learnings (rate limit).
+Research complete. Now writing the comprehensive report.
+Now logging research methods to learnings file.
+**Mission Complete.** 
+
+## Summary
+
+**Wrote:** `research/2026-03-26-pain-points.md` (22KB)
+
+### Top 5 Pain Points Discovered:
+
+| Rank | Product Name | Industry | Score | Key Insight |
+|------|-------------|----------|-------|-------------|
+| 1 | **TicketGenius** | SaaS Support | 8.4/10 | 20%+ of support tickets are repetitive; SMBs lack affordable AI tools |
+| 2 | **ReconcileBot** | Bookkeeping | 8.1/10 | "Hours to minutes" on bank reconciliation; 33M small biz TAM |
+| 3 | **HireFlow** | HR/Recruiting | 7.8/10 | Recruiters spend 15-25% of time on scheduling admin |
+| 4 | **BuildTrack** | Construction | 7.6/10 | Contractors lose money using spreadsheets/"gut instinct" for job costing |
+| 5 | **ProposalPilot** | Gov/B2B | 7.4/10 | 20-40 hours per RFP response; small firms can't compete |
+
+### Top Recommendation:
+**TicketGenius** — AI Support Ticket Triage & Auto-Response. 2-3 week MVP, clearest ROI story (20% of tickets automated = hours saved/week), high willingness to pay in SaaS market.
+
+### Also Updated:
+- `.learnings/LEARNINGS.md` — Added new best practice [LRN-20260326-001] on vertical-specific subreddit research
+EXIT_CODE=0

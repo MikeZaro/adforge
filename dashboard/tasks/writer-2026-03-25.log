@@ -1,0 +1,23 @@
+[tools] edit failed: Found 2 occurrences of the text in C:/Users/zarom/adforge/.learnings/LEARNINGS.md. The text must be unique. Please provide more context to make it unique.
+Now I'll create the MVP spec. Based on the research, I'm speccing a Chrome extension + lightweight backend that can be built in a single coding session.
+Spec written. Now logging the session learning:
+**Writer agent complete.** 
+
+## Deliverables
+
+**Output file:** `mvp/2026-03-25-spec.md` (15KB)
+
+**Spec contents:**
+- **Product:** LeadScout — Chrome extension for cold email personalization
+- **Core features:** LinkedIn profile extraction → AI-generated opening lines → one-click copy
+- **Tech stack:** Node.js + Express + SQLite + Chrome Extension (Manifest V3) + GPT-4o-mini
+- **File structure:** 17 files across server + extension directories
+- **API design:** 5 endpoints with full request/response schemas
+- **Data model:** SQLite schema with generations table
+- **Success criteria:** 15 testable checkboxes for Debugger agent
+- **Build order:** 6 phases, ~2 hours total
+
+**Learning logged:** `[LRN-20260325-003]` — Chrome extension + lightweight backend architecture pattern for browser-based AI tools.
+
+Ready for Coder.
+EXIT_CODE=0

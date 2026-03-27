@@ -1,0 +1,208 @@
+{
+  "2026-03-25": {
+    "research": {
+      "status": "complete",
+      "file": "research/2026-03-25-pain-points.md"
+    },
+    "marketingPlan": {
+      "status": "complete",
+      "file": "products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/MARKETING-PLAN.md"
+    },
+    "landingPage": {
+      "status": "complete",
+      "dir": "products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/landing",
+      "liveUrl": "/products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/landing/index.html"
+    },
+    "content": {
+      "status": "complete",
+      "file": "products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/content/CONTENT-PLAN.md"
+    },
+    "socialPost": {
+      "status": "active",
+      "posted": [
+        "day1-twitter-thread-1"
+      ],
+      "file": "products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/content/SOCIAL-REPORT.md"
+    },
+    "monitor": {
+      "status": "gate_passed",
+      "signups": 0,
+      "threshold": 50,
+      "forceBuild": true
+    },
+    "spec": {
+      "status": "complete",
+      "file": "mvp/2026-03-25-spec.md",
+      "slug": "leadscout-ai-powered-cold-outreach-resea",
+      "productName": "LeadScout — AI-Powered Cold Outreach Research & Personalization"
+    },
+    "build": {
+      "status": "complete",
+      "dir": "builds/2026-03-25-leadscout-ai-powered-cold-outreach-resea"
+    },
+    "debug": {
+      "status": "complete",
+      "file": "builds/2026-03-25-leadscout-ai-powered-cold-outreach-resea/DEBUG-REPORT.md",
+      "testResults": "12 passed, 0 failed out of 12 tests"
+    },
+    "deploy": {
+      "status": "complete"
+    },
+    "iterate": {
+      "status": "complete",
+      "iteration": 9,
+      "startTime": "2026-03-26T00:28:40.797Z",
+      "currentImprovement": null,
+      "runId": "reviewer-2026-03-25-10",
+      "fixAttempts": 0,
+      "reason": "Review agent found no more improvements needed"
+    },
+    "topScore": 8.2,
+    "topProduct": "LeadScout — AI-Powered Cold Outreach Research & Personalization",
+    "slug": "leadscout-ai-powered-cold-outreach-resea",
+    "approved": true,
+    "approvedAt": "2026-03-25T21:06:53.896Z",
+    "approvedForDeploy": true,
+    "approvedForDeployAt": "2026-03-25T22:42:43.048Z"
+  },
+  "2026-03-26": {
+    "research": {
+      "status": "complete",
+      "startTime": "2026-03-26T00:01:35.318Z",
+      "runId": "market-research-2026-03-26",
+      "file": "research/2026-03-26-pain-points.md"
+    },
+    "marketingPlan": {
+      "status": "complete",
+      "startTime": "2026-03-26T00:55:36.076Z",
+      "runId": "marketing-plan-2026-03-26",
+      "file": "products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/MARKETING-PLAN.md"
+    },
+    "landingPage": {
+      "status": "complete",
+      "startTime": "2026-03-26T00:58:35.594Z",
+      "runId": "landing-2026-03-26",
+      "dir": "products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing",
+      "liveUrl": "/products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html"
+    },
+    "content": {
+      "status": "complete",
+      "startTime": "2026-03-26T01:01:35.635Z",
+      "runId": "content-2026-03-26",
+      "file": "products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/content/CONTENT-PLAN.md"
+    },
+    "socialPost": {
+      "status": "active",
+      "posted": [
+        "launch-thread",
+        "stat-tweet-1"
+      ],
+      "file": "products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/content/SOCIAL-REPORT.md"
+    },
+    "monitor": {
+      "status": "gate_passed",
+      "signups": 1,
+      "threshold": 50,
+      "forceBuild": true
+    },
+    "spec": {
+      "status": "complete",
+      "productName": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+      "slug": "ticketgenius-ai-support-ticket-triage-au",
+      "startTime": "2026-03-26T01:11:14.472Z",
+      "runId": "writer-2026-03-26",
+      "file": "mvp/2026-03-26-spec.md"
+    },
+    "build": {
+      "status": "complete",
+      "startTime": "2026-03-26T01:35:13.791Z",
+      "runId": "coder-2026-03-26",
+      "dir": "builds/2026-03-26-ticketgenius-ai-support-ticket-triage-au"
+    },
+    "debug": {
+      "status": "complete",
+      "iteration": 3,
+      "startTime": "2026-03-26T01:56:17.890Z",
+      "file": "builds/2026-03-26-ticketgenius-ai-support-ticket-triage-au/DEBUG-REPORT.md",
+      "testResults": "12 passed, 0 failed out of 12 tests"
+    },
+    "deploy": {
+      "status": "pending"
+    },
+    "iterate": {
+      "status": "pending",
+      "iteration": 0
+    },
+    "topScore": 8.4,
+    "topProduct": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+    "slug": "ticketgenius-ai-support-ticket-triage-au",
+    "approved": true,
+    "approvedAt": "2026-03-26T00:53:24.896Z",
+    "skipped": false,
+    "techResearch": {
+      "status": "pending",
+      "startTime": "2026-03-26T01:35:13.770Z",
+      "runId": "tech-research-2026-03-26",
+      "retries": 1
+    }
+  },
+  "2026-03-27": {
+    "research": {
+      "status": "complete",
+      "startTime": "2026-03-27T00:02:36.620Z",
+      "runId": "market-research-2026-03-27",
+      "file": "research/2026-03-27-pain-points.md"
+    },
+    "marketingPlan": {
+      "status": "complete",
+      "startTime": "2026-03-27T16:06:06.321Z",
+      "runId": "marketing-plan-2026-03-27",
+      "file": "products/2026-03-27-authassist-ai-prior-authorization-automa/MARKETING-PLAN.md"
+    },
+    "landingPage": {
+      "status": "complete",
+      "startTime": "2026-03-27T16:08:28.944Z",
+      "runId": "landing-2026-03-27",
+      "dir": "products/2026-03-27-authassist-ai-prior-authorization-automa/landing",
+      "liveUrl": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html"
+    },
+    "content": {
+      "status": "complete",
+      "startTime": "2026-03-27T16:11:02.443Z",
+      "runId": "content-2026-03-27",
+      "file": "products/2026-03-27-authassist-ai-prior-authorization-automa/content/CONTENT-PLAN.md"
+    },
+    "socialPost": {
+      "status": "active",
+      "posted": [],
+      "file": "products/2026-03-27-authassist-ai-prior-authorization-automa/content/SOCIAL-REPORT.md"
+    },
+    "monitor": {
+      "status": "waiting",
+      "signups": 0,
+      "threshold": 50
+    },
+    "spec": {
+      "status": "pending"
+    },
+    "build": {
+      "status": "pending"
+    },
+    "debug": {
+      "status": "pending"
+    },
+    "deploy": {
+      "status": "pending"
+    },
+    "iterate": {
+      "status": "pending",
+      "iteration": 0
+    },
+    "topScore": 8.7,
+    "topProduct": "AuthAssist — AI Prior Authorization Automation for Medical Practices",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "approved": true,
+    "approvedAt": "2026-03-27T16:05:52.720Z",
+    "skipped": false
+  }
+}

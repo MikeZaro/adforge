@@ -1,0 +1,29 @@
+[tools] web_search failed: Brave Search API error (429): {"type":"ErrorResponse","error":{"id":"c3cdacb9-fa91-4d79-8b0a-69062b2f2d9d","status":429,"detail":"Request rate limit exceeded for plan","meta":{"plan":"Free","rate_limit":1,"rate_current":1,"quota_limit":2000,"quota_current":16,"org_rate_limit":null,"org_rate_current":0,"component":"rate_limiter"},"code":"RATE_LIMITED"},"time":1774391671}
+MVP spec complete: `mvp/2026-03-24-spec.md`
+
+**PaymentHound** — Automated Invoice Follow-Up for Freelancers
+
+### What I Built
+
+A complete, buildable specification covering:
+- **5 core features:** Add Invoice, Automated Reminder Sequence, Mark as Paid, Invoice Dashboard, Email Settings
+- **Tech stack:** Node.js + Express + SQLite + Resend + node-cron
+- **14 files** in complete file structure
+- **7 API endpoints** with full request/response schemas
+- **3 data entities** (Invoice, Settings, EmailLog) with all fields typed
+- **3 email templates** (Day 3/10/20 escalating tone)
+- **29 success criteria** for the Debugger to verify
+- **Reminder logic pseudocode** showing the exact escalation algorithm
+
+### Key Design Decisions
+
+1. **SQLite over Postgres** — Zero config, one file, perfect for MVP velocity
+2. **Resend over SendGrid** — Modern API, better DX, generous free tier
+3. **node-cron over Bull/Redis** — No external dependencies for MVP scale
+4. **Vanilla JS over React** — No build step, ship in hours not days
+5. **Single-user design** — No auth complexity for MVP (add later if validated)
+
+### Next Step
+
+Hand `mvp/2026-03-24-spec.md` to the **Coder agent**. The spec is fully literal — no interpretation needed.
+EXIT_CODE=0

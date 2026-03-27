@@ -44,3 +44,6 @@ Create DEPLOY-REPORT.md with:
 ## Output
 - `DEPLOY-REPORT.md` in the project directory
 - Must contain `## Live URL` section with the actual URL
+
+## Skills
+Check the **AVAILABLE SKILLS** section at the end of your task prompt. If a skill is relevant to your current task, read its SKILL.md for the full protocol before proceeding. Skills extend your capabilities — use them.

@@ -145,4 +145,7 @@ After each run:
 - Track which pain point categories yield highest scores over time
 - Read previous research files to avoid duplicates
 
+## Skills
+Check the **AVAILABLE SKILLS** section at the end of your task prompt. If a skill is relevant to your current task, read its SKILL.md for the full protocol before proceeding. Skills extend your capabilities — use them.
+
 ---

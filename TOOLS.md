@@ -193,6 +193,53 @@ Then:
 
 ---
 
+### 🔍 Error Pattern Detector
+**Purpose:** Analyzes `.learnings/ERRORS.md` for recurring patterns and generates preventive code snippets
+**Location:** `~/.openclaw/skills/error-pattern-detector/`
+**Primary User:** Debugger agent
+**Integration:** Works with self-improvement skill's error logs
+
+**Usage:**
+```bash
+# Detect patterns
+python3 ~/.openclaw/skills/error-pattern-detector/scripts/detect_patterns.py
+
+# Detailed report
+python3 ~/.openclaw/skills/error-pattern-detector/scripts/detect_patterns.py --detailed
+
+# Filter by area
+python3 ~/.openclaw/skills/error-pattern-detector/scripts/detect_patterns.py --area backend
+
+# Generate prevention snippet
+python3 ~/.openclaw/skills/error-pattern-detector/scripts/generate_snippets.py ERR-20250115-001
+```
+
+**When to use:**
+- **Before debugging** - Check if error is a known pattern
+- **After fixing recurring errors (3+)** - Generate prevention snippet
+- **During heartbeats** - Review patterns for systemic issues
+- **Planning refactors** - Check error history in area first
+
+**Pattern categories:**
+- `null_pointer` - Missing null/undefined checks
+- `timeout` - Network/async timeouts
+- `validation` - Input validation failures
+- `config` - Invalid/missing configuration
+- `type_mismatch` - Type conversion errors
+- `dependency` - Missing deps, version conflicts
+- `permission` - File/network permission errors
+- `concurrency` - Race conditions, deadlocks
+
+**Output:**
+- Prevention code snippets in `.learnings/snippets/`
+- Pattern summaries with occurrence counts
+- Integration points for defensive code
+- JSON export for automation
+
+**Quick Reference:** See `~/.openclaw/skills/error-pattern-detector/DEBUGGER-QUICK-REF.md`
+
+---
+
 ## Devices & Infrastructure
 *(Add as discovered)*
 

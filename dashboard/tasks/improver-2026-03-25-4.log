@@ -1,0 +1,29 @@
+Now I understand the issue. The main app uses a professional dark theme (#0d1117 background) while the dashboard pages use a light purple gradient. I'll update both files to match the dark theme.
+Done. Updated both files to match the main app's dark theme:
+
+**Changes made to `dashboard.html` and `generation-detail.html`:**
+
+1. **Background**: Changed from `linear-gradient(135deg, #667eea 0%, #764ba2 100%)` → `#0d1117` (--bg-primary)
+
+2. **Added CSS variables** matching the main app:
+   - `--bg-primary: #0d1117`
+   - `--bg-secondary: #161b22`
+   - `--bg-tertiary: #21262d`
+   - `--border-color: #30363d`
+   - `--text-primary: #e6edf3`
+   - `--text-secondary: #8b949e`
+   - `--text-muted: #6e7681`
+   - `--accent-primary: #58a6ff`
+   - `--accent-success: #3fb950`
+   - `--accent-purple: #a371f7`
+
+3. **Cards**: Changed from white backgrounds with box-shadows → dark backgrounds (`--bg-secondary`) with borders (`--border-color`)
+
+4. **Text colors**: Updated from light-theme colors (#333, #666, #999) → dark-theme variables
+
+5. **Links/buttons**: Updated from purple (#667eea) → accent-primary (#58a6ff) with purple hover
+
+6. **Navigation links**: Changed from white-on-glass style → dark theme with borders matching main app
+
+Users now have a consistent dark theme experience when navigating between the main app, dashboard, and generation detail pages.
+EXIT_CODE=0

@@ -42,8 +42,8 @@ app.get('/dashboard', (req, res) => {
     
     // Calculate average per day
     let avgPerDay = 0;
-    if (stats.allTime > 0 && stats.lastGeneration) {
-      const firstGen = new Date(stats.lastGeneration);
+    if (stats.allTime > 0 && stats.firstGeneration) {
+      const firstGen = new Date(stats.firstGeneration);
       const now = new Date();
       const daysDiff = Math.max(1, Math.ceil((now - firstGen) / (1000 * 60 * 60 * 24)));
       avgPerDay = Math.round(stats.allTime / daysDiff * 10) / 10;
