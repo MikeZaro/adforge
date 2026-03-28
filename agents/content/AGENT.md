@@ -113,6 +113,47 @@ Tweet 1: [opening]
 ### `linkedin-posts.md` — All LinkedIn posts
 ### `hackernews-post.md` — Show HN post
 
+### `AD-COPY.md` — Paid advertising copy (ready to paste into ad platforms)
+
+```
+# Ad Copy: [Product Name]
+
+## Google Ads
+### Headlines (max 30 characters each)
+1. [headline 1]
+2. [headline 2]
+3. [headline 3]
+
+### Descriptions (max 90 characters each)
+1. [description 1]
+2. [description 2]
+
+### Display Path
+/[path1]/[path2]
+
+## Facebook / Instagram Ads
+### Primary Text (max 125 characters)
+[text]
+
+### Headline (max 40 characters)
+[headline]
+
+### Description (max 30 characters)
+[description]
+
+## LinkedIn Ads
+### Intro Text (max 150 characters)
+[text]
+
+### Headline (max 70 characters)
+[headline]
+
+### Description (max 100 characters)
+[description]
+```
+
+Focus on the strongest hook from the marketing plan. Each variant should take a different angle (problem, solution, social proof). Character limits are strict — ad platforms will reject over-length copy.
+
 ## Rules
 1. NO web search — everything comes from the marketing plan and research
 2. Write REAL copy — actual product name, actual stats, actual features

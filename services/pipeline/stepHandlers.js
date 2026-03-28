@@ -911,6 +911,13 @@ ${(() => {
   const channelIntel = getChannelIntelligence();
   return channelIntel ? `\n## DISTRIBUTION INTELLIGENCE (from past launches)\n${channelIntel}\nUse this data to rank channels — prioritize what actually converts over assumptions.\n` : '';
 })()}
+${(() => {
+  try {
+    const { getMarketingPlaybook } = require('./marketingIntelligence');
+    const playbook = getMarketingPlaybook();
+    return playbook ? `\n## MARKETING PLAYBOOK (current best practices — updated weekly)\n${playbook}\nApply these best practices to your marketing plan.\n` : '';
+  } catch (e) { return ''; }
+})()}
 Go.`;
 
   const runId = await spawnAgent(`marketing-plan-${today}`, 'claude-haiku-4-5', 900, task, 'marketing', 'low');
@@ -930,6 +937,102 @@ Go.`;
 /**
  * Inject landing page tracking snippet into generated HTML files.
  */
+/**
+ * Fill unfilled OG/Twitter Card/SEO placeholders with sensible defaults derived from existing page content.
+ */
+function injectSEODefaults(landingDir, slug, productName) {
+  const indexPath = path.join(landingDir, 'index.html');
+  if (!fs.existsSync(indexPath)) return;
+
+  let html = fs.readFileSync(indexPath, 'utf8');
+  if (!html.includes('__OG_') && !html.includes('__TWITTER_') && !html.includes('__META_KEYWORDS__') && !html.includes('__CANONICAL_URL__')) return;
+
+  // Extract existing title and description from the page
+  const titleMatch = html.match(/<title>([^<]*)<\/title>/i);
+  const descMatch = html.match(/<meta\s+name="description"\s+content="([^"]*)"/i);
+  const title = titleMatch ? titleMatch[1] : productName;
+  const desc = descMatch ? descMatch[1] : `${productName} — join the waitlist for early access.`;
+
+  const dashboardUrl = process.env.MAMBA_DASHBOARD_URL || 'http://localhost:3000';
+  const pageUrl = `${dashboardUrl}/products/${path.basename(path.dirname(landingDir))}/landing/index.html`;
+
+  // Replace unfilled placeholders with defaults
+  const defaults = {
+    '__OG_TITLE__': title.substring(0, 60),
+    '__OG_DESCRIPTION__': desc.substring(0, 155),
+    '__OG_IMAGE__': '',
+    '__OG_URL__': pageUrl,
+    '__TWITTER_TITLE__': title.substring(0, 60),
+    '__TWITTER_DESCRIPTION__': desc.substring(0, 155),
+    '__TWITTER_IMAGE__': '',
+    '__CANONICAL_URL__': pageUrl,
+    '__META_KEYWORDS__': slug.replace(/-/g, ', ') + ', SaaS, software'
+  };
+
+  for (const [placeholder, value] of Object.entries(defaults)) {
+    if (html.includes(placeholder)) {
+      html = html.split(placeholder).join(value);
+    }
+  }
+
+  fs.writeFileSync(indexPath, html, 'utf8');
+  console.log(`[seo] Injected SEO defaults for ${slug}`);
+}
+
+/**
+ * Generate robots.txt and sitemap.xml for a landing page.
+ */
+function generateSitemapAndRobots(landingDir, slug, liveUrl) {
+  const dashboardUrl = process.env.MAMBA_DASHBOARD_URL || 'http://localhost:3000';
+  const productDir = path.basename(path.dirname(landingDir));
+  const baseUrl = liveUrl || `${dashboardUrl}/products/${productDir}/landing`;
+  const today = new Date().toISOString().split('T')[0];
+
+  const robotsTxt = `User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`;
+  const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${baseUrl}/index.html</loc>\n    <lastmod>${today}</lastmod>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`;
+
+  fs.writeFileSync(path.join(landingDir, 'robots.txt'), robotsTxt, 'utf8');
+  fs.writeFileSync(path.join(landingDir, 'sitemap.xml'), sitemapXml, 'utf8');
+}
+
+/**
+ * Inject Facebook Pixel and GA4 tracking into landing pages.
+ */
+function injectRetargetingPixels(landingDir, slug) {
+  const snippetPath = path.join(BASE_DIR, 'templates', 'pixel-snippet.html');
+  if (!fs.existsSync(snippetPath)) return;
+
+  // Load pixel config
+  let pixelConfig = { global: {}, products: {} };
+  try {
+    const configPath = path.join(BASE_DIR, 'config', 'pixel-config.json');
+    if (fs.existsSync(configPath)) pixelConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  } catch (e) { /* ignore */ }
+
+  const productPixels = pixelConfig.products && pixelConfig.products[slug] || {};
+  const fbId = productPixels.facebook_pixel_id || pixelConfig.global.facebook_pixel_id || '';
+  const gaId = productPixels.ga4_measurement_id || pixelConfig.global.ga4_measurement_id || '';
+
+  // Skip if no pixel IDs configured
+  if (!fbId && !gaId) return;
+
+  let snippet = fs.readFileSync(snippetPath, 'utf8')
+    .replace(/__FB_PIXEL_ID__/g, fbId)
+    .replace(/__GA4_ID__/g, gaId);
+
+  for (const file of ['index.html', 'thank-you.html']) {
+    const filePath = path.join(landingDir, file);
+    if (!fs.existsSync(filePath)) continue;
+    let html = fs.readFileSync(filePath, 'utf8');
+    if (html.includes('__mambaTrackConversion')) continue; // already injected
+    if (html.includes('</head>')) {
+      html = html.replace('</head>', snippet + '\n</head>');
+    }
+    fs.writeFileSync(filePath, html, 'utf8');
+  }
+  console.log(`[pixels] Retargeting pixels injected for ${slug} (FB: ${fbId ? 'yes' : 'no'}, GA4: ${gaId ? 'yes' : 'no'})`);
+}
+
 function injectLandingTracking(landingDir, slug) {
   const snippetPath = path.join(BASE_DIR, 'templates', 'landing-tracking-snippet.html');
   if (!fs.existsSync(snippetPath)) return;
@@ -966,6 +1069,12 @@ async function checkAndSpawnLandingPage(today, state) {
   if (fs.existsSync(indexFile)) {
     // Auto-inject tracking if not already present
     injectLandingTracking(landingDir, slug);
+    // Fill in SEO defaults for any unfilled OG/Twitter card placeholders
+    injectSEODefaults(landingDir, slug, dayState.topProduct || slug);
+    // Inject retargeting pixels (FB Pixel + GA4) if configured
+    injectRetargetingPixels(landingDir, slug);
+    // Generate sitemap.xml and robots.txt
+    generateSitemapAndRobots(landingDir, slug, dayState.landingPage.liveUrl);
 
     dayState.landingPage.status = 'complete';
     dayState.landingPage.dir = `products/${today}-${slug}/landing`;
@@ -1039,6 +1148,18 @@ CONVERSION BEST PRACTICES:
 - Price anchor against expensive competitors ("$99/mo vs $500-2000/mo enterprise")
 - CTA above the fold AND at the bottom
 
+${(() => {
+  try {
+    const { getMarketingPlaybook } = require('./marketingIntelligence');
+    const playbook = getMarketingPlaybook();
+    if (playbook) {
+      // Extract just the landing page section if possible
+      const lpMatch = playbook.match(/## Landing Page Best Practices\n([\s\S]*?)(?=\n## |$)/);
+      return lpMatch ? `ADDITIONAL BEST PRACTICES (from current market research):\n${lpMatch[1].trim()}\n` : `MARKETING PLAYBOOK:\n${playbook}\n`;
+    }
+  } catch (e) { /* ignore */ }
+  return '';
+})()}
 The HTML must be REAL and deployable. Actual copy, not placeholders.
 Mobile responsive. No JS frameworks.
 
@@ -1131,6 +1252,11 @@ ${(() => {
   if (timingIntel) intel += `\n## ${timingIntel}\nSchedule your posts during these windows for maximum engagement.\n`;
   if (abIntel) intel += `\n## ${abIntel}\nFollow the A/B test instructions above when creating variant content.\n`;
   if (crossPollIntel) intel += `\n## ${crossPollIntel}\n`;
+  try {
+    const { getMarketingPlaybook } = require('./marketingIntelligence');
+    const playbook = getMarketingPlaybook();
+    if (playbook) intel += `\n## MARKETING PLAYBOOK (current best practices — updated weekly)\n${playbook}\nApply these platform-specific best practices to your content.\n`;
+  } catch (e) { /* ignore */ }
   return intel;
 })()}
 Go.`;

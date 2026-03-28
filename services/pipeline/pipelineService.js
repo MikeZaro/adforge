@@ -19,6 +19,7 @@ const { getFeedbackSummary } = require('../feedback/feedbackStore');
 const { loadChannelScores } = require('./channelScoring');
 const { listSubscriptions, summarizeSubscriptionsByProduct } = require('../integrations/stripeService');
 const { aggregateProductUsageBySlug } = require('../analytics/productUsageAnalytics');
+const { loadProxyUsageCostsByProduct } = require('../analytics/costIntelligence');
 const { loadCustomerOpsState } = require('../automation/customerOpsQueue');
 const { loadProductBriefPricing, buildPricingRecommendation, buildPricingImpact } = require('../pricing/pricingIntelligence');
 
@@ -158,7 +159,45 @@ function analyzeFeatureUsage(usage = {}) {
   };
 }
 
-function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug = {}, usageBySlug = {}, customerOpsState = { actions: {} }) {
+function computeProfitabilitySignal(dayState, revenue = {}, usageCost = null) {
+  const billing = dayState.billing || {};
+  const grossRevenue = Number(revenue.latestGross || revenue.mrr || 0);
+  const stripeFees = Number(
+    revenue.latestFees
+    || ((Number(revenue.mrr || 0) * 0.029) + (Number(revenue.count || 0) * 0.30))
+    || 0
+  );
+  const netRevenue = Number(revenue.latestNet || (grossRevenue - stripeFees) || 0);
+  const hostingMonthly = getDeployStatus(dayState) === 'deployed' ? 7 : 0;
+  const aiCost = Number(usageCost && usageCost.costUsd || 0);
+  const contribution = Number((netRevenue - hostingMonthly - aiCost).toFixed(2));
+  const margin = grossRevenue > 0 ? Number(((contribution / grossRevenue) * 100).toFixed(1)) : 0;
+  const activeCustomers = Math.max(Number(revenue.count || 0), Number(billing.activeSubscriptions || 0));
+
+  let status = 'pre_revenue';
+  if (grossRevenue > 0 && contribution > 0) status = 'contributing';
+  else if (grossRevenue > 0 && contribution === 0) status = 'break_even';
+  else if (grossRevenue > 0) status = 'subsidized';
+
+  let score = 0;
+  if (status === 'contributing') score = Math.min(14, 6 + Math.round(Math.max(0, margin) / 10) + Math.min(activeCustomers, 4));
+  if (status === 'break_even') score = 6;
+  if (status === 'subsidized') score = Math.max(-10, -4 - Math.round(Math.abs(margin) / 10));
+
+  return {
+    grossRevenue,
+    stripeFees: Number(stripeFees.toFixed(2)),
+    netRevenue: Number(netRevenue.toFixed(2)),
+    hostingMonthly,
+    aiCost: Number(aiCost.toFixed(2)),
+    contribution,
+    margin,
+    status,
+    score
+  };
+}
+
+function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug = {}, usageBySlug = {}, customerOpsState = { actions: {} }, usageCostsBySlug = {}) {
   const slug = dayState.slug || (dayState.spec && dayState.spec.slug) || null;
   const feedbackSummary = getFeedbackSummary(slug || '');
   const supportRequests = loadSupportRequestsForSlug(slug);
@@ -176,6 +215,7 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   const deployStatus = getDeployStatus(dayState);
   const factoryScore = computeFactoryScore(dayState);
   const revenue = revenueBySlug[slug] || { count: 0, mrr: 0 };
+  const usageCost = usageCostsBySlug[slug] || null;
   const usage = usageBySlug[slug] || {};
   const billing = dayState.billing || {};
   const briefPricing = loadProductBriefPricing(date, slug);
@@ -225,6 +265,7 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   const activatedUsers = Number(usage.activated || 0);
   const repeatUsers = Number(usage.repeatUsers || 0);
   const featureSignals = analyzeFeatureUsage(usage);
+  const profitability = computeProfitabilitySignal(dayState, revenue, usageCost);
   let themeSwitchedFrom = null;
   const lifecycleOpsImpact = computeLifecycleOpsImpact(dayState, slug, revenueBySlug, usageBySlug, customerOpsState);
 
@@ -236,6 +277,7 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     featureDemand: Math.min(5, featureRequests),
     shippedBonus: deployStatus === 'deployed' ? 10 : (factoryScore >= 70 ? 5 : 0),
     revenueSignal: Math.min(15, (activeCustomers * 5) + Math.min(10, Math.round(activeMrr / 50))),
+    profitability: profitability.score,
     retentionRisk: Math.min(20, (paymentFailures * 8) + (retentionRiskSignals * 6)),
     customerBase: Math.min(10, activeCustomers * 3),
     activationDropoff: signedUpUsers >= 3 && activationRate < 40 ? Math.min(15, Math.round((40 - activationRate) / 2) + 4) : 0,
@@ -324,6 +366,9 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     reasons.push(`pricing: ${pricingRecommendation.band.replace(/_/g, ' ')}`);
   }
   if (pricingImpactSummary) reasons.push(pricingImpactSummary);
+  if (profitability.status === 'contributing') reasons.push(`positive contribution margin (${profitability.margin}%)`);
+  if (profitability.status === 'break_even') reasons.push('at break-even contribution');
+  if (profitability.status === 'subsidized') reasons.push(`negative contribution margin (${profitability.margin}%)`);
   if (activeCustomers > 0 || activeMrr > 0) reasons.push(`${activeCustomers} active paid customer(s), $${Math.round(activeMrr)} MRR`);
   if (paymentFailures > 0) reasons.push(`${paymentFailures} recent payment failure${paymentFailures === 1 ? '' : 's'}`);
   if (lastSubscriptionStatus === 'past_due' || lastSubscriptionStatus === 'unpaid') reasons.push(`billing lifecycle at ${lastSubscriptionStatus}`);
@@ -339,7 +384,16 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
 
   let actionClass = 'core_experience';
   let recommendation = 'Monitor signals and keep improving the core product experience.';
-  if (activeCustomers > 0 && paymentFailures > 0) {
+  if (profitability.status === 'subsidized' && activeCustomers > 0) {
+    actionClass = 'pricing_recovery';
+    recommendation = 'This product is generating revenue but is still subsidized after known costs. Tighten pricing, conversion, and retention before adding more scale.';
+  } else if (profitability.status === 'contributing' && bestChannelScore >= 10) {
+    actionClass = 'scale_paid_traction';
+    recommendation = 'This product is already contributing positively. Protect what works, then scale the strongest channel carefully.';
+  } else if (profitability.status === 'break_even' && activeCustomers > 0) {
+    actionClass = 'pricing_optimization';
+    recommendation = 'This product is near break-even. Small conversion, pricing, or retention improvements could push it into positive contribution.';
+  } else if (activeCustomers > 0 && paymentFailures > 0) {
     actionClass = 'billing_recovery';
     recommendation = 'Protect revenue now: fix billing recovery and customer communication before pushing more growth.';
   } else if (activeCustomers > 0 && (lastSubscriptionStatus === 'past_due' || lastSubscriptionStatus === 'unpaid')) {
@@ -477,6 +531,7 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     pricingRecommendation,
     briefPricing,
     featureSignals,
+    profitability,
     usage,
     revenue: { count: activeCustomers, mrr: activeMrr },
     lifecycle: {
@@ -521,6 +576,7 @@ async function rankPastIterationCandidates(state, today) {
   const channelScores = loadChannelScores();
   let revenueBySlug = {};
   let usageBySlug = {};
+  let usageCostsBySlug = {};
   const customerOpsState = loadCustomerOpsState();
   try {
     const subscriptions = await listSubscriptions();
@@ -532,6 +588,12 @@ async function rankPastIterationCandidates(state, today) {
     usageBySlug = await aggregateProductUsageBySlug();
   } catch (e) {
     usageBySlug = {};
+  }
+  try {
+    const usageCosts = await loadProxyUsageCostsByProduct();
+    usageCostsBySlug = usageCosts.byProduct || {};
+  } catch (e) {
+    usageCostsBySlug = {};
   }
   return Object.entries(state)
     .filter(([date, dayState]) => {
@@ -547,7 +609,7 @@ async function rankPastIterationCandidates(state, today) {
     .map(([date, dayState]) => ({
       date,
       dayState,
-      priority: computePostLaunchPriority(dayState, date, channelScores, revenueBySlug, usageBySlug, customerOpsState)
+      priority: computePostLaunchPriority(dayState, date, channelScores, revenueBySlug, usageBySlug, customerOpsState, usageCostsBySlug)
     }))
     .sort((a, b) => {
       if (b.priority.score !== a.priority.score) return b.priority.score - a.priority.score;

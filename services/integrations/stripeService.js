@@ -115,7 +115,11 @@ async function listSubscriptions(limit = 100) {
     const subs = await stripeClient.subscriptions.list({
       limit,
       status: 'active',
-      expand: ['data.items.data.price.product']
+      expand: [
+        'data.items.data.price.product',
+        'data.latest_invoice.charge.balance_transaction',
+        'data.latest_invoice.payment_intent.latest_charge.balance_transaction'
+      ]
     });
     return subs.data;
   } catch (e) {
@@ -145,18 +149,46 @@ function summarizeSubscriptionsByProduct(subscriptions = []) {
           slug,
           count: 0,
           mrr: 0,
-          subscriptionIds: []
+          subscriptionIds: [],
+          latestGross: 0,
+          latestFees: 0,
+          latestNet: 0,
+          invoicesWithFees: 0
         };
       }
 
       bySlug[slug].count += 1;
       bySlug[slug].mrr += (price.unit_amount || 0) / 100;
       if (sub.id) bySlug[slug].subscriptionIds.push(sub.id);
+
+      const latestInvoice = sub.latest_invoice && typeof sub.latest_invoice === 'object'
+        ? sub.latest_invoice
+        : null;
+      const charge =
+        (latestInvoice && latestInvoice.charge && typeof latestInvoice.charge === 'object' && latestInvoice.charge)
+        || (latestInvoice && latestInvoice.payment_intent && typeof latestInvoice.payment_intent === 'object'
+          && latestInvoice.payment_intent.latest_charge
+          && typeof latestInvoice.payment_intent.latest_charge === 'object'
+          && latestInvoice.payment_intent.latest_charge)
+        || null;
+      const balanceTransaction = charge && charge.balance_transaction && typeof charge.balance_transaction === 'object'
+        ? charge.balance_transaction
+        : null;
+
+      if (balanceTransaction) {
+        bySlug[slug].latestGross += (Number(balanceTransaction.amount || 0) / 100);
+        bySlug[slug].latestFees += (Number(balanceTransaction.fee || 0) / 100);
+        bySlug[slug].latestNet += (Number(balanceTransaction.net || 0) / 100);
+        bySlug[slug].invoicesWithFees += 1;
+      }
     }
   }
 
   Object.values(bySlug).forEach((entry) => {
     entry.mrr = Math.round(entry.mrr * 100) / 100;
+    entry.latestGross = Math.round(entry.latestGross * 100) / 100;
+    entry.latestFees = Math.round(entry.latestFees * 100) / 100;
+    entry.latestNet = Math.round(entry.latestNet * 100) / 100;
   });
 
   return bySlug;

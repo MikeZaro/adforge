@@ -1,0 +1,40 @@
+<!-- Retargeting Pixels — Injected by Mamba -->
+<script>
+(function() {
+  // Facebook Pixel
+  var fbId = '__FB_PIXEL_ID__';
+  if (fbId && fbId !== '' && !fbId.startsWith('__')) {
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+    n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+    n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+    t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+    document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    fbq('init', fbId);
+    fbq('track', 'PageView');
+  }
+
+  // Google Analytics 4
+  var gaId = '__GA4_ID__';
+  if (gaId && gaId !== '' && !gaId.startsWith('__')) {
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + gaId;
+    document.head.appendChild(s);
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    window.gtag = gtag;
+    gtag('js', new Date());
+    gtag('config', gaId);
+  }
+
+  // Conversion helpers — called by telemetry on form submit and CTA clicks
+  window.__mambaTrackConversion = function(label) {
+    if (typeof fbq === 'function') fbq('track', 'Lead', { content_name: label || 'waitlist' });
+    if (typeof gtag === 'function') gtag('event', 'conversion', { event_category: 'waitlist', event_label: label || 'signup' });
+  };
+  window.__mambaTrackCTA = function(label) {
+    if (typeof fbq === 'function') fbq('track', 'ViewContent', { content_name: label || 'cta_click' });
+    if (typeof gtag === 'function') gtag('event', 'cta_click', { event_label: label || 'cta' });
+  };
+})();
+</script>

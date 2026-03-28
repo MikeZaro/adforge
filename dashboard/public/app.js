@@ -1553,6 +1553,7 @@ function renderCompanyPanel(el, data) {
   const growthExecution = data.growthExecution || {};
   const customerOpsQueue = data.customerOpsQueue || [];
   const pricingIntelligence = data.pricingIntelligence || [];
+  const costIntelligence = data.costIntelligence || null;
   const recentEvents = data.recentEvents || [];
   el.innerHTML = `
     <div class="cp-page">
@@ -1569,6 +1570,7 @@ function renderCompanyPanel(el, data) {
       <div class="card"><div class="card-header"><span class="card-title">Growth Queue</span></div>${renderCpGrowthQueue(growthQueue, growthExecution)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Customer Ops Queue</span></div>${renderCpCustomerOps(customerOpsQueue)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Pricing Intelligence</span></div>${renderCpPricing(pricingIntelligence)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Cost Intelligence</span></div>${renderCpCostIntelligence(costIntelligence)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Recent Events</span></div>${renderCpRecentEvents(recentEvents)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Deployments</span></div>${renderCpDeploy(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Revenue & Pilots</span></div>${renderCpRevenue(data)}</div>
@@ -1680,6 +1682,8 @@ function renderCpGrowthSignals(item) {
       <span>${esc(String(metrics.activationRate || 0))}% activation</span>
       <span>${esc(String(metrics.repeatRate || 0))}% repeat</span>
       <span>${esc(String(metrics.visitToSignup || 0))}% v->signup</span>
+      <span>${esc(String(metrics.profitabilityStatus || 'pre_revenue').replace(/_/g, ' '))}</span>
+      ${metrics.contributionMargin ? `<span>${esc(String(metrics.contributionMargin))}% margin</span>` : ''}
     </div>
   `;
 }
@@ -2034,6 +2038,70 @@ function renderCpPricing(items) {
       </table>
     </div>
   `;
+}
+
+function renderCpCostIntelligence(cost) {
+  if (!cost || !cost.totals) {
+    return '<div style="padding:16px"><div class="cp-empty">No cost intelligence available yet.</div></div>';
+  }
+
+  const totals = cost.totals || {};
+  const assumptions = cost.assumptions || {};
+  const telemetry = cost.telemetry || {};
+  const rows = Array.isArray(cost.byProduct) ? cost.byProduct : [];
+  const notes = Array.isArray(cost.notes) ? cost.notes : [];
+
+  return `
+    <div style="padding:16px;display:grid;gap:16px">
+      <div class="company-summary">
+        <div class="cp-stat"><div class="cp-stat-value">${fmtMoney(totals.totalKnownMonthly || 0)}</div><div class="cp-stat-label">Known Monthly Cost</div></div>
+        <div class="cp-stat"><div class="cp-stat-value">${fmtMoney(totals.totalEstimatedMid || 0)}</div><div class="cp-stat-label">Estimated Monthly Run Rate</div></div>
+        <div class="cp-stat"><div class="cp-stat-value">${fmtMoney(totals.infraMonthly || 0)}</div><div class="cp-stat-label">Infra Monthly</div></div>
+        <div class="cp-stat"><div class="cp-stat-value">${fmtMoney(totals.aiActualMonthly || 0)}</div><div class="cp-stat-label">Recorded AI Cost</div></div>
+        <div class="cp-stat"><div class="cp-stat-value">${fmtMoney(totals.factoryAgentEstimatedMonthly || 0)}</div><div class="cp-stat-label">Factory Agent AI Est.</div></div>
+        <div class="cp-stat"><div class="cp-stat-value">${fmtMoney((totals.stripeFeeActualLatest || totals.stripeFeeMonthlyEstimate) || 0)}</div><div class="cp-stat-label">Stripe Fees</div></div>
+        <div class="cp-stat"><div class="cp-stat-value">${fmtMoney(totals.netContributionMonthly || 0)}</div><div class="cp-stat-label">Net Contribution</div></div>
+      </div>
+      <div class="cp-theme-kpis">
+        <span><strong>AI range</strong>${esc(fmtMoney(totals.aiEstimatedLow || 0))} - ${esc(fmtMoney(totals.aiEstimatedHigh || 0))}</span>
+        <span><strong>control plane</strong>${esc(fmtMoney(totals.controlPlaneMonthly || 0))}</span>
+        <span><strong>live hosting</strong>${esc(fmtMoney(totals.deployedHostingMonthly || 0))}</span>
+        <span><strong>deploy cap</strong>${esc(String(assumptions.maxRenderDeploys || 0))} products</span>
+        <span><strong>max hosting at cap</strong>${esc(fmtMoney(totals.maxDeploymentHostingMonthly || 0))}</span>
+        <span><strong>external requests</strong>${esc(String(totals.externalRequestCount || 0))}</span>
+        <span><strong>search/api est.</strong>${esc(fmtMoney(totals.searchMonthlyEstimate || 0))}</span>
+        <span><strong>agent runs</strong>${esc(String((telemetry.agentRuns && telemetry.agentRuns.totalRuns) || 0))}</span>
+        ${totals.stripeGrossActualLatest ? `<span><strong>latest Stripe gross</strong>${esc(fmtMoney(totals.stripeGrossActualLatest || 0))}</span>` : ''}
+        ${totals.stripeNetActualLatest ? `<span><strong>latest Stripe net</strong>${esc(fmtMoney(totals.stripeNetActualLatest || 0))}</span>` : ''}
+      </div>
+      <div class="cp-table-wrap">
+        <table class="cp-table">
+          <thead><tr><th>Product</th><th>MRR</th><th>Stripe Net</th><th>Hosting</th><th>AI</th><th>Stripe</th><th>Known Net</th><th>Margin</th><th>Signals</th></tr></thead>
+          <tbody>${rows.map((item) => `
+            <tr>
+              <td>${item.date ? `<a class="cp-link" onclick="openProduct('${item.date}')">${esc(item.name)}</a>` : esc(item.name)}</td>
+              <td>${fmtMoney(item.mrr || 0)}</td>
+              <td>${fmtMoney(item.netRevenue || 0)}</td>
+              <td>${fmtMoney(item.hostingMonthly || 0)}</td>
+              <td>${fmtMoney(item.aiActualMonthly || 0)}</td>
+              <td>${fmtMoney(item.stripeFeeMonthlyEstimate || 0)}</td>
+              <td>${fmtMoney(item.netAfterKnownCosts || 0)}</td>
+              <td><span class="cp-badge ${renderCpProfitabilityClass(item.profitabilityStatus)}">${esc(String(item.contributionMargin || 0))}%</span></td>
+              <td><div class="cp-signals"><span>${esc(item.deployStatus || 'pending')}</span><span>${item.subscriptions || 0} subs</span><span>${item.aiCalls30d || 0} AI calls</span><span>${esc(String(item.profitabilityStatus || 'pre_revenue').replace(/_/g, ' '))}</span></div></td>
+            </tr>
+          `).join('')}</tbody>
+        </table>
+      </div>
+      ${notes.length ? `<div class="cp-pricing-trail">${notes.map((note) => `<div>${esc(note)}</div>`).join('')}</div>` : ''}
+    </div>
+  `;
+}
+
+function renderCpProfitabilityClass(status) {
+  if (status === 'contributing') return 'complete';
+  if (status === 'break_even') return 'waiting';
+  if (status === 'subsidized') return 'failed';
+  return 'pending';
 }
 
 function renderCpPricingImpact(impact) {
@@ -2481,6 +2549,7 @@ function renderCpIterationPriority(items) {
               }))) : ''}
               ${['pricing_optimization', 'pricing_recovery'].includes(item.actionClass) ? renderCpPricingHistory(item.pricingHistory, item.pricingRecommendation) : ''}
               ${renderCpPricingPriorityImpact(item.pricingImpact, item.pricingImpactSignal)}
+              ${renderCpProfitabilityImpact(item.profitability)}
               ${renderCpLifecycleOpsImpact(item.lifecycleOpsImpact)}
               ${renderCpThemeChecklist(item.actionClass, true)}
               ${renderCpThemeKpis(item.kpis)}
@@ -2574,6 +2643,20 @@ function renderCpPricingPriorityImpact(pricingImpact, pricingImpactSignal) {
       <div class="cp-theme-kpis">
         <span><span class="cp-badge ${badgeClass}">${esc(badgeLabel)}</span></span>
         ${highlights.map((item) => `<span>${esc(item)}</span>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderCpProfitabilityImpact(profitability) {
+  if (!profitability || !profitability.status) return '';
+  const label = String(profitability.status).replace(/_/g, ' ');
+  return `
+    <div class="cp-kpi-impact compact">
+      <div class="cp-theme-kpis">
+        <span><strong>margin</strong>${esc(String(profitability.margin || 0))}%</span>
+        <span><strong>contribution</strong>${esc(fmtMoney(profitability.contribution || 0))}</span>
+        <span><strong>status</strong>${esc(label)}</span>
       </div>
     </div>
   `;

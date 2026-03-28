@@ -78,6 +78,7 @@ function buildGrowthAction(product, channelScores, messageBank, growthState = { 
   const signups = Number(product.signups || 0);
   const uniqueViews = Number(product.monitor && product.monitor.uniquePageViews || 0);
   const visitToSignup = uniqueViews > 0 ? round((signups / uniqueViews) * 100) : 0;
+  const profitability = product.profitability || null;
   const latestOutcome = getLatestGrowthOutcome(growthState, product.slug);
   let switchedFrom = null;
 
@@ -116,6 +117,25 @@ function buildGrowthAction(product, channelScores, messageBank, growthState = { 
     recommendation = 'Run structured message and channel tests to find a stronger acquisition path.';
     reasons = ['no clear scale winner yet'];
     priority = 55;
+  }
+
+  if (profitability && profitability.status === 'subsidized') {
+    action = 'fix_funnel_first';
+    recommendation = 'This product is still subsidized after known costs. Improve pricing, conversion, and retention before adding more traffic.';
+    reasons.push(`negative contribution margin (${profitability.margin}%)`);
+    priority = Math.max(priority, 88);
+  } else if (profitability && profitability.status === 'break_even' && action === 'test') {
+    action = 'fix_funnel_first';
+    recommendation = 'This product is near break-even. Focus on funnel and pricing improvements before widening acquisition.';
+    reasons.push('near break-even contribution');
+    priority = Math.max(priority, 76);
+  } else if (profitability && profitability.status === 'contributing' && action === 'fix_funnel_first' && activationRate >= 35) {
+    action = 'scale';
+    recommendation = topChannel
+      ? `This product is contributing positively. Scale ${topChannel.platform} carefully while protecting conversion and retention.`
+      : 'This product is contributing positively. Scale the best-performing acquisition path carefully.';
+    reasons.push(`positive contribution margin (${profitability.margin}%)`);
+    priority = Math.max(priority, 90);
   }
 
   if (repeatRate < 25 && action === 'scale') {
@@ -217,7 +237,10 @@ function buildGrowthAction(product, channelScores, messageBank, growthState = { 
       activationRate,
       repeatRate,
       paidRate: conversionRate,
-      visitToSignup
+      visitToSignup,
+      profitabilityStatus: profitability ? profitability.status : 'pre_revenue',
+      contributionMargin: profitability ? profitability.margin : 0,
+      contribution: profitability ? profitability.contribution : 0
     }
   };
 }

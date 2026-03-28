@@ -18,6 +18,7 @@ const { buildPricingActionId, enrichPricingActions, loadPricingQueueState, setPr
 const { loadGrowthExecutionConfig } = require('../../services/automation/growthExecution');
 const { getRecentFactoryEvents } = require('../../services/observability/factoryEvents');
 const { buildPricingIntelligence } = require('../../services/pricing/pricingIntelligence');
+const { loadProxyUsageCostsByProduct, buildCostIntelligence } = require('../../services/analytics/costIntelligence');
 
 const router = express.Router();
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
@@ -560,6 +561,7 @@ router.get('/api/company-overview', async (req, res) => {
         pricingHistory: slug && pricingQueueState.history ? (pricingQueueState.history[slug] || []).slice(-5) : [],
         pricingImpact: priority.pricingImpact || null,
         pricingImpactSignal: priority.pricingImpactSignal || 0,
+        profitability: priority.profitability || null,
         featureSignals: priority.featureSignals || null,
         kpis: buildThemeKpis(priority.actionClass || 'core_experience', day, revenueSignal, lifecycle, supportRequests, feedbackSummary),
         kpiImpact: priority.kpiImpact || (day.iterate && day.iterate.kpiImpact ? day.iterate.kpiImpact : null),
@@ -575,6 +577,9 @@ router.get('/api/company-overview', async (req, res) => {
       acc.qualifiedLeads += product.qualifiedLeads;
       acc.pilotInterests += product.pilotInterests;
       acc.revenueProducts += product.revenueSignal && product.revenueSignal.count > 0 ? 1 : 0;
+      acc.latestGrossRevenue += product.revenueSignal && product.revenueSignal.latestGross ? product.revenueSignal.latestGross : 0;
+      acc.latestStripeFees += product.revenueSignal && product.revenueSignal.latestFees ? product.revenueSignal.latestFees : 0;
+      acc.latestNetRevenue += product.revenueSignal && product.revenueSignal.latestNet ? product.revenueSignal.latestNet : 0;
       acc.paymentFailures += product.billing && product.billing.paymentFailures ? product.billing.paymentFailures : 0;
       acc.activeCustomers += product.lifecycle && product.lifecycle.active ? product.lifecycle.active : 0;
       acc.pastDueCustomers += product.lifecycle && product.lifecycle.pastDue ? product.lifecycle.pastDue : 0;
@@ -597,6 +602,9 @@ router.get('/api/company-overview', async (req, res) => {
       qualifiedLeads: 0,
       pilotInterests: 0,
       revenueProducts: 0,
+      latestGrossRevenue: 0,
+      latestStripeFees: 0,
+      latestNetRevenue: 0,
       paymentFailures: 0,
       activeCustomers: 0,
       pastDueCustomers: 0,
@@ -608,7 +616,21 @@ router.get('/api/company-overview', async (req, res) => {
       dormantUsers: 0,
       revenue
     });
-    const growthQueue = enrichGrowthQueueActions(buildGrowthQueue(products));
+    const costIntelligence = buildCostIntelligence(products, totals, {
+      usageCosts: await loadProxyUsageCostsByProduct(),
+      maxRenderDeploys: 5,
+      queueState: { growthQueue: [], customerOpsQueue: [], pricingIntelligence: [] }
+    });
+    const profitabilityBySlug = Object.fromEntries((costIntelligence.byProduct || []).map((item) => [item.slug, {
+      status: item.profitabilityStatus,
+      margin: item.contributionMargin,
+      contribution: item.netAfterKnownCosts
+    }]));
+    const productsWithProfitability = products.map((product) => ({
+      ...product,
+      profitability: profitabilityBySlug[product.slug] || null
+    }));
+    const growthQueue = enrichGrowthQueueActions(buildGrowthQueue(productsWithProfitability));
     const productBySlug = Object.fromEntries(products.map((product) => [product.slug, product]));
     const customerOpsState = loadCustomerOpsState();
     const customerOpsQueue = enrichCustomerOpsActions(
@@ -619,9 +641,10 @@ router.get('/api/company-overview', async (req, res) => {
       ...action,
       outcome: buildCustomerOpsOutcome(action, action.task, productBySlug[action.slug])
     }));
-    const pricingIntelligence = enrichPricingActions(buildPricingIntelligence(products));
+    const pricingIntelligence = enrichPricingActions(buildPricingIntelligence(productsWithProfitability));
+    const usageCosts = await loadProxyUsageCostsByProduct();
     const pricingBySlug = Object.fromEntries(pricingIntelligence.map((item) => [item.slug, item]));
-    const enrichedProducts = products.map((product) => ({
+    const enrichedProducts = productsWithProfitability.map((product) => ({
       ...product,
       pricingDraft: pricingBySlug[product.slug] ? pricingBySlug[product.slug].pricingDraft || null : null,
       pricingTask: pricingBySlug[product.slug] ? pricingBySlug[product.slug].task || null : null
@@ -631,6 +654,11 @@ router.get('/api/company-overview', async (req, res) => {
       pricingDraft: pricingBySlug[item.slug] ? pricingBySlug[item.slug].pricingDraft || null : item.pricingDraft || null,
       pricingTask: pricingBySlug[item.slug] ? pricingBySlug[item.slug].task || null : null
     }));
+    const finalCostIntelligence = buildCostIntelligence(enrichedProducts, totals, {
+      usageCosts,
+      maxRenderDeploys: 5,
+      queueState: { growthQueue, customerOpsQueue, pricingIntelligence }
+    });
 
     res.json({
       products: enrichedProducts,
@@ -640,6 +668,7 @@ router.get('/api/company-overview', async (req, res) => {
       growthExecution: loadGrowthExecutionConfig(),
       customerOpsQueue,
       pricingIntelligence,
+      costIntelligence: finalCostIntelligence,
       recentEvents: getRecentFactoryEvents(20),
       fetchedAt: new Date().toISOString()
     });

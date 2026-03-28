@@ -120,6 +120,14 @@ function startScheduler(services) {
       scoreChannels();
       extractWinningMessages();
       evaluateAllTests();
+
+      // Community reply monitoring (piggyback on engagement cycle)
+      try {
+        const { collectAllCommunityData } = require('../services/pipeline/communityMonitor');
+        const replies = await collectAllCommunityData();
+        if (replies > 0) console.log(`[community] Collected ${replies} new replies`);
+      } catch (ce) { console.error('[community] Failed:', ce.message); }
+
       console.log('[distribution] Engagement cycle complete');
     } catch (e) { console.error('[distribution] Engagement cycle failed:', e.message); }
   }, 2 * 60 * 60 * 1000);
@@ -236,7 +244,45 @@ function startScheduler(services) {
     } catch (e) { console.error('[funnel] Sweep failed:', e.message); }
   }, 60 * 60 * 1000);
 
-  console.log('  Scheduler: pipeline (3min), skills (1hr), promoter (6hr), patch-monitor (5min), feedback (15min), email-replies (5min), distribution+A/B (2hr), trends (6hr), landing-opt (12hr), daily-iterate (9AM), funnel-sweep (10AM), meta-research (11AM), auto-approve (30min), implement (15min), validate (1hr), log watcher (live)');
+  // Daily competitor scan at 8 AM
+  let lastCompetitorScanHour = -1;
+  setInterval(async () => {
+    const hour = new Date().getHours();
+    if (hour !== 8 || lastCompetitorScanHour === hour) return;
+    lastCompetitorScanHour = hour;
+    try {
+      const { scanAllCompetitors } = require('../services/pipeline/competitorMonitor');
+      const scanned = await scanAllCompetitors();
+      if (scanned > 0) console.log(`[competitor] Scanned ${scanned} products`);
+    } catch (e) { console.error('[competitor] Scan failed:', e.message); }
+  }, 60 * 60 * 1000);
+
+  // Content repurposing check every 12 hours
+  setInterval(async () => {
+    try {
+      const hour = new Date().getHours();
+      if (hour < 6 || hour > 22) return;
+      const { checkRepurposingOpportunities } = require('../services/pipeline/contentRepurposer');
+      const spawned = await checkRepurposingOpportunities();
+      if (spawned > 0) console.log(`[repurpose] Spawned ${spawned} repurposing agents`);
+    } catch (e) { console.error('[repurpose] Failed:', e.message); }
+  }, 12 * 60 * 60 * 1000);
+
+  // Weekly marketing intelligence scout — Monday 7 AM
+  let lastMktIntelDay = -1;
+  setInterval(async () => {
+    const now = new Date();
+    const dayOfYear = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+    if (now.getDay() !== 1 || now.getHours() !== 7 || lastMktIntelDay === dayOfYear) return;
+    lastMktIntelDay = dayOfYear;
+    try {
+      console.log('[mkt-intel] Running weekly marketing intelligence scout...');
+      const { runMarketingIntelligence } = require('../services/pipeline/marketingIntelligence');
+      await runMarketingIntelligence();
+    } catch (e) { console.error('[mkt-intel] Failed:', e.message); }
+  }, 60 * 60 * 1000);
+
+  console.log('  Scheduler: pipeline (3min), skills (1hr), promoter (6hr), patch-monitor (5min), feedback (15min), email-replies (5min), distribution+A/B+community (2hr), trends (6hr), landing-opt (12hr), repurpose (12hr), competitor (8AM), daily-iterate (9AM), funnel-sweep (10AM), meta-research (11AM), mkt-intel (Mon 7AM), auto-approve (30min), implement (15min), validate (1hr), log watcher (live)');
 }
 
 module.exports = { startScheduler };

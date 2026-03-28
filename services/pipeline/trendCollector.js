@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 const { BASE_DIR, CONFIG_DIR } = require('../../shared/config');
+const { recordExternalRequest } = require('../analytics/factoryCostTelemetry');
 
 function loadSocialConfig() {
   const configPath = path.join(CONFIG_DIR, 'social-config.json');
@@ -22,6 +23,12 @@ async function collectTwitterTrends(keywords) {
   try {
     const { TwitterApi } = require('twitter-api-v2');
     const client = new TwitterApi(config.twitter.bearer_token);
+    recordExternalRequest({
+      service: 'twitter',
+      category: 'trend_search',
+      units: 1,
+      metadata: { keywords: keywords.slice(0, 3) }
+    });
 
     const query = keywords.slice(0, 3).join(' OR ') + ' -is:retweet lang:en';
     const result = await client.v2.search(query, {
@@ -91,6 +98,12 @@ async function collectRedditTrends(subreddits) {
     const trends = [];
     for (const sub of subreddits.slice(0, 5)) {
       try {
+        recordExternalRequest({
+          service: 'reddit',
+          category: 'subreddit_hot',
+          units: 1,
+          metadata: { subreddit: sub.replace(/^r\//, '') }
+        });
         const hot = await client.getSubreddit(sub.replace(/^r\//, '')).getHot({ limit: 5 });
         for (const post of hot) {
           if (post.score > 10) {
@@ -123,6 +136,12 @@ async function collectHNTrends(keywords) {
   return new Promise((resolve) => {
     const query = encodeURIComponent(keywords.slice(0, 3).join(' '));
     const url = `https://hn.algolia.com/api/v1/search?query=${query}&tags=story&hitsPerPage=10&numericFilters=points>10`;
+    recordExternalRequest({
+      service: 'hackernews',
+      category: 'trend_search',
+      units: 1,
+      metadata: { keywords: keywords.slice(0, 3) }
+    });
 
     https.get(url, (res) => {
       let data = '';

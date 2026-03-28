@@ -103,6 +103,8 @@
       page: location.pathname,
       ts: Date.now()
     });
+    // Fire retargeting pixel CTA event if available
+    if (typeof window.__mambaTrackCTA === 'function') window.__mambaTrackCTA(label || id);
   }, true);
 
   // --- 4. Form interaction tracking ---
@@ -133,6 +135,8 @@
         page: location.pathname,
         ts: Date.now()
       });
+      // Fire retargeting pixel conversion events if available
+      if (typeof window.__mambaTrackConversion === 'function') window.__mambaTrackConversion('waitlist_signup');
       // Flush immediately on submit
       flush();
     });

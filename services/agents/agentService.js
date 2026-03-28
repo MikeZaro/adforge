@@ -6,6 +6,12 @@ const { ensureDir } = require('../../shared/fsUtils');
 const { updateAgentStatus } = require('./agentState');
 const { getSkillsForAgent } = require('./skillLoader');
 const { getSpawnContext } = require('../selfmod/learningPromoter');
+const {
+  approximateTokensFromText,
+  estimateAgentOutputTokens,
+  estimateAgentCost,
+  recordAgentRunCost
+} = require('../analytics/factoryCostTelemetry');
 
 async function spawnAgent(label, model, timeout, taskPrompt, agentType, thinking) {
   thinking = thinking || 'medium';
@@ -32,6 +38,9 @@ async function spawnAgent(label, model, timeout, taskPrompt, agentType, thinking
   fs.writeFileSync(taskFile, taskPrompt, 'utf8');
 
   const sessionId = `${label}-${Date.now()}`;
+  const inputTokens = approximateTokensFromText(taskPrompt) + 500;
+  const outputTokens = estimateAgentOutputTokens(timeout, thinking);
+  const estimatedCostUsd = estimateAgentCost(model, inputTokens, outputTokens);
 
   const taskFilePosix = taskFile.replace(/\\/g, '/');
   const runnerScript = path.join(TASKS_DIR, `${label}-run.sh`);
@@ -66,6 +75,18 @@ async function spawnAgent(label, model, timeout, taskPrompt, agentType, thinking
       context: null
     });
   }
+
+  recordAgentRunCost({
+    label,
+    model,
+    agentType,
+    thinking,
+    timeoutSeconds: timeout,
+    inputTokens,
+    outputTokens,
+    costUsd: estimatedCostUsd,
+    estimated: true
+  });
 
   console.log(`[pipeline] Spawned ${label} (PID: ${child.pid})`);
   return runId;

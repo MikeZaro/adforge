@@ -92,4 +92,50 @@ router.post('/api/social/drafts/approve-all', async (req, res) => {
   }
 });
 
+// GET /api/social/community — All community replies across products
+router.get('/api/social/community', (req, res) => {
+  try {
+    const { loadPipelineState } = require('../../services/pipeline/pipelineState');
+    const { loadCommunityData } = require('../../services/pipeline/communityMonitor');
+    const state = loadPipelineState();
+    const all = [];
+
+    for (const [date, ds] of Object.entries(state)) {
+      if (!ds || !ds.slug) continue;
+      const contentDir = path.join(BASE_DIR, 'products', `${date}-${ds.slug}`, 'content');
+      const data = loadCommunityData(contentDir);
+      if (data.length > 0) {
+        all.push({ date, slug: ds.slug, name: ds.topProduct || ds.slug, entries: data });
+      }
+    }
+
+    // Flatten all flagged replies for quick view
+    const flagged = [];
+    for (const product of all) {
+      for (const entry of product.entries) {
+        for (const reply of (entry.replies || [])) {
+          if (reply.flags && reply.flags.length > 0) {
+            flagged.push({ ...reply, productName: product.name, productDate: product.date });
+          }
+        }
+      }
+    }
+
+    res.json({ products: all, flagged, flaggedCount: flagged.length });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// GET /api/social/community/:date/:slug — Community data for specific product
+router.get('/api/social/community/:date/:slug', (req, res) => {
+  try {
+    const { loadCommunityData } = require('../../services/pipeline/communityMonitor');
+    const contentDir = path.join(BASE_DIR, 'products', `${req.params.date}-${req.params.slug}`, 'content');
+    res.json(loadCommunityData(contentDir));
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 module.exports = router;

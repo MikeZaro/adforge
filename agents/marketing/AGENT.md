@@ -53,6 +53,17 @@ Create `style.css` — external stylesheet for the landing page.
 
 Create `thank-you.html` — simple confirmation page after signup.
 
+### Phase 2.5: SEO Metadata
+In the `<head>` of `index.html`, include proper SEO and social sharing tags:
+- `<title>` — max 60 characters, includes product name and core benefit
+- `<meta name="description">` — max 155 characters, compelling summary with call-to-action
+- `<meta name="keywords">` — 5-8 relevant keywords, comma-separated
+- **Open Graph tags** — `og:title`, `og:description`, `og:url`, `og:type` (use "website"), `og:site_name`
+- **Twitter Card tags** — `twitter:card` (use "summary_large_image"), `twitter:title`, `twitter:description`
+- `<link rel="canonical">` — set to the page URL
+
+These tags ensure the landing page looks professional when shared on social media (not a raw URL). The title and OG description should be different from the hero headline — optimized for search engines and social previews.
+
 ### Phase 3: Write Marketing Report (2 min)
 Create `MARKETING-REPORT.md` with:
 
