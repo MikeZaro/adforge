@@ -24,10 +24,57 @@ function loadSupportRequestsForSlug(slug) {
   }
 }
 
-function buildPostLaunchContext(dayState, slug) {
+function loadCommunitySnapshot(slug, date) {
+  if (!slug || !date) return { totalReplies: 0, flaggedReplies: 0, byFlag: {}, recentFlagged: [] };
+  try {
+    const file = path.join(BASE_DIR, 'products', `${date}-${slug}`, 'content', 'COMMUNITY.json');
+    if (!fs.existsSync(file)) return { totalReplies: 0, flaggedReplies: 0, byFlag: {}, recentFlagged: [] };
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const entries = Array.isArray(data) ? data : [];
+    const replies = entries.flatMap((entry) => Array.isArray(entry.replies) ? entry.replies : []);
+    const flagged = replies.filter((reply) => Array.isArray(reply.flags) && reply.flags.length > 0);
+    const byFlag = {};
+    for (const reply of flagged) {
+      for (const flag of reply.flags) {
+        byFlag[flag] = (byFlag[flag] || 0) + 1;
+      }
+    }
+    return {
+      totalReplies: replies.length,
+      flaggedReplies: flagged.length,
+      byFlag,
+      recentFlagged: flagged.slice(-4)
+    };
+  } catch (e) {
+    return { totalReplies: 0, flaggedReplies: 0, byFlag: {}, recentFlagged: [] };
+  }
+}
+
+function loadCompetitorSnapshot(slug, date) {
+  if (!slug || !date) return null;
+  try {
+    const file = path.join(BASE_DIR, 'products', `${date}-${slug}`, 'COMPETITOR-BRIEF.md');
+    if (!fs.existsSync(file)) return null;
+    const content = fs.readFileSync(file, 'utf8');
+    const headings = content.split('\n')
+      .filter((line) => line.startsWith('## ') && !line.includes('Differentiation Opportunities'))
+      .map((line) => line.replace(/^##\s+/, '').trim());
+    const mentionLines = content.split('\n').filter((line) => line.trim().startsWith('- [')).slice(0, 4);
+    return {
+      competitors: headings.slice(0, 4),
+      mentionLines
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function buildPostLaunchContext(dayState, slug, date = null) {
   const feedbackSummary = getFeedbackSummary(slug);
   const supportRequests = loadSupportRequestsForSlug(slug);
   const channelScores = loadChannelScores();
+  const communitySnapshot = loadCommunitySnapshot(slug, date);
+  const competitorSnapshot = loadCompetitorSnapshot(slug, date);
   const relatedChannels = (channelScores.channels || []).filter((channel) =>
     Array.isArray(channel.products) && channel.products.includes(slug)
   );
@@ -94,6 +141,12 @@ function buildPostLaunchContext(dayState, slug) {
     '',
     'Top channels:',
     topChannels,
+    '',
+    `Community pressure: ${communitySnapshot.flaggedReplies || 0} flagged replies from ${communitySnapshot.totalReplies || 0} total`,
+    `Community signal mix: ${Object.entries(communitySnapshot.byFlag || {}).length ? Object.entries(communitySnapshot.byFlag).map(([flag, count]) => `${flag.replace(/_/g, ' ')} ${count}`).join('; ') : 'none yet'}`,
+    `Recent community examples: ${communitySnapshot.recentFlagged && communitySnapshot.recentFlagged.length ? communitySnapshot.recentFlagged.map((reply) => `[${reply.platform}] ${reply.flags.join(', ')}: ${String(reply.text || '').replace(/\s+/g, ' ').trim().slice(0, 90)}`).join(' | ') : 'none'}`,
+    `Competitor pressure: ${competitorSnapshot && competitorSnapshot.competitors ? competitorSnapshot.competitors.join(', ') : 'no competitor brief yet'}`,
+    `Recent competitor mentions: ${competitorSnapshot && competitorSnapshot.mentionLines && competitorSnapshot.mentionLines.length ? competitorSnapshot.mentionLines.join(' | ') : 'none'}`,
     '',
     `Priority blockers: ${blockers.length ? blockers.join('; ') : 'none'}`
   ].join('\n');

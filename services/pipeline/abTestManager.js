@@ -172,6 +172,27 @@ function evaluateAllTests() {
   }
 }
 
+function getCompletedTestsForSlug(slug) {
+  const tests = loadTests();
+  return tests.filter(t => t.slug === slug && t.status === 'completed' && t.winner);
+}
+
+function getTestResultsSummary(slug) {
+  const completed = getCompletedTestsForSlug(slug);
+  if (completed.length === 0) return '';
+
+  let text = 'A/B TEST RESULTS:\n';
+  for (const t of completed) {
+    text += `- ${t.variable}: Winner is "${t.winner}"`;
+    if (t.results) {
+      const winStats = t.results.find(r => r.name === t.winner);
+      if (winStats) text += ` (${(winStats.avgEngRate * 100).toFixed(1)}% eng)`;
+    }
+    text += '\n';
+  }
+  return text;
+}
+
 module.exports = {
   createTest,
   assignVariant,
@@ -179,5 +200,7 @@ module.exports = {
   evaluateTest,
   getActiveTests,
   getABTestIntelligence,
-  evaluateAllTests
+  evaluateAllTests,
+  getCompletedTestsForSlug,
+  getTestResultsSummary
 };

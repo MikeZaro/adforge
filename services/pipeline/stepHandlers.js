@@ -1623,7 +1623,7 @@ async function checkAndSpawnIterate(today, state) {
     } catch (e) { /* non-critical */ }
 
     const feedbackContent = fs.existsSync(feedback) ? fs.readFileSync(feedback, 'utf8') : 'No user feedback yet.';
-    const postLaunchContext = buildPostLaunchContext(dayState, slug);
+    const postLaunchContext = buildPostLaunchContext(dayState, slug, today);
 
     // Build intelligence brief from all data sources
     const { buildIntelligenceBrief } = require('./intelligenceBrief');
@@ -1802,7 +1802,7 @@ Go.`;
       walkDirImprove(buildDir);
     } catch (e) {}
     const fileList = sourceFiles.map(f => `- builds/${today}-${slug}/${f}`).join('\n');
-    const postLaunchContext = buildPostLaunchContext(dayState, slug);
+    const postLaunchContext = buildPostLaunchContext(dayState, slug, today);
 
     const improveTask = `You are the Improvement Agent. Fix ALL of the following issues in ${productName}.
 

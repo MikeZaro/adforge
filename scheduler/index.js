@@ -282,7 +282,21 @@ function startScheduler(services) {
     } catch (e) { console.error('[mkt-intel] Failed:', e.message); }
   }, 60 * 60 * 1000);
 
-  console.log('  Scheduler: pipeline (3min), skills (1hr), promoter (6hr), patch-monitor (5min), feedback (15min), email-replies (5min), distribution+A/B+community (2hr), trends (6hr), landing-opt (12hr), repurpose (12hr), competitor (8AM), daily-iterate (9AM), funnel-sweep (10AM), meta-research (11AM), mkt-intel (Mon 7AM), auto-approve (30min), implement (15min), validate (1hr), log watcher (live)');
+  // Marketing asset iteration sweep — daily at 9:30 AM
+  let lastMktIterHour = -1;
+  setInterval(async () => {
+    const hour = new Date().getHours();
+    const minute = new Date().getMinutes();
+    if (hour !== 9 || minute < 30 || lastMktIterHour === hour) return;
+    lastMktIterHour = hour;
+    try {
+      console.log('[mkt-iter] Running marketing asset iteration sweep...');
+      const { ensureMarketingIterations } = require('../services/pipeline/marketingAssetIterator');
+      await ensureMarketingIterations();
+    } catch (e) { console.error('[mkt-iter] Sweep failed:', e.message); }
+  }, 60 * 60 * 1000);
+
+  console.log('  Scheduler: pipeline (3min), skills (1hr), promoter (6hr), patch-monitor (5min), feedback (15min), email-replies (5min), distribution+A/B+community (2hr), trends (6hr), landing-opt (12hr), repurpose (12hr), competitor (8AM), daily-iterate (9AM), mkt-asset-iter (9:30AM), funnel-sweep (10AM), meta-research (11AM), mkt-intel (Mon 7AM), auto-approve (30min), implement (15min), validate (1hr), log watcher (live)');
 }
 
 module.exports = { startScheduler };

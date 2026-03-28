@@ -31,6 +31,18 @@ function safeReadText(filePath) {
   return null;
 }
 
+function loadCommunityEntries(slug, date) {
+  try {
+    const contentDir = path.join(BASE_DIR, 'products', `${date}-${slug}`, 'content');
+    const file = path.join(contentDir, 'COMMUNITY.json');
+    if (!fs.existsSync(file)) return [];
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Array.isArray(data) ? data : [];
+  } catch (e) {
+    return [];
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Section builders (each returns markdown string or '')
 // ---------------------------------------------------------------------------
@@ -153,6 +165,56 @@ function buildTrendSection(slug, date) {
   return section + '\n';
 }
 
+function buildCompetitorSection(slug, date) {
+  const briefPath = path.join(BASE_DIR, 'products', `${date}-${slug}`, 'COMPETITOR-BRIEF.md');
+  const content = safeReadText(briefPath);
+  if (!content || content.length < 50) return '';
+
+  const lines = content.split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('## ') || line.startsWith('- '))
+    .slice(0, 12);
+
+  if (lines.length === 0) return '';
+
+  let section = '## COMPETITOR INTELLIGENCE\n';
+  section += lines.join('\n') + '\n';
+  return section + '\n';
+}
+
+function buildCommunitySection(slug, date) {
+  const entries = loadCommunityEntries(slug, date);
+  if (!entries.length) return '';
+
+  const replies = entries.flatMap((entry) => Array.isArray(entry.replies) ? entry.replies : []);
+  const flagged = replies.filter((reply) => Array.isArray(reply.flags) && reply.flags.length > 0);
+  if (!flagged.length) return '';
+
+  const byFlag = {};
+  for (const reply of flagged) {
+    for (const flag of reply.flags) {
+      byFlag[flag] = (byFlag[flag] || 0) + 1;
+    }
+  }
+
+  let section = '## COMMUNITY INTELLIGENCE\n';
+  section += `- ${flagged.length} flagged community replies from ${replies.length} total replies\n`;
+  const topFlags = Object.entries(byFlag).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  if (topFlags.length > 0) {
+    section += '- Main community signals:\n';
+    for (const [flag, count] of topFlags) {
+      section += `  - ${flag.replace(/_/g, ' ')} (${count})\n`;
+    }
+  }
+  section += '- Recent flagged replies:\n';
+  for (const reply of flagged.slice(-5)) {
+    const raw = String(reply.text || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    const safe = sanitizeForPrompt(raw, 'community-reply').text;
+    section += `  - [${reply.platform}] ${reply.flags.join(', ')}: "${safe}"\n`;
+  }
+  return section + '\n';
+}
+
 function buildWinningMessagesSection() {
   const bank = safeReadJson(path.join(KNOWLEDGE_DIR, 'winning-messages.json'));
   if (!bank || !bank.hooks || bank.hooks.length === 0) return '';
@@ -258,6 +320,8 @@ function buildIntelligenceBrief(slug, date, dayState) {
     buildLandingAnalyticsSection(slug, date),
     buildSupportSection(slug),
     buildTrendSection(slug, date),
+    buildCompetitorSection(slug, date),
+    buildCommunitySection(slug, date),
     buildWinningMessagesSection(),
     buildABTestSection(slug),
     buildCrossProductSection(slug),

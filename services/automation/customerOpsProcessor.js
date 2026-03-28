@@ -51,6 +51,16 @@ function buildChecklist(type) {
     support_followup: [
       'Answer the core question directly.',
       'Turn repeated confusion into onboarding improvements.'
+    ],
+    community_question_followup: [
+      'Post the clarification in the original or closest matching public thread.',
+      'Answer the repeated question first, then point to the fastest first-use path.',
+      'Feed repeated confusion back into onboarding/help copy.'
+    ],
+    community_complaint_response: [
+      'Acknowledge the complaint directly before explaining anything else.',
+      'State the current fix, workaround, or next step honestly.',
+      'Feed the complaint pattern back into product/help backlog.'
     ]
   };
 
@@ -60,12 +70,18 @@ function buildChecklist(type) {
 function buildSummary(action) {
   const product = action.productName || 'the product';
   const type = String(action.type || 'customer_ops').replace(/_/g, ' ');
+  if (action.draft && action.draft.channel === 'public_thread') {
+    return `Prepared a ${type} public reply pack for ${product} with suggested thread copy and response guidance.`;
+  }
   return `Prepared a ${type} execution package for ${product} with draft copy, rationale, and operator checklist.`;
 }
 
 function buildNextStep(action) {
   const product = action.productName || 'the product';
   const audience = String(action.audience || 'target users').replace(/_/g, ' ');
+  if (action.draft && action.draft.channel === 'public_thread') {
+    return `Post or adapt the public reply pack for ${product} in the relevant community thread, then watch whether question or complaint pressure drops.`;
+  }
   return `Review and send or schedule this ${product} follow-up for ${audience} when outbound messaging is enabled.`;
 }
 
@@ -92,6 +108,11 @@ function buildRunArtifact(task, delivery) {
     },
     draft: action.draft || null,
     delivery: delivery || null,
+    publicReplyPack: action.draft && action.draft.channel === 'public_thread' ? {
+      reply: action.draft.publicReply || '',
+      operatorNotes: Array.isArray(action.draft.operatorNotes) ? action.draft.operatorNotes : [],
+      outboxPath: delivery && delivery.outboxPath ? delivery.outboxPath : null
+    } : null,
     execution: {
       summary: buildSummary(action),
       nextStep: buildNextStep(action),
@@ -146,6 +167,7 @@ async function processQueuedCustomerOpsTasks(limit = 3) {
         completedAt: new Date().toISOString(),
         outputPath,
         delivery,
+        publicReplyPack: artifact.publicReplyPack || null,
         resultSummary: artifact.execution.summary,
         nextStep: artifact.execution.nextStep,
         updatedAt: new Date().toISOString()

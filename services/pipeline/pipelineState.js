@@ -63,6 +63,12 @@ function getPipelineDayState(state, date) {
       iterate: { status: 'pending', iteration: 0, phase: 'intensive', lastIterationDate: null, waitingSince: null, metricsSnapshot: null },
       // Content iteration tracking
       contentIteration: { status: 'pending', iteration: 0, lastIteratedAt: null },
+      // Marketing asset iteration (landing page, ad copy, A/B application)
+      marketingIteration: {
+        landing: { status: 'pending', iteration: 0, lastIteratedAt: null },
+        adCopy: { status: 'pending', iteration: 0, lastIteratedAt: null },
+        abApply: { status: 'pending', lastAppliedAt: null, appliedTests: [] }
+      },
       // Outcome tracking (feeds back into research quality)
       outcomes: {
         demandValidated: null,

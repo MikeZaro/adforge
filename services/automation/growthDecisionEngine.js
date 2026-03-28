@@ -1,6 +1,7 @@
 const { loadChannelScores } = require('../pipeline/channelScoring');
 const { loadMessageBank } = require('../pipeline/messageBank');
-const { loadGrowthQueueState } = require('./growthQueue');
+const { loadGrowthQueueState, } = require('./growthQueue');
+const { loadCustomerOpsState } = require('./customerOpsQueue');
 
 function round(value) {
   return Math.round((Number(value) || 0) * 10) / 10;
@@ -64,7 +65,19 @@ function buildGrowthKpis(action, topChannel, metrics) {
   return byAction[action] || byAction.test;
 }
 
-function buildGrowthAction(product, channelScores, messageBank, growthState = { actions: {} }) {
+function getLatestPublicReplyOutcome(customerOpsState, slug) {
+  return Object.values((customerOpsState && customerOpsState.actions) || {})
+    .filter((task) =>
+      task &&
+      task.slug === slug &&
+      task.status === 'completed' &&
+      task.delivery &&
+      task.delivery.mode === 'public_thread'
+    )
+    .sort((a, b) => new Date(b.completedAt || b.updatedAt || 0).getTime() - new Date(a.completedAt || a.updatedAt || 0).getTime())[0] || null;
+}
+
+function buildGrowthAction(product, channelScores, messageBank, growthState = { actions: {} }, customerOpsState = { actions: {} }) {
   const relatedChannels = (channelScores.channels || [])
     .filter((channel) => Array.isArray(channel.products) && channel.products.includes(product.slug))
     .sort((a, b) => (b.score || 0) - (a.score || 0));
@@ -80,6 +93,7 @@ function buildGrowthAction(product, channelScores, messageBank, growthState = { 
   const visitToSignup = uniqueViews > 0 ? round((signups / uniqueViews) * 100) : 0;
   const profitability = product.profitability || null;
   const latestOutcome = getLatestGrowthOutcome(growthState, product.slug);
+  const latestPublicReply = getLatestPublicReplyOutcome(customerOpsState, product.slug);
   let switchedFrom = null;
 
   let action = 'test';
@@ -190,6 +204,21 @@ function buildGrowthAction(product, channelScores, messageBank, growthState = { 
     }
   }
 
+  if (latestPublicReply && latestPublicReply.publicReplyPosted) {
+    reasons.push('recent public clarification was posted live');
+    priority += 4;
+    if (action === 'test') {
+      recommendation = 'A recent public clarification is now live. Watch whether question/complaint pressure drops, then compound the strongest channel.';
+    }
+  } else if (latestPublicReply && latestPublicReply.delivery && latestPublicReply.delivery.reason === 'public_reply_pack_ready') {
+    reasons.push('public clarification pack is ready but not posted yet');
+    if (action === 'scale') {
+      switchedFrom = switchedFrom || action;
+      action = 'test';
+      recommendation = 'A public clarification pack is ready but not yet posted. Publish it and watch community pressure before scaling harder.';
+    }
+  }
+
   const recommendedHooks = topHooksForPlatform(messageBank, topChannel && topChannel.platform, 2);
   const suggestedAngles = topAngles(messageBank, 2);
   const strategyNote = switchedFrom
@@ -249,10 +278,11 @@ function buildGrowthQueue(products = []) {
   const channelScores = loadChannelScores();
   const messageBank = loadMessageBank();
   const growthState = loadGrowthQueueState();
+  const customerOpsState = loadCustomerOpsState();
 
   return products
     .filter((product) => product && product.slug)
-    .map((product) => buildGrowthAction(product, channelScores, messageBank, growthState))
+    .map((product) => buildGrowthAction(product, channelScores, messageBank, growthState, customerOpsState))
     .sort((a, b) => (b.priority || 0) - (a.priority || 0));
 }
 

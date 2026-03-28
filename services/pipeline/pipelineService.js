@@ -26,6 +26,52 @@ const { loadProductBriefPricing, buildPricingRecommendation, buildPricingImpact 
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
 const SUPPORT_DIR = path.join(BASE_DIR, 'dashboard', 'support');
 
+function loadCompetitorSnapshot(slug, date) {
+  if (!slug || !date) return null;
+  try {
+    const file = path.join(BASE_DIR, 'products', `${date}-${slug}`, 'COMPETITOR-BRIEF.md');
+    if (!fs.existsSync(file)) return null;
+    const content = fs.readFileSync(file, 'utf8');
+    const competitorsTracked = content.split('\n')
+      .filter((line) => line.startsWith('## ') && !line.includes('Differentiation Opportunities'))
+      .length;
+    const mentionCount = content.split('\n').filter((line) => line.trim().startsWith('- [')).length;
+    return {
+      hasBrief: true,
+      competitorsTracked,
+      mentionCount
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function loadCommunitySnapshot(slug, date) {
+  if (!slug || !date) return { totalReplies: 0, flaggedReplies: 0, byFlag: {}, latestFlagged: [] };
+  try {
+    const file = path.join(BASE_DIR, 'products', `${date}-${slug}`, 'content', 'COMMUNITY.json');
+    if (!fs.existsSync(file)) return { totalReplies: 0, flaggedReplies: 0, byFlag: {}, latestFlagged: [] };
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const entries = Array.isArray(data) ? data : [];
+    const replies = entries.flatMap((entry) => Array.isArray(entry.replies) ? entry.replies : []);
+    const flagged = replies.filter((reply) => Array.isArray(reply.flags) && reply.flags.length > 0);
+    const byFlag = {};
+    for (const reply of flagged) {
+      for (const flag of reply.flags) {
+        byFlag[flag] = (byFlag[flag] || 0) + 1;
+      }
+    }
+    return {
+      totalReplies: replies.length,
+      flaggedReplies: flagged.length,
+      byFlag,
+      latestFlagged: flagged.slice(-5)
+    };
+  } catch (e) {
+    return { totalReplies: 0, flaggedReplies: 0, byFlag: {}, latestFlagged: [] };
+  }
+}
+
 function loadWaitlistForSlug(slug) {
   if (!slug) return [];
   try {
@@ -79,8 +125,10 @@ function computeFactoryScore(dayState) {
   return Math.max(0, Math.min(100, score));
 }
 
-function buildCurrentLifecycleSnapshot(dayState, revenue = {}, usage = {}) {
+function buildCurrentLifecycleSnapshot(dayState, revenue = {}, usage = {}, communitySnapshot = null) {
   const billing = dayState.billing || {};
+  const community = communitySnapshot || loadCommunitySnapshot(dayState.slug || (dayState.spec && dayState.spec.slug) || null, dayState.date || null);
+  const communityFlags = community.byFlag || {};
   return {
     signedUp: Number(usage.signedUp || 0),
     activated: Number(usage.activated || 0),
@@ -90,11 +138,15 @@ function buildCurrentLifecycleSnapshot(dayState, revenue = {}, usage = {}) {
     canceled: Number(billing.lastSubscriptionStatus === 'canceled' ? 1 : 0),
     dormantUsers: Number(usage.dormantUsers || 0),
     churnRiskUsers: Number(usage.churnRiskUsers || 0),
-    paidUsers: Number(usage.paidUsers || 0)
+    paidUsers: Number(usage.paidUsers || 0),
+    communityFlagged: Number(community.flaggedReplies || 0),
+    communityQuestions: Number(communityFlags.question || 0),
+    communityComplaints: Number(communityFlags.complaint || 0),
+    communityFeatureRequests: Number(communityFlags.feature_request || 0)
   };
 }
 
-function computeLifecycleOpsImpact(dayState, slug, revenueBySlug = {}, usageBySlug = {}, customerOpsState = { actions: {} }) {
+function computeLifecycleOpsImpact(dayState, slug, date, revenueBySlug = {}, usageBySlug = {}, customerOpsState = { actions: {} }) {
   if (!slug) return null;
   const actions = Object.values((customerOpsState && customerOpsState.actions) || {})
     .filter((task) => task && task.slug === slug && task.status === 'completed' && task.action);
@@ -106,7 +158,7 @@ function computeLifecycleOpsImpact(dayState, slug, revenueBySlug = {}, usageBySl
   const targetMetric = latest.action && latest.action.targetMetric;
   if (!baseline || !targetMetric) return null;
 
-  const current = buildCurrentLifecycleSnapshot(dayState, revenueBySlug[slug] || {}, usageBySlug[slug] || {});
+  const current = buildCurrentLifecycleSnapshot(dayState, revenueBySlug[slug] || {}, usageBySlug[slug] || {}, loadCommunitySnapshot(slug, date));
   const before = Number(baseline[targetMetric] || 0);
   const after = Number(current[targetMetric] || 0);
   const delta = after - before;
@@ -266,8 +318,13 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   const repeatUsers = Number(usage.repeatUsers || 0);
   const featureSignals = analyzeFeatureUsage(usage);
   const profitability = computeProfitabilitySignal(dayState, revenue, usageCost);
+  const competitorSnapshot = loadCompetitorSnapshot(slug, date);
+  const communitySnapshot = loadCommunitySnapshot(slug, date);
+  const complaintSignals = Number(communitySnapshot.byFlag.complaint || 0);
+  const questionSignals = Number(communitySnapshot.byFlag.question || 0);
+  const communityFeatureSignals = Number(communitySnapshot.byFlag.feature_request || 0);
   let themeSwitchedFrom = null;
-  const lifecycleOpsImpact = computeLifecycleOpsImpact(dayState, slug, revenueBySlug, usageBySlug, customerOpsState);
+  const lifecycleOpsImpact = computeLifecycleOpsImpact(dayState, slug, date, revenueBySlug, usageBySlug, customerOpsState);
 
   const breakdown = {
     bugPressure: Math.min(30, bugs * 8),
@@ -284,6 +341,10 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     repeatDropoff: activatedUsers >= 2 && repeatRate < 35 ? Math.min(12, Math.round((35 - repeatRate) / 2) + 3) : 0,
     pricingOpportunity: ['set_initial', 'raise', 'test_raise', 'review_down'].includes(pricingRecommendation.band)
       ? Math.min(12, pricingRecommendation.confidence === 'medium' ? 8 : 5)
+      : 0,
+    communityPressure: Math.min(12, (complaintSignals * 4) + (questionSignals * 2) + (communityFeatureSignals * 2)),
+    competitorPressure: competitorSnapshot && competitorSnapshot.hasBrief
+      ? Math.min(8, (Number(competitorSnapshot.competitorsTracked || 0) * 2) + Math.min(4, Number(competitorSnapshot.mentionCount || 0)))
       : 0,
     featureFriction: featureSignals.failureHeavyFeature
       ? Math.min(12, Number(featureSignals.failureHeavyFeature.failures || 0) * 3)
@@ -359,6 +420,10 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   if (signedUpUsers >= 3 && activationRate < 40) reasons.push(`low activation after signup (${activationRate}%)`);
   if (activatedUsers >= 2 && repeatRate < 35) reasons.push(`weak repeat usage (${repeatRate}%)`);
   if (featureRequests > 0) reasons.push(`${featureRequests} feature requests`);
+  if (complaintSignals > 0) reasons.push(`${complaintSignals} flagged community complaint${complaintSignals === 1 ? '' : 's'}`);
+  if (questionSignals > 0) reasons.push(`${questionSignals} community question${questionSignals === 1 ? '' : 's'} still surfacing`);
+  if (communityFeatureSignals > 0) reasons.push(`${communityFeatureSignals} community feature request signal${communityFeatureSignals === 1 ? '' : 's'}`);
+  if (competitorSnapshot && competitorSnapshot.hasBrief) reasons.push(`${competitorSnapshot.mentionCount} competitor mention${competitorSnapshot.mentionCount === 1 ? '' : 's'} across ${competitorSnapshot.competitorsTracked} tracked rival${competitorSnapshot.competitorsTracked === 1 ? '' : 's'}`);
   if (featureSignals.completionGapFeature) reasons.push(`${featureSignals.completionGapFeature.label} gets started but rarely completed`);
   if (featureSignals.failureHeavyFeature) reasons.push(`${featureSignals.failureHeavyFeature.label} is showing failure-heavy usage`);
   if (featureSignals.repeatDriver) reasons.push(`${featureSignals.repeatDriver.label} is driving repeat usage`);
@@ -408,6 +473,18 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   } else if (activeCustomers > 0 && unansweredSupport > 0) {
     actionClass = 'retention_support';
     recommendation = 'Protect retention: answer support quickly and smooth the customer experience.';
+  } else if (complaintSignals >= 2) {
+    actionClass = 'support_clearance';
+    recommendation = 'Community complaints are surfacing in public. Fix the repeated friction and answer it in-product before scaling harder.';
+  } else if (questionSignals >= 3) {
+    actionClass = 'onboarding_conversion';
+    recommendation = 'People are still asking basic product questions in the community. Tighten onboarding, positioning, and first-run clarity so outside interest converts cleanly.';
+  } else if (communityFeatureSignals >= 2 && qualifiedLeads >= 1) {
+    actionClass = 'feature_delivery';
+    recommendation = 'The community keeps asking for the same missing capability. Ship the highest-signal improvement before expanding distribution.';
+  } else if (competitorSnapshot && competitorSnapshot.mentionCount >= 4 && bestChannelScore >= 6) {
+    actionClass = 'distribution_scaling';
+    recommendation = 'Competitor activity is visible in the market. Sharpen differentiation and push the best channel while the comparison window is active.';
   } else if (activeCustomers > 0 && bestChannelScore >= 10) {
     actionClass = 'scale_paid_traction';
     recommendation = `This already has paying traction. Improve conversion and retention while scaling ${relatedChannels[0] ? relatedChannels[0].platform : 'the best channel'}.`;
@@ -532,6 +609,8 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     briefPricing,
     featureSignals,
     profitability,
+    communitySnapshot,
+    competitorSnapshot,
     usage,
     revenue: { count: activeCustomers, mrr: activeMrr },
     lifecycle: {
@@ -826,6 +905,14 @@ async function runPipelineForDate(date, state) {
         await checkAndIterateContent(date, state);
       }
     }
+  }
+
+  // === MARKETING ASSET ITERATION (landing page optimization, ad copy, A/B winners) ===
+  if (dayState.landingPage && dayState.landingPage.status === 'complete') {
+    try {
+      const { checkAndIterateMarketingAssets } = require('./marketingAssetIterator');
+      await checkAndIterateMarketingAssets(date, state);
+    } catch (e) { /* marketing asset iteration is non-critical */ }
   }
 
   // === FUNNEL: Set validate stage when distribution is running ===

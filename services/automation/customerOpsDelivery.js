@@ -58,6 +58,20 @@ function buildOutboxEntry(task, recipients) {
 
 async function deliverCustomerOpsTask(task) {
   const config = loadLifecycleDeliveryConfig();
+  const draft = (task.action && task.action.draft) || {};
+  if (draft.channel === 'public_thread') {
+    ensureDir(OUTBOX_DIR);
+    const outboxPath = path.join(OUTBOX_DIR, `${sanitizeName(task.id)}.json`);
+    writeJson(outboxPath, buildOutboxEntry(task, []));
+    return {
+      mode: 'public_thread',
+      delivered: false,
+      recipients: [],
+      outboxPath,
+      reason: 'public_reply_pack_ready',
+      posted: false
+    };
+  }
   const recipients = await resolveRecipients(task, config);
   ensureDir(OUTBOX_DIR);
 
@@ -74,7 +88,6 @@ async function deliverCustomerOpsTask(task) {
     };
   }
 
-  const draft = (task.action && task.action.draft) || {};
   const results = [];
   for (const to of recipients) {
     const ok = await sendLifecycleEmail({

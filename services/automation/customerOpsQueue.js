@@ -68,11 +68,29 @@ function enrichCustomerOpsActions(actions = []) {
   }));
 }
 
+function markCustomerOpsPublicPosted(action, patch = {}) {
+  const state = loadCustomerOpsState();
+  const id = buildActionId(action);
+  if (!state.actions[id]) {
+    state.actions[id] = { id, action, status: 'completed' };
+  }
+  state.actions[id] = {
+    ...state.actions[id],
+    publicReplyPosted: true,
+    publicReplyPostedAt: patch.publicReplyPostedAt || new Date().toISOString(),
+    publicReplyUrl: patch.publicReplyUrl || state.actions[id].publicReplyUrl || null,
+    updatedAt: new Date().toISOString()
+  };
+  saveCustomerOpsState(state);
+  return state.actions[id];
+}
+
 module.exports = {
   buildActionId,
   enrichCustomerOpsActions,
   getCustomerOpsStatus,
   loadCustomerOpsState,
+  markCustomerOpsPublicPosted,
   saveCustomerOpsState,
   setCustomerOpsStatus
 };

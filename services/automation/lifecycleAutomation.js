@@ -2,6 +2,8 @@ function buildCurrentLifecycleSnapshot(product = {}) {
   const usage = product.usage || {};
   const retention = product.retention || {};
   const lifecycle = product.lifecycle || {};
+  const community = product.communitySnapshot || {};
+  const communityFlags = community.byFlag || {};
   return {
     signedUp: usage.signedUp || 0,
     activated: usage.activated || 0,
@@ -11,7 +13,11 @@ function buildCurrentLifecycleSnapshot(product = {}) {
     canceled: lifecycle.canceled || 0,
     dormantUsers: retention.dormantUsers || 0,
     churnRiskUsers: retention.churnRiskUsers || 0,
-    paidUsers: usage.paidUsers || 0
+    paidUsers: usage.paidUsers || 0,
+    communityFlagged: community.flaggedReplies || 0,
+    communityQuestions: communityFlags.question || 0,
+    communityComplaints: communityFlags.complaint || 0,
+    communityFeatureRequests: communityFlags.feature_request || 0
   };
 }
 
@@ -61,6 +67,14 @@ function buildLifecycleActionKpis(action, product = {}) {
     support_followup: [
       { label: 'Unanswered', value: support.unanswered || 0 },
       { label: 'Support Total', value: support.total || 0 }
+    ],
+    community_question_followup: [
+      { label: 'Public Questions', value: (product.communitySnapshot && product.communitySnapshot.byFlag && product.communitySnapshot.byFlag.question) || 0 },
+      { label: 'Flagged Replies', value: (product.communitySnapshot && product.communitySnapshot.flaggedReplies) || 0 }
+    ],
+    community_complaint_response: [
+      { label: 'Public Complaints', value: (product.communitySnapshot && product.communitySnapshot.byFlag && product.communitySnapshot.byFlag.complaint) || 0 },
+      { label: 'Flagged Replies', value: (product.communitySnapshot && product.communitySnapshot.flaggedReplies) || 0 }
     ]
   };
 
@@ -159,6 +173,8 @@ function buildLifecycleActions(products = [], options = {}) {
     const retention = product.retention || {};
     const support = product.supportRequests || {};
     const lifecycle = product.lifecycle || {};
+    const community = product.communitySnapshot || {};
+    const communityFlags = community.byFlag || {};
     const baselineSnapshot = {
       signedUp: usage.signedUp || 0,
       activated: usage.activated || 0,
@@ -168,7 +184,11 @@ function buildLifecycleActions(products = [], options = {}) {
       canceled: lifecycle.canceled || 0,
       dormantUsers: retention.dormantUsers || 0,
       churnRiskUsers: retention.churnRiskUsers || 0,
-      paidUsers: usage.paidUsers || 0
+      paidUsers: usage.paidUsers || 0,
+      communityFlagged: community.flaggedReplies || 0,
+      communityQuestions: communityFlags.question || 0,
+      communityComplaints: communityFlags.complaint || 0,
+      communityFeatureRequests: communityFlags.feature_request || 0
     };
 
     if ((usage.authPromptedUsers || 0) >= 5 && (usage.signedUp || 0) === 0) {
@@ -321,6 +341,40 @@ function buildLifecycleActions(products = [], options = {}) {
         recommendation: 'Queue fast support follow-up and convert repeated support patterns into onboarding/help content.'
       });
     }
+
+    if ((communityFlags.question || 0) >= 3) {
+      actions.push({
+        slug: product.slug,
+        date: product.date,
+        productName: product.name,
+        type: 'community_question_followup',
+        priority: 'high',
+        audience: 'public_community_threads',
+        count: communityFlags.question || 0,
+        targetMetric: 'communityQuestions',
+        baselineSnapshot,
+        title: 'Answer repeated public product questions',
+        reason: `${communityFlags.question} flagged public questions are still surfacing in community replies for ${product.name}.`,
+        recommendation: 'Create a public-facing clarification pass: answer the repeated questions, tighten onboarding/help copy, and reduce confusion before scaling.'
+      });
+    }
+
+    if ((communityFlags.complaint || 0) >= 2) {
+      actions.push({
+        slug: product.slug,
+        date: product.date,
+        productName: product.name,
+        type: 'community_complaint_response',
+        priority: 'high',
+        audience: 'public_community_threads',
+        count: communityFlags.complaint || 0,
+        targetMetric: 'communityComplaints',
+        baselineSnapshot,
+        title: 'Respond to repeated public complaints',
+        reason: `${communityFlags.complaint} flagged public complaints are showing up around ${product.name}.`,
+        recommendation: 'Queue a complaint-response playbook that addresses the friction publicly and feeds the repeated problem into product/help fixes.'
+      });
+    }
   }
 
   const priorityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -392,6 +446,30 @@ function buildLifecycleDraft(action) {
       subject: `Following up on your ${product} question`,
       preview: `Close the loop quickly and turn confusion into clarity.`,
       body: `${product} has open support demand.\n\nA support follow-up should:\n- answer the question directly\n- reduce back-and-forth\n- link the answer to the product workflow\n- note repeated confusion that should become onboarding or help content\n\nThe aim is not just to resolve one ticket, but to reduce repeat confusion across users.`
+    },
+    community_question_followup: {
+      channel: 'public_thread',
+      subject: `Public clarification for ${product}`,
+      preview: `Answer the repeated questions showing up in community replies.`,
+      body: `${product} is attracting repeated public questions in community threads.\n\nThis follow-up should:\n- answer the most repeated question plainly\n- reduce ambiguity about how the product works\n- point people to the fastest first success path\n- convert repeated public confusion into onboarding/help improvements\n\nThis is a public clarification playbook, not just a private support email.`,
+      publicReply: `Thanks for the question. The shortest answer is: ${product} is built to make the first useful outcome clear and fast, without requiring you to learn the whole product up front.\n\nIf the confusing part is still the first step or expected result, that is a signal we should tighten the onboarding/help flow. We are treating repeated public questions here as product clarity work, not just one-off support.`,
+      operatorNotes: [
+        'Reply directly in the original thread if possible.',
+        'Answer the repeated question first, then link the fastest first-use path.',
+        'Feed the repeated confusion back into onboarding/help copy.'
+      ]
+    },
+    community_complaint_response: {
+      channel: 'public_thread',
+      subject: `Public response plan for ${product}`,
+      preview: `Address repeated public complaints and reduce visible friction.`,
+      body: `${product} is attracting repeated public complaints in community threads.\n\nThis response should:\n- acknowledge the friction clearly\n- explain the current fix or workaround honestly\n- route the repeated complaint into product/help improvements\n- reduce future public confusion before scaling more traffic\n\nThe goal is to protect trust while turning the complaint pattern into a concrete product improvement loop.`,
+      publicReply: `Thanks for calling this out. If ${product} is causing this friction, that is on us to make clearer or fix.\n\nThe immediate goal is to acknowledge the problem directly, explain the current workaround or fix honestly, and reduce the chance that the same confusion keeps showing up in public threads. We are treating repeated complaints here as a product-improvement signal, not just a support message.`,
+      operatorNotes: [
+        'Acknowledge the complaint directly before explaining anything else.',
+        'State the current fix, workaround, or next step honestly.',
+        'Turn the complaint pattern into product/help backlog work.'
+      ]
     }
   };
 

@@ -683,6 +683,8 @@ body {
 .cp-pricing-trail strong { color: var(--text); font-weight: 600; }
 .cp-usage-dropoff { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .cp-usage-dropoff span { font-size: 0.72rem; color: var(--text2); padding: 4px 8px; border-radius: 999px; background: rgba(77,166,255,0.08); border: 1px solid rgba(77,166,255,0.14); }
+.cp-market-pressure { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.cp-market-pressure span { font-size: 0.72rem; color: var(--text2); padding: 4px 8px; border-radius: 999px; background: rgba(244,114,182,0.08); border: 1px solid rgba(244,114,182,0.16); }
 .cp-iteration-risk { display: flex; flex-direction: column; gap: 8px; min-width: 160px; }
 .cp-iteration-theme-row { margin-top: 8px; }
 .cp-theme-switch { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 0.72rem; color: var(--text2); }

@@ -10,7 +10,7 @@ const { loadChannelScores } = require('../../services/pipeline/channelScoring');
 const { rankPastIterationCandidates } = require('../../services/pipeline/pipelineService');
 const { aggregateProductUsageBySlug } = require('../../services/analytics/productUsageAnalytics');
 const { buildLifecycleActions, attachLifecycleDrafts } = require('../../services/automation/lifecycleAutomation');
-const { buildActionId, enrichCustomerOpsActions, setCustomerOpsStatus, loadCustomerOpsState } = require('../../services/automation/customerOpsQueue');
+const { buildActionId, enrichCustomerOpsActions, setCustomerOpsStatus, loadCustomerOpsState, markCustomerOpsPublicPosted } = require('../../services/automation/customerOpsQueue');
 const { enrichCustomerOpsRecipients } = require('../../services/automation/customerOpsRecipients');
 const { buildGrowthQueue } = require('../../services/automation/growthDecisionEngine');
 const { buildGrowthActionId, enrichGrowthQueueActions, setGrowthActionStatus } = require('../../services/automation/growthQueue');
@@ -294,6 +294,8 @@ function buildCustomerOpsCurrentSnapshot(product) {
   const usage = product && product.usage ? product.usage : {};
   const retention = product && product.retention ? product.retention : {};
   const lifecycle = product && product.lifecycle ? product.lifecycle : {};
+  const community = product && product.communitySnapshot ? product.communitySnapshot : {};
+  const communityFlags = community.byFlag || {};
   return {
     signedUp: usage.signedUp || 0,
     activated: usage.activated || 0,
@@ -303,7 +305,11 @@ function buildCustomerOpsCurrentSnapshot(product) {
     canceled: lifecycle.canceled || 0,
     dormantUsers: retention.dormantUsers || 0,
     churnRiskUsers: retention.churnRiskUsers || 0,
-    paidUsers: usage.paidUsers || 0
+    paidUsers: usage.paidUsers || 0,
+    communityFlagged: community.flaggedReplies || 0,
+    communityQuestions: communityFlags.question || 0,
+    communityComplaints: communityFlags.complaint || 0,
+    communityFeatureRequests: communityFlags.feature_request || 0
   };
 }
 
@@ -331,7 +337,11 @@ function buildCustomerOpsOutcome(action, task, product) {
     canceled: 'canceled',
     dormantUsers: 'dormant users',
     churnRiskUsers: 'churn-risk users',
-    paidUsers: 'paid users'
+    paidUsers: 'paid users',
+    communityFlagged: 'flagged community replies',
+    communityQuestions: 'public questions',
+    communityComplaints: 'public complaints',
+    communityFeatureRequests: 'community feature requests'
   };
 
   const highlights = [];
@@ -496,6 +506,8 @@ router.get('/api/company-overview', async (req, res) => {
           postLaunchScore: postLaunch.total,
           postLaunchBreakdown: postLaunch.breakdown,
           postLaunchBlockers: postLaunch.blockers,
+          communitySnapshot: day.iterate && day.iterate.communitySnapshot ? day.iterate.communitySnapshot : null,
+          competitorSnapshot: day.iterate && day.iterate.competitorSnapshot ? day.iterate.competitorSnapshot : null,
           revenueSignal,
           billing: day.billing || null,
           lifecycle,
@@ -563,6 +575,8 @@ router.get('/api/company-overview', async (req, res) => {
         pricingImpactSignal: priority.pricingImpactSignal || 0,
         profitability: priority.profitability || null,
         featureSignals: priority.featureSignals || null,
+        communitySnapshot: priority.communitySnapshot || null,
+        competitorSnapshot: priority.competitorSnapshot || null,
         kpis: buildThemeKpis(priority.actionClass || 'core_experience', day, revenueSignal, lifecycle, supportRequests, feedbackSummary),
         kpiImpact: priority.kpiImpact || (day.iterate && day.iterate.kpiImpact ? day.iterate.kpiImpact : null),
         lifecycleOpsImpact: priority.lifecycleOpsImpact || null,
@@ -704,6 +718,19 @@ router.post('/api/company/customer-ops/complete', express.json(), (req, res) => 
       type: action.type || null,
       slug: action.slug || null,
       action
+    });
+    res.json({ success: true, id: buildActionId(action), task: status });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/customer-ops/mark-public-posted', express.json(), (req, res) => {
+  try {
+    const action = req.body || {};
+    const status = markCustomerOpsPublicPosted(action, {
+      publicReplyPostedAt: new Date().toISOString(),
+      publicReplyUrl: action.publicReplyUrl || null
     });
     res.json({ success: true, id: buildActionId(action), task: status });
   } catch (error) {

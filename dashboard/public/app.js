@@ -986,6 +986,8 @@ async function loadProductDetail(date) {
     const iterationThemeHistory = day.iterate && Array.isArray(day.iterate.themeHistory) ? day.iterate.themeHistory.slice(-5) : [];
     const usage = (companyPriority && companyPriority.usage) || (companyProduct && companyProduct.usage) || day.usage || null;
     const featureSignals = (companyPriority && companyPriority.featureSignals) || null;
+    const communitySnapshot = (companyPriority && companyPriority.communitySnapshot) || (companyProduct && companyProduct.communitySnapshot) || null;
+    const competitorSnapshot = (companyPriority && companyPriority.competitorSnapshot) || (companyProduct && companyProduct.competitorSnapshot) || null;
     const pricingRecommendation = (companyPriority && companyPriority.pricingRecommendation) || null;
     const pricingHistory = (companyPriority && companyPriority.pricingHistory) || [];
     const pricingImpact = (companyPriority && companyPriority.pricingImpact) || null;
@@ -1047,6 +1049,7 @@ async function loadProductDetail(date) {
         ${iterationStrategyNote ? `<div class="pd-theme-note">${esc(iterationStrategyNote)}</div>` : ''}
         ${renderCpUsageDropoff(usage, iterationTheme)}
         ${renderCpFeatureDiagnosis(featureSignals)}
+        ${renderCpMarketPressure(communitySnapshot, competitorSnapshot)}
         ${renderCpPricingHint(pricingRecommendation, briefPricing)}
         ${['pricing_optimization', 'pricing_recovery'].includes(iterationTheme) ? renderCpPricingModeLine({ recommendation: pricingRecommendation }, pricingTask) : ''}
         ${['pricing_optimization', 'pricing_recovery'].includes(iterationTheme) ? renderCpPricingQuickActions({ recommendation: pricingRecommendation, task: pricingTask }, pricingActionPayload) : ''}
@@ -1961,7 +1964,7 @@ function renderCpCustomerOps(items) {
           <tr>
             <td><a class="cp-link" onclick="openProduct('${item.date}')">${esc(item.productName)}</a></td>
             <td><span class="cp-badge ${item.priority === 'critical' ? 'failed' : item.priority === 'high' ? 'running' : 'pending'}">${esc(item.priority)}</span></td>
-            <td><div class="cp-signals"><span>${esc(item.title)}</span><span>${item.count || 0} affected</span><span>${renderCpRecipientHint(item)}</span></div></td>
+            <td><div class="cp-signals"><span>${esc(item.title)}</span><span>${item.count || 0} affected</span><span>${renderCpRecipientHint(item)}</span>${renderCpCustomerOpsDeliveryType(item)}</div></td>
             <td><span class="cp-badge waiting">${esc(String(item.audience || '').replace(/_/g, ' '))}</span></td>
             <td>${renderCpCustomerOpsStatus(item)}</td>
             <td><div class="cp-strategy-note">${esc(item.reason)}</div>${item.strategyNote ? `<div class="cp-strategy-note">${esc(item.strategyNote)}</div>` : ''}${renderCpCustomerOpsSwitch(item)}${renderCpCustomerOpsHistory(item)}${renderCpThemeKpis(item.kpis)}${renderCpCustomerOpsOutcome(item)}</td>
@@ -2266,6 +2269,9 @@ async function postPricingAction(url, payload) {
 }
 
 function renderCpRecipientHint(item) {
+  if (item.recipientResolution === 'aggregate_public_threads' || item.recipientSource === 'community_threads') {
+    return 'public-thread action';
+  }
   if (item.recipientCount > 0) {
     return `${item.recipientCount} recipients`;
   }
@@ -2276,6 +2282,17 @@ function renderCpRecipientHint(item) {
     return 'missing product context';
   }
   return 'recipient resolution pending';
+}
+
+function renderCpCustomerOpsDeliveryType(item) {
+  if (!item) return '';
+  if (item.recipientResolution === 'aggregate_public_threads' || item.recipientSource === 'community_threads') {
+    return '<span class="cp-badge waiting">public response</span>';
+  }
+  if (item.recipientCount > 0) {
+    return '<span class="cp-badge complete">direct outreach</span>';
+  }
+  return '<span class="cp-badge pending">recipient lookup</span>';
 }
 
 function renderCpCustomerOpsSwitch(item) {
@@ -2302,6 +2319,16 @@ function renderCpCustomerOpsHistory(item) {
 function renderCpLifecycleDraft(item) {
   const draft = item && item.draft ? item.draft : null;
   if (!draft) return `<div class="cp-recommendation">${esc(item.recommendation || '')}</div>`;
+  if (draft.channel === 'public_thread') {
+    return `
+      <div class="cp-recommendation">
+        <strong class="cp-recommendation-lead">PUBLIC Reply Pack</strong>
+        <div class="cp-strategy-note"><strong>Use case:</strong> ${esc(draft.preview || '')}</div>
+        ${draft.publicReply ? `<details class="cp-draft-body"><summary>View suggested public reply</summary><pre>${esc(draft.publicReply)}</pre></details>` : ''}
+        ${Array.isArray(draft.operatorNotes) && draft.operatorNotes.length ? `<div class="cp-theme-kpis">${draft.operatorNotes.map((note) => `<span>${esc(note)}</span>`).join('')}</div>` : ''}
+      </div>
+    `;
+  }
   return `
     <div class="cp-recommendation">
       <strong class="cp-recommendation-lead">${esc((draft.channel || 'email').toUpperCase())} Draft</strong>
@@ -2321,6 +2348,7 @@ function renderCpCustomerOpsStatus(item) {
   const cls = status === 'completed'
     ? 'complete'
     : ((status === 'queued' || status === 'processing') ? 'running' : 'pending');
+  const isPublicThread = item && (item.recipientResolution === 'aggregate_public_threads' || item.recipientSource === 'community_threads');
   const actionPayload = encodeURIComponent(JSON.stringify({
     date: item.date,
     slug: item.slug,
@@ -2336,7 +2364,8 @@ function renderCpCustomerOpsStatus(item) {
     recipients: item.recipients || [],
     recipientCount: item.recipientCount || 0,
     recipientSource: item.recipientSource || null,
-    recipientResolution: item.recipientResolution || null
+    recipientResolution: item.recipientResolution || null,
+    publicReplyUrl: task.publicReplyUrl || null
   }));
 
   return `
@@ -2345,6 +2374,8 @@ function renderCpCustomerOpsStatus(item) {
       <div class="cp-signals">
         ${status === 'ready' ? `<button class="cp-inline-btn" onclick="queueCustomerOpsAction('${actionPayload}')">Queue</button>` : ''}
         ${status === 'queued' ? `<button class="cp-inline-btn" onclick="completeCustomerOpsAction('${actionPayload}')">Complete</button>` : ''}
+        ${status === 'completed' && isPublicThread && !task.publicReplyPosted ? `<button class="cp-inline-btn" onclick="markCustomerOpsPublicPosted('${actionPayload}')">Mark Posted</button>` : ''}
+        ${status === 'completed' && isPublicThread && task.publicReplyPosted ? `<span class="cp-badge complete">posted live</span>` : ''}
       </div>
     </div>
   `;
@@ -2355,6 +2386,22 @@ function renderCpCustomerOpsOutcome(item) {
   if (!task) return '';
 
   const parts = [];
+  if (item.outcome && item.outcome.targetMetric && ['communityQuestions', 'communityComplaints', 'communityFlagged', 'communityFeatureRequests'].includes(item.outcome.targetMetric)) {
+    const labels = {
+      communityQuestions: 'public questions',
+      communityComplaints: 'public complaints',
+      communityFlagged: 'flagged community replies',
+      communityFeatureRequests: 'community feature requests'
+    };
+    const label = labels[item.outcome.targetMetric] || item.outcome.targetMetric;
+    if (item.outcome.improved && item.outcome.delta !== 0) {
+      parts.push(`${label} down by ${Math.abs(item.outcome.delta)}`);
+    } else if (item.outcome.stalled || item.outcome.delta === 0) {
+      parts.push(`${label} flat after public response`);
+    } else if (item.outcome.delta !== 0) {
+      parts.push(`${label} up by ${Math.abs(item.outcome.delta)}`);
+    }
+  }
   if (item.outcome && Array.isArray(item.outcome.highlights) && item.outcome.highlights.length) {
     parts.push(...item.outcome.highlights);
   }
@@ -2363,6 +2410,12 @@ function renderCpCustomerOpsOutcome(item) {
   }
   if (task.delivery && task.delivery.reason) {
     parts.push(`state: ${task.delivery.reason.replace(/_/g, ' ')}`);
+  }
+  if (task.publicReplyPosted) {
+    parts.push('public clarification marked as posted');
+  }
+  if (task.publicReplyUrl) {
+    parts.push(task.publicReplyUrl);
   }
   if (task.resultSummary) {
     parts.push(task.resultSummary);
@@ -2373,9 +2426,15 @@ function renderCpCustomerOpsOutcome(item) {
   if (!parts.length && task.status === 'completed') {
     parts.push('worker finished this lifecycle task');
   }
-  if (!parts.length) return '';
+  const publicPack = task.publicReplyPack || null;
+  if (!parts.length && !publicPack) return '';
 
-  return `<div class="cp-customer-ops-outcome">${parts.map((part) => `<div>${esc(part)}</div>`).join('')}</div>`;
+  return `
+    <div class="cp-customer-ops-outcome">
+      ${parts.map((part) => `<div>${esc(part)}</div>`).join('')}
+      ${publicPack ? `<details class="cp-draft-body"><summary>View processed public reply pack</summary><pre>${esc(publicPack.reply || '')}</pre>${Array.isArray(publicPack.operatorNotes) && publicPack.operatorNotes.length ? `<div class="cp-theme-kpis">${publicPack.operatorNotes.map((note) => `<span>${esc(note)}</span>`).join('')}</div>` : ''}</details>` : ''}
+    </div>
+  `;
 }
 
 async function queueCustomerOpsAction(payload) {
@@ -2384,6 +2443,10 @@ async function queueCustomerOpsAction(payload) {
 
 async function completeCustomerOpsAction(payload) {
   await postCustomerOpsAction('/api/company/customer-ops/complete', payload);
+}
+
+async function markCustomerOpsPublicPosted(payload) {
+  await postCustomerOpsAction('/api/company/customer-ops/mark-public-posted', payload);
 }
 
 async function postCustomerOpsAction(url, payload) {
@@ -2529,6 +2592,7 @@ function renderCpIterationPriority(items) {
               ${item.strategyNote ? `<div class="cp-strategy-note">${esc(item.strategyNote)}</div>` : ''}
               ${renderCpUsageDropoff(item.usage, item.actionClass)}
               ${renderCpFeatureDiagnosis(item.featureSignals)}
+              ${renderCpMarketPressure(item.communitySnapshot, item.competitorSnapshot)}
               ${renderCpPricingHint(item.pricingRecommendation, item.briefPricing)}
               ${['pricing_optimization', 'pricing_recovery'].includes(item.actionClass) ? renderCpPricingQuickActions({
                 recommendation: item.pricingRecommendation,
@@ -2613,6 +2677,27 @@ function renderCpFeatureDiagnosis(featureSignals) {
   }
   if (!signals.length) return '';
   return `<div class="cp-usage-dropoff">${signals.map(item => `<span>${esc(item)}</span>`).join('')}</div>`;
+}
+
+function renderCpMarketPressure(communitySnapshot, competitorSnapshot) {
+  const signals = [];
+  if (communitySnapshot) {
+    const complaints = Number((communitySnapshot.byFlag && communitySnapshot.byFlag.complaint) || 0);
+    const questions = Number((communitySnapshot.byFlag && communitySnapshot.byFlag.question) || 0);
+    const featureRequests = Number((communitySnapshot.byFlag && communitySnapshot.byFlag.feature_request) || 0);
+    if (communitySnapshot.flaggedReplies) {
+      signals.push(`${communitySnapshot.flaggedReplies} flagged community replies`);
+    }
+    if (complaints > 0) signals.push(`${complaints} complaint signal${complaints === 1 ? '' : 's'}`);
+    if (questions > 0) signals.push(`${questions} public question${questions === 1 ? '' : 's'}`);
+    if (featureRequests > 0) signals.push(`${featureRequests} community feature request${featureRequests === 1 ? '' : 's'}`);
+  }
+  if (competitorSnapshot && competitorSnapshot.hasBrief) {
+    signals.push(`${competitorSnapshot.mentionCount || 0} competitor mention${Number(competitorSnapshot.mentionCount || 0) === 1 ? '' : 's'}`);
+    signals.push(`${competitorSnapshot.competitorsTracked || 0} tracked rival${Number(competitorSnapshot.competitorsTracked || 0) === 1 ? '' : 's'}`);
+  }
+  if (!signals.length) return '';
+  return `<div class="cp-market-pressure">${signals.map((item) => `<span>${esc(item)}</span>`).join('')}</div>`;
 }
 
 function renderCpPricingHint(pricingRecommendation, briefPricing) {

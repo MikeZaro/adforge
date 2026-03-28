@@ -258,6 +258,11 @@ async function resolveRecipientsForAction(action, context = {}) {
       recipients = supportEmails;
       source = 'support';
       break;
+    case 'community_question_followup':
+    case 'community_complaint_response':
+      recipients = [];
+      source = 'community_threads';
+      break;
     default:
       recipients = [];
       source = 'unknown';
@@ -269,7 +274,9 @@ async function resolveRecipientsForAction(action, context = {}) {
     recipients: uniqueRecipients,
     recipientCount: uniqueRecipients.length,
     source,
-    resolution: uniqueRecipients.length ? 'resolved' : 'no_recipients'
+    resolution: uniqueRecipients.length
+      ? 'resolved'
+      : (source === 'community_threads' ? 'aggregate_public_threads' : 'no_recipients')
   };
 }
 
