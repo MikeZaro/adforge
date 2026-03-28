@@ -14,6 +14,7 @@ const { logRuntimeDiagnostics } = require('../services/integrations/runtimeDiagn
 const { WORKER_STATUS_FILE } = require('../shared/paths');
 const { processQueuedCustomerOpsTasks } = require('../services/automation/customerOpsProcessor');
 const { processQueuedGrowthTasks } = require('../services/automation/growthQueueProcessor');
+const { recordFactoryEvent } = require('../services/observability/factoryEvents');
 
 const _origError = console.error;
 console.error = (...args) => {
@@ -36,6 +37,7 @@ async function startWorker() {
   console.log('\n=== MAMBA WORKER ===');
   console.log('  Mode: automation-only');
   writeWorkerStatus('starting');
+  recordFactoryEvent('worker.starting', { pid: process.pid, mode: 'automation-only' });
 
   initEmail();
   initSheets();
@@ -43,6 +45,12 @@ async function startWorker() {
   loadAgentState();
 
   try { checkPostRestart(); } catch (e) {}
+
+  // Clean up orphaned proposal implementations from crash
+  try {
+    const { cleanupOrphans } = require('../services/selfmod/proposalImplementer');
+    cleanupOrphans();
+  } catch (e) { /* non-critical */ }
 
   logRuntimeDiagnostics(console);
 
@@ -59,8 +67,10 @@ async function startWorker() {
 
   try {
     await checkPipeline();
+    recordFactoryEvent('worker.pipeline_check_completed', { stage: 'initial' });
   } catch (err) {
     console.error('[worker] Initial pipeline check failed:', err.message);
+    recordFactoryEvent('worker.pipeline_check_failed', { stage: 'initial', error: err.message }, 'error');
   }
 
   try {
@@ -84,6 +94,7 @@ async function startWorker() {
   const { startScheduler } = require('../scheduler/index');
   startScheduler(services);
   writeWorkerStatus('running', { mode: 'automation-only' });
+  recordFactoryEvent('worker.running', { pid: process.pid, mode: 'automation-only' });
   setInterval(() => writeWorkerStatus('running', { mode: 'automation-only' }), 30000);
   setInterval(() => {
     processQueuedCustomerOpsTasks().then((processed) => {
@@ -108,6 +119,7 @@ async function startWorker() {
 async function gracefulShutdown(signal) {
   console.log(`[worker] ${signal} received, saving state...`);
   writeWorkerStatus('stopping', { signal });
+  recordFactoryEvent('worker.stopping', { signal, pid: process.pid });
   try {
     savePipelineState(loadPipelineState());
     saveAgentState();
@@ -127,6 +139,7 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 startWorker().catch((err) => {
   writeWorkerStatus('failed', { error: err.message });
+  recordFactoryEvent('worker.failed', { error: err.message, pid: process.pid }, 'error');
   console.error('[worker] Failed to start:', err);
   process.exit(1);
 });

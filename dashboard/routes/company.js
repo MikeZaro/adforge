@@ -15,6 +15,7 @@ const { enrichCustomerOpsRecipients } = require('../../services/automation/custo
 const { buildGrowthQueue } = require('../../services/automation/growthDecisionEngine');
 const { buildGrowthActionId, enrichGrowthQueueActions, setGrowthActionStatus } = require('../../services/automation/growthQueue');
 const { loadGrowthExecutionConfig } = require('../../services/automation/growthExecution');
+const { getRecentFactoryEvents } = require('../../services/observability/factoryEvents');
 
 const router = express.Router();
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
@@ -534,6 +535,7 @@ router.get('/api/company-overview', async (req, res) => {
       growthQueue,
       growthExecution: loadGrowthExecutionConfig(),
       customerOpsQueue,
+      recentEvents: getRecentFactoryEvents(20),
       fetchedAt: new Date().toISOString()
     });
   } catch (error) {

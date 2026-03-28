@@ -1,0 +1,9 @@
+{
+  "enabled": true,
+  "maxAutoApprovalsPerDay": 3,
+  "allowedTypes": ["skill", "pattern", "tool"],
+  "blockedTypes": ["integration"],
+  "requireManualForPipelineJS": true,
+  "autoApproveMinRelevance": 6,
+  "dismissStaleAfterDays": 7
+}

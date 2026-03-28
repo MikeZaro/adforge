@@ -11,75 +11,35 @@ const { spawnAgent } = require('../agents/agentService');
 const { updateAgentStatus } = require('../agents/agentState');
 const { getPipelineDayState, savePipelineState } = require('./pipelineState');
 const { getEmailConfig } = require('../integrations/emailService');
-const { createSubscriptionProduct } = require('../integrations/stripeService');
 const { validateFactoryCompliance } = require('./factoryCompliance');
-const { getFeedbackSummary } = require('../feedback/feedbackStore');
-const { loadChannelScores } = require('./channelScoring');
+const {
+  applyScaffoldPlaceholders,
+  ensureBillingForProduct,
+  ensureDir,
+  escapeJsSingleQuoted,
+  getDeployReportPaths,
+  restoreIterationSnapshot,
+  runCommand,
+  saveIterationSnapshot,
+  writeDeployArtifacts
+} = require('./stepHandlerUtils');
+const {
+  buildPostLaunchContext,
+  collectIterationThemeKpis,
+  summarizeIterationImpact
+} = require('./postLaunchContext');
+const {
+  buildExclusionList: buildExclusionListFromContext,
+  buildResearchDirectives: buildResearchDirectivesFromContext,
+  buildResearchFeedback: buildResearchFeedbackFromContext,
+  validateResearchQuality
+} = require('./researchContext');
+const {
+  buildImproveTask,
+  buildReviewTask
+} = require('./iterationPrompts');
 
-function ensureDir(dirPath) {
-  if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
-}
 
-function escapeJsSingleQuoted(value) {
-  return String(value || '')
-    .replace(/\\/g, '\\\\')
-    .replace(/'/g, "\\'");
-}
-
-function applyScaffoldPlaceholders(buildDir, replacements) {
-  const files = walkDir(buildDir, ['.html', '.js', '.css', '.json', '.md', '.example', '.env']);
-  for (const file of files) {
-    try {
-      const original = fs.readFileSync(file, 'utf8');
-      let next = original;
-      for (const [token, value] of Object.entries(replacements)) {
-        next = next.split(token).join(value);
-      }
-      if (next !== original) {
-        fs.writeFileSync(file, next, 'utf8');
-      }
-    } catch (e) {
-      console.warn(`[pipeline] Failed applying scaffold placeholders to ${file}: ${e.message}`);
-    }
-  }
-}
-
-function safeWriteJson(filePath, data) {
-  ensureDir(path.dirname(filePath));
-  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
-}
-
-function persistBillingMeta(today, slug, dayState, billingMeta) {
-  if (!slug || !billingMeta) return;
-  dayState.billing = {
-    ...(dayState.billing || {}),
-    ...billingMeta,
-    updatedAt: new Date().toISOString()
-  };
-
-  const targets = [
-    path.join(BASE_DIR, 'builds', `${today}-${slug}`, 'BILLING-META.json'),
-    path.join(BASE_DIR, 'products', `${today}-${slug}`, 'BILLING-META.json')
-  ];
-
-  for (const file of targets) {
-    try {
-      safeWriteJson(file, dayState.billing);
-    } catch (e) {}
-  }
-
-  const deployMetaPath = path.join(BASE_DIR, 'builds', `${today}-${slug}`, 'DEPLOY-META.json');
-  if (fs.existsSync(deployMetaPath)) {
-    try {
-      const deployMeta = JSON.parse(fs.readFileSync(deployMetaPath, 'utf8'));
-      deployMeta.billing = {
-        ...(deployMeta.billing || {}),
-        ...dayState.billing
-      };
-      safeWriteJson(deployMetaPath, deployMeta);
-    } catch (e) {}
-  }
-}
 
 function inferMonthlyPriceFromBrief(today, slug) {
   const briefPath = path.join(BASE_DIR, 'products', `${today}-${slug}`, 'PRODUCT-BRIEF.md');
@@ -99,317 +59,10 @@ function inferMonthlyPriceFromBrief(today, slug) {
   }
 }
 
-async function ensureBillingForProduct(today, slug, productName, dayState) {
-  if (!slug) return dayState.billing || null;
-  if (dayState.billing && dayState.billing.stripeProductId && dayState.billing.stripePriceId) {
-    return dayState.billing;
-  }
 
-  const inferredPrice = inferMonthlyPriceFromBrief(today, slug);
-  const description = `${productName} subscription created by the Mamba product factory.`;
-  const created = await createSubscriptionProduct(
-    productName,
-    description,
-    Math.round(inferredPrice * 100),
-    { source: 'mamba-pipeline', productSlug: slug }
-  );
-
-  if (!created) return dayState.billing || null;
-
-  const billingMeta = {
-    slug,
-    stripeProductId: created.product.id,
-    stripePriceId: created.price.id,
-    monthlyPrice: inferredPrice,
-    currency: created.price.currency || 'usd',
-    source: 'mamba-pipeline',
-    createdAt: new Date().toISOString()
-  };
-  persistBillingMeta(today, slug, dayState, billingMeta);
-  console.log(`[billing] Created Stripe billing for ${slug}: ${created.product.id} / ${created.price.id}`);
-  return dayState.billing;
-}
-
-function snapshotBuildFiles(buildDir) {
-  const snapshot = {};
-  const walk = (dir, prefix = '') => {
-    const entries = fs.readdirSync(dir, { withFileTypes: true });
-    for (const entry of entries) {
-      if (['node_modules', '.git', 'package-lock.json', 'TEST-RESULTS.json'].includes(entry.name)) continue;
-      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full, rel);
-      else if (/\.(js|ts|jsx|tsx|json|html|css|env|md|txt|ya?ml)$/.test(entry.name)) {
-        snapshot[rel] = fs.readFileSync(full, 'utf8');
-      }
-    }
-  };
-  walk(buildDir);
-  return snapshot;
-}
-
-function restoreBuildSnapshot(buildDir, snapshot) {
-  if (!snapshot) return;
-  const expected = new Set(Object.keys(snapshot));
-
-  const walk = (dir, prefix = '') => {
-    const entries = fs.readdirSync(dir, { withFileTypes: true });
-    for (const entry of entries) {
-      if (['node_modules', '.git', 'package-lock.json', 'TEST-RESULTS.json'].includes(entry.name)) continue;
-      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        walk(full, rel);
-        try {
-          if (fs.readdirSync(full).length === 0) fs.rmdirSync(full);
-        } catch (e) {}
-      } else if (!expected.has(rel) && /\.(js|ts|jsx|tsx|json|html|css|env|md|txt|ya?ml)$/.test(entry.name)) {
-        fs.unlinkSync(full);
-      }
-    }
-  };
-
-  walk(buildDir);
-
-  for (const [rel, content] of Object.entries(snapshot)) {
-    const full = path.join(buildDir, rel);
-    ensureDir(path.dirname(full));
-    fs.writeFileSync(full, content, 'utf8');
-  }
-}
-
-function saveIterationSnapshot(buildDir, iter) {
-  safeWriteJson(path.join(buildDir, '.mamba-iteration-snapshot.json'), {
-    iteration: iter.iteration,
-    capturedAt: new Date().toISOString(),
-    files: snapshotBuildFiles(buildDir)
-  });
-}
-
-function restoreIterationSnapshot(buildDir) {
-  const file = path.join(buildDir, '.mamba-iteration-snapshot.json');
-  if (!fs.existsSync(file)) return false;
-  try {
-    const snapshot = JSON.parse(fs.readFileSync(file, 'utf8'));
-    restoreBuildSnapshot(buildDir, snapshot.files || {});
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-
-function getDeployReportPaths(buildDir) {
-  return {
-    report: path.join(buildDir, 'DEPLOY-REPORT.md'),
-    meta: path.join(buildDir, 'DEPLOY-META.json')
-  };
-}
-
-function writeDeployArtifacts(buildDir, productName, payload) {
-  const { report, meta } = getDeployReportPaths(buildDir);
-  const notes = (payload.notes || []).map((note) => `- ${note}`).join('\n');
-  const billingSection = payload.billing ? `
-## Billing
-- Stripe product: ${payload.billing.stripeProductId || 'n/a'}
-- Stripe price: ${payload.billing.stripePriceId || 'n/a'}
-- Monthly price: ${payload.billing.monthlyPrice ? `$${payload.billing.monthlyPrice}/mo` : 'n/a'}
-` : '';
-  fs.writeFileSync(report, `# Deploy Report: ${productName}
-
-## Platform
-Render (Web Service)
-
-## Live URL
-${payload.liveUrl}
-
-## GitHub Repo
-${payload.githubRepo}
-
-## Status
-${payload.statusText}
-${billingSection}
-
-## Notes
-${notes}
-`, 'utf8');
-  safeWriteJson(meta, payload);
-}
-
-async function runCommand(cmd, options = {}) {
-  try {
-    const result = await execPromise(cmd, options);
-    return { ok: true, stdout: result.stdout || '', stderr: result.stderr || '' };
-  } catch (e) {
-    return { ok: false, stdout: e.stdout || '', stderr: e.stderr || '', error: e };
-  }
-}
 const { getChannelIntelligence } = require('./channelScoring');
 const { getMessageIntelligence } = require('./messageBank');
 const { matchFixPattern, recordSuccessfulFix, recordFailedFix, getFixHistory, isStuck: isFixStuck } = require('./fixMemory');
-
-function loadSupportRequestsForSlug(slug) {
-  const supportDir = path.join(BASE_DIR, 'dashboard', 'support');
-  if (!slug || !fs.existsSync(supportDir)) return [];
-  try {
-    return fs.readdirSync(supportDir)
-      .filter((name) => name.endsWith('.json'))
-      .map((name) => {
-        try {
-          return JSON.parse(fs.readFileSync(path.join(supportDir, name), 'utf8'));
-        } catch (e) {
-          return null;
-        }
-      })
-      .filter((entry) => entry && entry.slug === slug);
-  } catch (e) {
-    return [];
-  }
-}
-
-function buildPostLaunchContext(dayState, slug) {
-  const feedbackSummary = getFeedbackSummary(slug);
-  const supportRequests = loadSupportRequestsForSlug(slug);
-  const channelScores = loadChannelScores();
-  const relatedChannels = (channelScores.channels || []).filter((channel) =>
-    Array.isArray(channel.products) && channel.products.includes(slug)
-  );
-  const topChannels = relatedChannels
-    .sort((a, b) => (b.score || 0) - (a.score || 0))
-    .slice(0, 3)
-    .map((channel) => `- ${channel.platform} ${channel.contentType}: score ${channel.score}, conv ${channel.conversionRate}%`)
-    .join('\n') || '- No meaningful channel traction yet';
-
-  const unansweredSupport = supportRequests.filter((entry) => entry.status !== 'answered').length;
-  const bugCount = (feedbackSummary.byCategory && ((feedbackSummary.byCategory.bug || 0) + (feedbackSummary.byCategory.error || 0))) || 0;
-  const featureCount = (feedbackSummary.byCategory && (feedbackSummary.byCategory.feature_request || 0)) || 0;
-
-  const blockers = [];
-  if (unansweredSupport > 0) blockers.push(`${unansweredSupport} unanswered support requests`);
-  if (bugCount > 0) blockers.push(`${bugCount} bug/error feedback items`);
-  if (featureCount > 0) blockers.push(`${featureCount} feature requests`);
-  if (relatedChannels.length === 0) blockers.push('weak distribution traction');
-  const priorityRecommendation = dayState.iterate && dayState.iterate.priorityRecommendation
-    ? dayState.iterate.priorityRecommendation
-    : 'Monitor signals and improve the core experience based on real user friction.';
-  const priorityReasons = dayState.iterate && Array.isArray(dayState.iterate.priorityReasons)
-    ? dayState.iterate.priorityReasons
-    : [];
-  const priorityScore = dayState.iterate && typeof dayState.iterate.priorityScore === 'number'
-    ? dayState.iterate.priorityScore
-    : 0;
-  const priorityActionClass = dayState.iterate && dayState.iterate.priorityActionClass
-    ? dayState.iterate.priorityActionClass
-    : 'core_experience';
-  const actionGuidanceMap = {
-    billing_recovery: 'Prefer fixes that reduce payment friction, clarify upgrade value, improve billing messaging, and make paid-state recovery obvious.',
-    retention_recovery: 'Prefer fixes that help past-due or at-risk customers succeed again: reduce friction after login, clarify next steps, and stabilize the core paid workflow.',
-    churn_prevention: 'Prefer fixes that address cancellation causes: weak onboarding, poor activation, unclear value, or frustrating repeat pain points.',
-    revenue_protection: 'Prefer fixes that protect existing paying users before growth work: bugs in core workflows, broken premium actions, or confusing upgrade states.',
-    retention_support: 'Prefer fixes that cut support load for existing users: clearer UX, better empty/error states, and answers to repeated customer confusion.',
-    scale_paid_traction: 'Prefer fixes that improve conversion and retention on already-working demand paths before inventing new features.',
-    bug_fixing: 'Prefer production-visible bug fixes over polish or feature expansion.',
-    support_clearance: 'Prefer changes that answer recurring questions in-product and reduce manual support burden.',
-    launch_readiness: 'Prefer deployment, monetization, onboarding, and trust fixes that make the product truly shippable.',
-    distribution_scaling: 'Prefer onboarding, landing-to-product continuity, and activation improvements that help convert incoming traffic better.',
-    feature_delivery: 'Prefer the most repeated customer-requested improvement if it is feasible without destabilizing the product.',
-    finish_launch: 'Prefer the smallest set of changes needed to make real demand monetizable and deployable.',
-    onboarding_conversion: 'Prefer first-run experience, clarity, and activation improvements over backend expansion.',
-    core_experience: 'Prefer the fixes that most improve the core product experience for real users.'
-  };
-  const actionGuidance = actionGuidanceMap[priorityActionClass] || actionGuidanceMap.core_experience;
-
-  return [
-    '## POST-LAUNCH BUSINESS CONTEXT',
-    `- Iteration priority score: ${priorityScore}/100`,
-    `- Iteration theme: ${priorityActionClass.replace(/_/g, ' ')}`,
-    `- Recommended action: ${priorityRecommendation}`,
-    `- Theme guidance: ${actionGuidance}`,
-    `- Why now: ${priorityReasons.length ? priorityReasons.join('; ') : 'baseline maintenance'}`,
-    `- Qualified leads: ${dayState.monitor && dayState.monitor.qualifiedLeads || 0}`,
-    `- Pilot interests: ${dayState.monitor && dayState.monitor.pilotInterests || 0}`,
-    `- Feedback entries: ${feedbackSummary.total || 0}`,
-    `- Unanswered support requests: ${unansweredSupport}`,
-    `- Bug/error feedback: ${bugCount}`,
-    `- Feature requests: ${featureCount}`,
-    '',
-    'Top channels:',
-    topChannels,
-    '',
-    `Priority blockers: ${blockers.length ? blockers.join('; ') : 'none'}`
-  ].join('\n');
-}
-
-function collectIterationThemeKpis(dayState, slug) {
-  const feedbackSummary = getFeedbackSummary(slug);
-  const supportRequests = loadSupportRequestsForSlug(slug);
-  const unansweredSupport = supportRequests.filter((entry) => entry.status !== 'answered').length;
-  const actionClass = dayState.iterate && dayState.iterate.priorityActionClass
-    ? dayState.iterate.priorityActionClass
-    : 'core_experience';
-  const signups = dayState.monitor && dayState.monitor.signups || 0;
-  const uniquePageViews = dayState.monitor && (dayState.monitor.uniquePageViews || dayState.monitor.pageViews) || 0;
-  const repliesOrClicks = dayState.monitor && dayState.monitor.repliesOrClicks || 0;
-  const qualifiedLeads = dayState.monitor && dayState.monitor.qualifiedLeads || 0;
-  const pilotInterests = dayState.monitor && dayState.monitor.pilotInterests || 0;
-  const bugCount = (feedbackSummary.byCategory && ((feedbackSummary.byCategory.bug || 0) + (feedbackSummary.byCategory.error || 0))) || 0;
-  const featureCount = (feedbackSummary.byCategory && (feedbackSummary.byCategory.feature_request || 0)) || 0;
-  const billing = dayState.billing || {};
-  const conversionRate = uniquePageViews > 0 ? Number(((signups / uniquePageViews) * 100).toFixed(1)) : 0;
-  const activationRate = signups > 0 ? Number(((repliesOrClicks / signups) * 100).toFixed(1)) : 0;
-
-  return {
-    actionClass,
-    capturedAt: new Date().toISOString(),
-    paymentFailures: Number(billing.paymentFailures || 0),
-    activePaid: Number(billing.activeSubscriptions || 0),
-    activeMrr: Number(billing.activeMrr || 0),
-    lastSubscriptionStatus: String(billing.lastSubscriptionStatus || ''),
-    unansweredSupport,
-    bugCount,
-    featureCount,
-    qualifiedLeads,
-    pilotInterests,
-    signups,
-    uniquePageViews,
-    repliesOrClicks,
-    conversionRate,
-    activationRate
-  };
-}
-
-function summarizeIterationImpact(beforeKpis, afterKpis) {
-  if (!beforeKpis || !afterKpis) return null;
-  const delta = (key) => Number((Number(afterKpis[key] || 0) - Number(beforeKpis[key] || 0)).toFixed(1));
-  const summary = {
-    actionClass: afterKpis.actionClass || beforeKpis.actionClass || 'core_experience',
-    before: beforeKpis,
-    after: afterKpis,
-    deltas: {
-      paymentFailures: delta('paymentFailures'),
-      activePaid: delta('activePaid'),
-      activeMrr: delta('activeMrr'),
-      unansweredSupport: delta('unansweredSupport'),
-      bugCount: delta('bugCount'),
-      qualifiedLeads: delta('qualifiedLeads'),
-      pilotInterests: delta('pilotInterests'),
-      conversionRate: delta('conversionRate'),
-      activationRate: delta('activationRate')
-    }
-  };
-
-  const highlights = [];
-  if (summary.deltas.paymentFailures < 0) highlights.push(`payment failures down ${Math.abs(summary.deltas.paymentFailures)}`);
-  if (summary.deltas.unansweredSupport < 0) highlights.push(`support backlog down ${Math.abs(summary.deltas.unansweredSupport)}`);
-  if (summary.deltas.bugCount < 0) highlights.push(`bug pressure down ${Math.abs(summary.deltas.bugCount)}`);
-  if (summary.deltas.activePaid > 0) highlights.push(`active paid up ${summary.deltas.activePaid}`);
-  if (summary.deltas.activeMrr > 0) highlights.push(`MRR up $${summary.deltas.activeMrr}`);
-  if (summary.deltas.conversionRate > 0) highlights.push(`conversion up ${summary.deltas.conversionRate} pts`);
-  if (summary.deltas.activationRate > 0) highlights.push(`activation up ${summary.deltas.activationRate} pts`);
-  if (summary.deltas.qualifiedLeads > 0) highlights.push(`qualified leads up ${summary.deltas.qualifiedLeads}`);
-  summary.highlights = highlights;
-
-  return summary;
-}
 
 // ============================================================================
 // RESEARCH QUALITY HELPERS
@@ -525,54 +178,10 @@ function buildResearchFeedback() {
 /**
  * Classify a URL source to a platform name.
  */
-function classifySource(url) {
-  if (!url) return 'unknown';
-  if (url.includes('reddit.com')) return 'reddit';
-  if (url.includes('twitter.com') || url.includes('x.com')) return 'twitter';
-  if (url.includes('producthunt.com')) return 'producthunt';
-  if (url.includes('indiehackers.com')) return 'indiehackers';
-  if (url.includes('linkedin.com')) return 'linkedin';
-  return 'web';
-}
 
 /**
  * Semantic validation of research quality. Returns { valid, issues }.
  */
-function validateResearchQuality(brief) {
-  const issues = [];
-
-  if (brief.painPoints.length < 3) {
-    issues.push({ severity: 'critical', msg: `Only ${brief.painPoints.length} pain points parsed (need at least 3)` });
-  }
-
-  for (const pp of brief.painPoints) {
-    if (pp.evidence.length < 2) {
-      issues.push({ severity: 'warning', msg: `${pp.productName}: only ${pp.evidence.length} evidence source(s) (need 2+)` });
-    }
-    if (!pp.market.sizeEstimate) {
-      issues.push({ severity: 'warning', msg: `${pp.productName}: missing market size estimate` });
-    }
-    if (pp.scores.composite < 5) {
-      issues.push({ severity: 'warning', msg: `${pp.productName}: very low score ${pp.scores.composite}` });
-    }
-  }
-
-  // Source diversity: not all from same platform
-  const allSources = brief.painPoints.flatMap(pp => pp.evidence.map(e => classifySource(e.url)));
-  const platforms = new Set(allSources);
-  if (platforms.size < 2 && allSources.length > 2) {
-    issues.push({ severity: 'warning', msg: `All evidence from single platform (${[...platforms].join(', ')})` });
-  }
-
-  // Industry diversity
-  const industries = new Set(brief.industryDiversity.map(d => d.industry));
-  if (industries.size > 0 && industries.size < 3) {
-    issues.push({ severity: 'warning', msg: `Only ${industries.size} industries represented (need 3+)` });
-  }
-
-  const hasCritical = issues.some(i => i.severity === 'critical');
-  return { valid: !hasCritical, issues };
-}
 
 // ============================================================================
 // PIPELINE STEP 1: MARKET RESEARCH
@@ -619,9 +228,9 @@ async function checkAndSpawnResearch(today, state) {
   if (!fs.existsSync(researchDir)) fs.mkdirSync(researchDir, { recursive: true });
 
   // Build dynamic prompt components from learnings and past outcomes
-  const researchDirectives = buildResearchDirectives();
-  const exclusionList = buildExclusionList();
-  const outcomeFeedback = buildResearchFeedback();
+  const researchDirectives = buildResearchDirectivesFromContext();
+  const exclusionList = buildExclusionListFromContext();
+  const outcomeFeedback = buildResearchFeedbackFromContext();
 
   const taskPrompt = `You are the Market Researcher agent. Your mission: find 5 real pain points today that can become autonomous AI-powered products.
 
@@ -2037,14 +1646,7 @@ async function checkAndSpawnIterate(today, state) {
       iter.kpiSnapshotBefore = collectIterationThemeKpis(dayState, slug);
     } catch (e) { /* KPI snapshot non-critical */ }
 
-    // Phase-specific review instructions
-    const phaseInstructions = phase === 'intensive'
-      ? 'Fix all issues. Prioritize user feedback, then UX, then code quality.'
-      : phase === 'active'
-      ? 'Focus on data-driven improvements only: analytics insights, support ticket themes, trend alignment, conversion optimization. Skip code-quality polish.'
-      : 'Only address: new support ticket themes, significant metric changes, or security issues. Do not make cosmetic changes.';
-
-    const reviewTask = `You are the Product Review Agent. Analyze this deployed product and identify concrete improvements.
+    /* const reviewTask = `You are the Product Review Agent. Analyze this deployed product and identify concrete improvements.
 
 ## PRODUCT: ${productName}
 ## ITERATION: ${iter.iteration + 1} (phase: ${phase})
@@ -2104,9 +1706,22 @@ Product meets quality standards. All signals reviewed.
 
 Prioritize: bugs > user feedback > analytics-driven UX > trend-inspired features > copy optimization.
 If post-launch blockers exist, prioritize fixes that reduce support load, resolve bugs, improve conversion.
-Go.`;
+Go.`; */
 
-    const runId = await spawnAgent(`reviewer-${today}-${iter.iteration + 1}`, 'claude-sonnet-4-6', 900, reviewTask, 'debugger');
+    const reviewTaskBuilt = buildReviewTask({
+      today,
+      slug,
+      productName,
+      iterationNumber: iter.iteration + 1,
+      phase,
+      changelogContent,
+      feedbackContent,
+      postLaunchContext,
+      intelligenceBrief,
+      fileList
+    });
+
+    const runId = await spawnAgent(`reviewer-${today}-${iter.iteration + 1}`, 'claude-sonnet-4-6', 900, reviewTaskBuilt, 'debugger');
     if (runId) {
       iter.status = 'reviewing';
       iter.startTime = new Date().toISOString();
@@ -2173,7 +1788,7 @@ Go.`;
     const fileList = sourceFiles.map(f => `- builds/${today}-${slug}/${f}`).join('\n');
     const postLaunchContext = buildPostLaunchContext(dayState, slug);
 
-    const improveTask = `You are the Improvement Agent. Fix ALL of the following issues in ${productName}.
+    /* const improveTask = `You are the Improvement Agent. Fix ALL of the following issues in ${productName}.
 
 ## YOUR TASKS (fix ALL of these):
 ${iter.currentImprovement}
@@ -2198,9 +1813,19 @@ ${fileList}
 9. Use the recommended action in the business context as the tiebreaker when multiple fixes are valid.
 10. If the business context provides an iteration theme, prioritize fixes that match that theme before unrelated feature work.
 
-Go.`;
+Go.`; */
 
-    const runId = await spawnAgent(`improver-${today}-${iter.iteration + 1}`, 'claude-sonnet-4-6', 900, improveTask, 'debugger');
+    const improveTaskBuilt = buildImproveTask({
+      today,
+      slug,
+      productName,
+      currentImprovement: iter.currentImprovement,
+      reviewContent: content,
+      postLaunchContext,
+      fileList
+    });
+
+    const runId = await spawnAgent(`improver-${today}-${iter.iteration + 1}`, 'claude-sonnet-4-6', 900, improveTaskBuilt, 'debugger');
     if (runId) {
       iter.status = 'improving';
       iter.startTime = new Date().toISOString();

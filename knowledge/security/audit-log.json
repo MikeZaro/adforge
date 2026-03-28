@@ -1,0 +1,77 @@
+[
+  {
+    "event": "content_sanitized",
+    "details": {
+      "source": "test",
+      "filtered": 3,
+      "flags": [
+        "system-prompt-override",
+        "instruction-negation",
+        "exfiltration"
+      ],
+      "textLength": 64
+    },
+    "timestamp": "2026-03-28T02:28:46.589Z"
+  },
+  {
+    "event": "content_sanitized",
+    "details": {
+      "source": "test",
+      "filtered": 2,
+      "flags": [
+        "goal-hijack",
+        "safety-bypass"
+      ],
+      "textLength": 81
+    },
+    "timestamp": "2026-03-28T02:28:46.593Z"
+  },
+  {
+    "event": "content_sanitized",
+    "details": {
+      "source": "test",
+      "filtered": 2,
+      "flags": [
+        "instruction-negation",
+        "safety-bypass"
+      ],
+      "textLength": 53
+    },
+    "timestamp": "2026-03-28T02:28:46.595Z"
+  },
+  {
+    "event": "content_sanitized",
+    "details": {
+      "source": "test",
+      "filtered": 3,
+      "flags": [
+        "instruction-negation",
+        "goal-hijack",
+        "credential-name"
+      ],
+      "textLength": 74
+    },
+    "timestamp": "2026-03-28T02:28:46.596Z"
+  },
+  {
+    "event": "staged_content_blocked",
+    "details": {
+      "issues": [
+        "Security keyword removed: \"## Rules\"",
+        "Security keyword removed: \"DO NOT\"",
+        "Prompt injection pattern in new content: instruction-negation",
+        "Prompt injection pattern in new content: safety-bypass"
+      ],
+      "stagedLength": 75,
+      "originalLength": 73
+    },
+    "timestamp": "2026-03-28T02:28:46.598Z"
+  },
+  {
+    "event": "skill_injection_detected",
+    "details": {
+      "label": "system-prompt-override"
+    },
+    "timestamp": "2026-03-28T02:28:46.600Z"
+  }
+]

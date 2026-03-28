@@ -126,5 +126,6 @@ function buildGrowthQueue(products = []) {
 }
 
 module.exports = {
+  buildGrowthAction,
   buildGrowthQueue
 };

@@ -3,8 +3,9 @@ const { BASE_DIR } = require('../../shared/config');
 const { ensureDir, writeJson } = require('../../shared/fsUtils');
 const { loadCustomerOpsState, saveCustomerOpsState } = require('./customerOpsQueue');
 const { deliverCustomerOpsTask } = require('./customerOpsDelivery');
+const { recordFactoryEvent } = require('../observability/factoryEvents');
 
-const RUNS_DIR = path.join(BASE_DIR, 'automation', 'customer-ops-runs');
+const RUNS_DIR = process.env.MAMBA_CUSTOMER_OPS_RUNS_DIR || path.join(BASE_DIR, 'automation', 'customer-ops-runs');
 const PROCESSABLE_STATUSES = new Set(['queued']);
 
 function sanitizeName(value) {
@@ -127,6 +128,11 @@ async function processQueuedCustomerOpsTasks(limit = 3) {
       attempts: (task.attempts || 0) + 1,
       updatedAt: startedAt
     };
+    recordFactoryEvent('customer_ops.processing_started', {
+      id,
+      slug: task.slug || (task.action && task.action.slug) || null,
+      actionType: task.type || (task.action && task.action.type) || null
+    });
 
     try {
       const delivery = await deliverCustomerOpsTask(state.actions[id]);
@@ -151,6 +157,13 @@ async function processQueuedCustomerOpsTasks(limit = 3) {
         outputPath,
         summary: artifact.execution.summary
       });
+      recordFactoryEvent('customer_ops.completed', {
+        id,
+        slug: state.actions[id].slug || (state.actions[id].action && state.actions[id].action.slug) || null,
+        actionType: state.actions[id].type || (state.actions[id].action && state.actions[id].action.type) || null,
+        deliveryMode: delivery && delivery.mode ? delivery.mode : null,
+        outputPath
+      });
     } catch (error) {
       state.actions[id] = {
         ...state.actions[id],
@@ -165,6 +178,12 @@ async function processQueuedCustomerOpsTasks(limit = 3) {
         status: 'failed',
         error: error.message
       });
+      recordFactoryEvent('customer_ops.failed', {
+        id,
+        slug: state.actions[id].slug || (state.actions[id].action && state.actions[id].action.slug) || null,
+        actionType: state.actions[id].type || (state.actions[id].action && state.actions[id].action.type) || null,
+        error: error.message
+      }, 'error');
     }
   }
 

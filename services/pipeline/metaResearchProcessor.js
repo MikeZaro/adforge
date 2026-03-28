@@ -7,11 +7,25 @@ const fs = require('fs');
 const path = require('path');
 const { BASE_DIR } = require('../../shared/config');
 
+let sanitizeForPrompt, logSecurityEvent;
+try {
+  const cs = require('../selfmod/contentSanitizer');
+  sanitizeForPrompt = cs.sanitizeForPrompt;
+  logSecurityEvent = cs.logSecurityEvent;
+} catch (e) {
+  sanitizeForPrompt = (text) => ({ text, filtered: 0 });
+  logSecurityEvent = () => {};
+}
+
 const SKILL_QUEUE_FILE = path.join(BASE_DIR, 'knowledge', 'skill-queue.json');
 
 function loadSkillQueue() {
   try {
-    if (fs.existsSync(SKILL_QUEUE_FILE)) return JSON.parse(fs.readFileSync(SKILL_QUEUE_FILE, 'utf8'));
+    if (fs.existsSync(SKILL_QUEUE_FILE)) {
+      const data = JSON.parse(fs.readFileSync(SKILL_QUEUE_FILE, 'utf8'));
+      // Handle both { proposals: [...] } and [...] formats
+      return Array.isArray(data) ? data : (data.proposals || []);
+    }
   } catch (e) { /* ignore */ }
   return [];
 }
@@ -19,7 +33,18 @@ function loadSkillQueue() {
 function saveSkillQueue(queue) {
   const dir = path.dirname(SKILL_QUEUE_FILE);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(SKILL_QUEUE_FILE, JSON.stringify(queue, null, 2), 'utf8');
+  // Read existing to preserve wrapper format
+  let wrapper = { proposals: queue };
+  try {
+    if (fs.existsSync(SKILL_QUEUE_FILE)) {
+      const existing = JSON.parse(fs.readFileSync(SKILL_QUEUE_FILE, 'utf8'));
+      if (!Array.isArray(existing) && existing.proposals) {
+        existing.proposals = queue;
+        wrapper = existing;
+      }
+    }
+  } catch (e) { /* use default wrapper */ }
+  fs.writeFileSync(SKILL_QUEUE_FILE, JSON.stringify(wrapper, null, 2), 'utf8');
 }
 
 // Map target areas to agent types
@@ -88,11 +113,16 @@ function processMetaResearch(date) {
       // Map impact to priority
       const priority = impact === 'high' ? 'high' : impact === 'medium' ? 'medium' : 'low';
 
+      // SECURITY: Sanitize all fields extracted from external meta-research report
+      const safeDesc = sanitizeForPrompt(descMatch ? descMatch[1].trim() : title, 'meta-research-proposal').text;
+      const safeBenefit = sanitizeForPrompt(helpsMatch ? helpsMatch[1].trim() : `Improves ${area}`, 'meta-research-proposal').text;
+      const safeImpl = sanitizeForPrompt(implMatch ? implMatch[1].trim() : null, 'meta-research-proposal').text;
+
       queue.push({
         id: `sk-meta-${Date.now()}-${added}`,
         name: slug,
-        description: descMatch ? descMatch[1].trim() : title,
-        benefit: helpsMatch ? helpsMatch[1].trim() : `Improves ${area}`,
+        description: safeDesc,
+        benefit: safeBenefit,
         agent: agent,
         priority,
         source: 'meta-research',
@@ -101,7 +131,7 @@ function processMetaResearch(date) {
         effort,
         impact,
         relevance,
-        implementation: implMatch ? implMatch[1].trim() : null,
+        implementation: safeImpl,
         targetArea: area,
         proposedAt: new Date().toISOString(),
         status: 'proposed'

@@ -10,6 +10,10 @@ const fs = require('fs');
 const path = require('path');
 const { BASE_DIR } = require('../../shared/config');
 
+let sanitizeForPrompt;
+try { sanitizeForPrompt = require('../selfmod/contentSanitizer').sanitizeForPrompt; }
+catch (e) { sanitizeForPrompt = (text) => ({ text, filtered: 0 }); }
+
 const KNOWLEDGE_DIR = path.join(BASE_DIR, 'knowledge');
 const SUPPORT_DIR = path.join(BASE_DIR, 'dashboard', 'support');
 
@@ -119,11 +123,13 @@ function buildSupportSection(slug) {
         section += `  - "${theme}" (${count}x)\n`;
       }
     }
-    // Show latest unanswered questions
+    // Show latest unanswered questions (sanitized — support tickets are user input)
     if (unanswered.length > 0) {
       section += '- Latest unanswered:\n';
       for (const t of unanswered.slice(-3)) {
-        section += `  - "${(t.question || t.message || '').substring(0, 100)}"\n`;
+        const raw = (t.question || t.message || '').substring(0, 100);
+        const safe = sanitizeForPrompt(raw, 'support-ticket').text;
+        section += `  - "${safe}"\n`;
       }
     }
     return section + '\n';

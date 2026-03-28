@@ -415,8 +415,94 @@ Go.`;
         await spawnAgent(`skill-gen-${today}`, 'claude-sonnet-4-6', 900, skillGenTask, null);
       }
     }
+    // Process meta-research proposals if report exists
+    try {
+      const metaReportPath = path.join(BASE_DIR, 'knowledge', `${today}-meta-research.md`);
+      if (fs.existsSync(metaReportPath)) {
+        const { processMetaResearch } = require('./metaResearchProcessor');
+        const added = processMetaResearch(today);
+        if (added > 0) console.log(`[self-improve] ${added} proposals from meta-research added to skill queue`);
+      }
+    } catch (e) { /* non-critical */ }
+
   } catch (e) {
     console.error('[self-improve] Failed:', e.message);
+  }
+}
+
+async function runMetaResearch() {
+  const today = new Date().toISOString().split('T')[0];
+  const reportPath = path.join(BASE_DIR, 'knowledge', `${today}-meta-research.md`);
+
+  // Skip if already run today
+  if (fs.existsSync(reportPath)) return;
+
+  console.log('[meta-research] Spawning external intelligence scout...');
+
+  // Build context from current system state
+  let pendingSkills = '';
+  let errorSummary = '';
+  let latestInsights = '';
+
+  try {
+    const skillQueuePath = path.join(BASE_DIR, 'knowledge', 'skill-queue.json');
+    if (fs.existsSync(skillQueuePath)) {
+      const queue = JSON.parse(fs.readFileSync(skillQueuePath, 'utf8'));
+      pendingSkills = (Array.isArray(queue) ? queue : [])
+        .filter(s => s.status === 'proposed')
+        .map(s => s.name)
+        .join(', ');
+    }
+  } catch (e) { /* ignore */ }
+
+  try {
+    const errorsPath = path.join(BASE_DIR, '.learnings', 'ERRORS.md');
+    if (fs.existsSync(errorsPath)) {
+      const errors = fs.readFileSync(errorsPath, 'utf8');
+      errorSummary = errors.split('## [ERR-').slice(1, 4)
+        .map(b => { const m = b.match(/### Summary\n(.+)/); return m ? m[1] : ''; })
+        .filter(Boolean)
+        .join('; ');
+    }
+  } catch (e) { /* ignore */ }
+
+  try {
+    const insightsPath = path.join(BASE_DIR, 'knowledge', `${today}-insights.md`);
+    if (fs.existsSync(insightsPath)) {
+      latestInsights = fs.readFileSync(insightsPath, 'utf8').substring(0, 500);
+    }
+  } catch (e) { /* ignore */ }
+
+  const task = `You are the Meta-Researcher agent. Your mission: scout the internet for ways to improve the AdForge autonomous product factory.
+
+CRITICAL: Read these files first:
+1. agents/meta-researcher/AGENT.md — Your full protocol
+2. knowledge/skill-queue.json — Current skills (deployed and proposed)
+3. .learnings/ERRORS.md — Recurring system problems
+4. SOUL.md — System identity and improvement goals
+
+CURRENT SYSTEM GAPS:
+${latestInsights ? `From today's self-improvement scan:\n${latestInsights}` : 'No gaps identified yet.'}
+
+PENDING SKILL PROPOSALS: ${pendingSkills || 'None'}
+RECURRING ERRORS: ${errorSummary || 'None'}
+
+SEARCH PRIORITIES:
+1. MCP servers and tools that could give agents new capabilities (browser control, screenshot, PDF reading)
+2. OpenClaw/ClawHub skills that could drop into our system
+3. Agent orchestration patterns (better parallelism, error recovery, context management)
+4. Testing and quality assurance techniques for AI-generated code
+5. Distribution and growth hacking patterns for SaaS validation
+6. Claude/Anthropic new features that could improve agent performance
+
+Your output MUST be written to: knowledge/${today}-meta-research.md
+Follow the AGENT.md protocol exactly. Be specific and actionable — every proposal must include implementation steps.
+
+Go.`;
+
+  const runId = await spawnAgent(`meta-researcher-${today}`, 'claude-sonnet-4-6', 1200, task, 'researcher');
+  if (runId) {
+    console.log(`[meta-research] Spawned for ${today}`);
   }
 }
 
@@ -685,6 +771,7 @@ module.exports = {
   checkPipeline,
   runPipelineForDate,
   runSelfImprovement,
+  runMetaResearch,
   rankPastIterationCandidates,
   computePostLaunchPriority,
   ensureDailyIterations

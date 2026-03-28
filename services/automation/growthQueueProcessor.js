@@ -3,8 +3,9 @@ const { BASE_DIR } = require('../../shared/config');
 const { ensureDir, writeJson } = require('../../shared/fsUtils');
 const { loadGrowthQueueState, saveGrowthQueueState } = require('./growthQueue');
 const { executeGrowthTask } = require('./growthExecution');
+const { recordFactoryEvent } = require('../observability/factoryEvents');
 
-const RUNS_DIR = path.join(BASE_DIR, 'automation', 'growth-runs');
+const RUNS_DIR = process.env.MAMBA_GROWTH_RUNS_DIR || path.join(BASE_DIR, 'automation', 'growth-runs');
 const PROCESSABLE_STATUSES = new Set(['queued']);
 
 function sanitizeName(value) {
@@ -125,6 +126,11 @@ async function processQueuedGrowthTasks(limit = 3) {
       attempts: (task.attempts || 0) + 1,
       updatedAt: startedAt
     };
+    recordFactoryEvent('growth.processing_started', {
+      id,
+      slug: task.slug || (task.action && task.action.slug) || null,
+      actionType: task.actionType || (task.action && task.action.action) || null
+    });
 
     try {
       const executionResult = await executeGrowthTask(state.actions[id]);
@@ -149,6 +155,13 @@ async function processQueuedGrowthTasks(limit = 3) {
         outputPath,
         summary: artifact.execution.summary
       });
+      recordFactoryEvent('growth.completed', {
+        id,
+        slug: state.actions[id].slug || (state.actions[id].action && state.actions[id].action.slug) || null,
+        actionType: state.actions[id].actionType || (state.actions[id].action && state.actions[id].action.action) || null,
+        executionMode: executionResult && executionResult.mode ? executionResult.mode : null,
+        outputPath
+      });
     } catch (error) {
       state.actions[id] = {
         ...state.actions[id],
@@ -162,6 +175,12 @@ async function processQueuedGrowthTasks(limit = 3) {
         status: 'failed',
         error: error.message
       });
+      recordFactoryEvent('growth.failed', {
+        id,
+        slug: state.actions[id].slug || (state.actions[id].action && state.actions[id].action.slug) || null,
+        actionType: state.actions[id].actionType || (state.actions[id].action && state.actions[id].action.action) || null,
+        error: error.message
+      }, 'error');
     }
   }
 

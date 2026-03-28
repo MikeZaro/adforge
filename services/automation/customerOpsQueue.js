@@ -3,7 +3,7 @@ const { BASE_DIR } = require('../../shared/config');
 const { ensureDir, readJsonSafe, writeJson } = require('../../shared/fsUtils');
 
 const AUTOMATION_DIR = path.join(BASE_DIR, 'automation');
-const QUEUE_FILE = path.join(AUTOMATION_DIR, 'customer-ops-queue.json');
+const QUEUE_FILE = process.env.MAMBA_CUSTOMER_OPS_QUEUE_FILE || path.join(AUTOMATION_DIR, 'customer-ops-queue.json');
 
 function buildActionId(action) {
   return [action.date, action.slug, action.type, action.audience].filter(Boolean).join(':');

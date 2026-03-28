@@ -175,7 +175,55 @@ function startScheduler(services) {
     } catch (e) { console.error('[daily-iterate] Sweep failed:', e.message); }
   }, 60 * 60 * 1000);
 
-  console.log('  Scheduler: pipeline (3min), skills (1hr), promoter (6hr), patch-monitor (5min), feedback (15min), email-replies (5min), distribution+A/B (2hr), trends (6hr), landing-opt (12hr), daily-iterate (9AM), log watcher (live)');
+  // Meta-research: external intelligence scout — daily at 11 AM
+  let lastMetaResearchHour = -1;
+  setInterval(async () => {
+    const hour = new Date().getHours();
+    if (hour !== 11 || lastMetaResearchHour === hour) return;
+    lastMetaResearchHour = hour;
+    try {
+      console.log('[meta-research] Running daily external intelligence scout...');
+      const { runMetaResearch } = require('../services/pipeline/pipelineService');
+      await runMetaResearch();
+    } catch (e) { console.error('[meta-research] Failed:', e.message); }
+  }, 60 * 60 * 1000);
+
+  // Auto-approve proposals every 30 minutes
+  setInterval(async () => {
+    try {
+      const hour = new Date().getHours();
+      if (hour < 6 || hour > 22) return;
+      const { scanAndApprove } = require('../services/selfmod/proposalAutoApprover');
+      const approved = scanAndApprove();
+      if (approved > 0) console.log(`[auto-approve] Approved ${approved} proposals`);
+    } catch (e) { console.error('[auto-approve] Failed:', e.message); }
+  }, 30 * 60 * 1000);
+
+  // Implement proposals every 15 minutes
+  setInterval(async () => {
+    try {
+      const hour = new Date().getHours();
+      if (hour < 6 || hour > 22) return;
+      const { dispatchNextProposal } = require('../services/selfmod/proposalImplementer');
+      const result = await dispatchNextProposal();
+      if (result) console.log(`[implementer] Dispatched: ${result.proposal} → ${result.result}`);
+
+      // Also check for staged patterns to apply
+      const { applyStagePatterns } = require('../services/selfmod/proposalValidator');
+      applyStagePatterns();
+    } catch (e) { console.error('[implementer] Failed:', e.message); }
+  }, 15 * 60 * 1000);
+
+  // Validate deployed proposals every hour
+  setInterval(async () => {
+    try {
+      const { validateDeployedProposals } = require('../services/selfmod/proposalValidator');
+      const validated = validateDeployedProposals();
+      if (validated > 0) console.log(`[validator] Validated ${validated} proposals`);
+    } catch (e) { console.error('[validator] Failed:', e.message); }
+  }, 60 * 60 * 1000);
+
+  console.log('  Scheduler: pipeline (3min), skills (1hr), promoter (6hr), patch-monitor (5min), feedback (15min), email-replies (5min), distribution+A/B (2hr), trends (6hr), landing-opt (12hr), daily-iterate (9AM), meta-research (11AM), auto-approve (30min), implement (15min), validate (1hr), log watcher (live)');
 }
 
 module.exports = { startScheduler };

@@ -3,8 +3,8 @@ const fs = require('fs');
 const { BASE_DIR, CONFIG_DIR } = require('../../shared/config');
 const { readJsonSafe, ensureDir, writeJson } = require('../../shared/fsUtils');
 
-const DRAFTS_DIR = path.join(BASE_DIR, 'automation', 'growth-drafts');
-const CONFIG_PATH = path.join(CONFIG_DIR, 'growth-config.json');
+const DRAFTS_DIR = process.env.MAMBA_GROWTH_DRAFTS_DIR || path.join(BASE_DIR, 'automation', 'growth-drafts');
+const CONFIG_PATH = process.env.MAMBA_GROWTH_CONFIG_FILE || path.join(CONFIG_DIR, 'growth-config.json');
 
 function loadGrowthExecutionConfig() {
   const config = readJsonSafe(CONFIG_PATH, {});

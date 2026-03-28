@@ -1,0 +1,11 @@
+{
+  "allowlist": [
+    "snoowrap", "twitter-api-v2", "better-sqlite3", "express", "cors",
+    "dotenv", "openai", "uuid", "nodemailer", "googleapis", "stripe",
+    "imap", "node-cron", "node-fetch", "axios", "cheerio", "puppeteer",
+    "sharp", "multer", "helmet", "rate-limiter-flexible", "jsonwebtoken"
+  ],
+  "blocklist": [],
+  "maxPackageSizeMB": 50,
+  "blockPostinstallScripts": true
+}

@@ -1,6 +1,7 @@
 {
   "private": true,
   "scripts": {
+    "test": "node tests/run.js",
     "dashboard:start": "npm --prefix dashboard start",
     "dashboard:start:ui": "npm --prefix dashboard run start:ui",
     "dashboard:start:embedded": "npm --prefix dashboard run start:embedded",

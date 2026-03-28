@@ -1517,6 +1517,7 @@ function renderCompanyPanel(el, data) {
   const growthQueue = data.growthQueue || [];
   const growthExecution = data.growthExecution || {};
   const customerOpsQueue = data.customerOpsQueue || [];
+  const recentEvents = data.recentEvents || [];
   el.innerHTML = `
     <div class="cp-page">
       <div class="cp-title">Company Control Panel</div>
@@ -1531,10 +1532,49 @@ function renderCompanyPanel(el, data) {
       <div class="card"><div class="card-header"><span class="card-title">Iteration Priority</span></div>${renderCpIterationPriority(iterationPriority)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Growth Queue</span></div>${renderCpGrowthQueue(growthQueue, growthExecution)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Customer Ops Queue</span></div>${renderCpCustomerOps(customerOpsQueue)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Recent Events</span></div>${renderCpRecentEvents(recentEvents)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Deployments</span></div>${renderCpDeploy(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Revenue & Pilots</span></div>${renderCpRevenue(data)}</div>
     </div>
   `;
+}
+
+function renderCpRecentEvents(items) {
+  if (!items.length) {
+    return '<div style="padding:16px"><div class="cp-empty">No factory events recorded yet.</div></div>';
+  }
+
+  return `
+    <div class="cp-table-wrap">
+      <table class="cp-table">
+        <thead><tr><th>Time</th><th>Type</th><th>Level</th><th>Details</th></tr></thead>
+        <tbody>${items.map((item) => `
+          <tr>
+            <td>${esc(formatEventTime(item.at))}</td>
+            <td><span class="cp-badge ${item.level === 'error' ? 'failed' : 'pending'}">${esc(item.type || 'event')}</span></td>
+            <td>${esc(item.level || 'info')}</td>
+            <td><div class="cp-strategy-note">${esc(renderEventDetails(item.payload || {}))}</div></td>
+          </tr>
+        `).join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function formatEventTime(value) {
+  if (!value) return '';
+  const dt = new Date(value);
+  if (Number.isNaN(dt.getTime())) return String(value);
+  return dt.toLocaleString();
+}
+
+function renderEventDetails(payload) {
+  const parts = [];
+  Object.entries(payload || {}).forEach(([key, value]) => {
+    if (value === null || value === undefined || value === '') return;
+    parts.push(`${key}: ${typeof value === 'object' ? JSON.stringify(value) : value}`);
+  });
+  return parts.join(' | ');
 }
 
 function renderCpGrowthQueue(items, execution) {

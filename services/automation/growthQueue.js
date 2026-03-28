@@ -3,7 +3,7 @@ const { BASE_DIR } = require('../../shared/config');
 const { ensureDir, readJsonSafe, writeJson } = require('../../shared/fsUtils');
 
 const AUTOMATION_DIR = path.join(BASE_DIR, 'automation');
-const QUEUE_FILE = path.join(AUTOMATION_DIR, 'growth-queue.json');
+const QUEUE_FILE = process.env.MAMBA_GROWTH_QUEUE_FILE || path.join(AUTOMATION_DIR, 'growth-queue.json');
 
 function buildGrowthActionId(action) {
   return [action.date, action.slug, action.action, action.topChannel && action.topChannel.platform].filter(Boolean).join(':');

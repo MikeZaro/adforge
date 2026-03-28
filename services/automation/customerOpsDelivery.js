@@ -4,8 +4,8 @@ const { ensureDir, readJsonSafe, writeJson } = require('../../shared/fsUtils');
 const { sendLifecycleEmail, canSendEmail } = require('../integrations/emailService');
 const { resolveRecipientsForAction } = require('./customerOpsRecipients');
 
-const OUTBOX_DIR = path.join(BASE_DIR, 'automation', 'customer-ops-outbox');
-const DELIVERY_CONFIG_PATH = path.join(CONFIG_DIR, 'lifecycle-config.json');
+const OUTBOX_DIR = process.env.MAMBA_CUSTOMER_OPS_OUTBOX_DIR || path.join(BASE_DIR, 'automation', 'customer-ops-outbox');
+const DELIVERY_CONFIG_PATH = process.env.MAMBA_LIFECYCLE_CONFIG_FILE || path.join(CONFIG_DIR, 'lifecycle-config.json');
 
 function loadLifecycleDeliveryConfig() {
   const fileConfig = readJsonSafe(DELIVERY_CONFIG_PATH, {});
