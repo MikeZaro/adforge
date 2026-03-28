@@ -2214,6 +2214,36 @@
       "source": "console",
       "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
       "timestamp": "2026-03-28T02:43:22.181Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-28T02:46:03.313Z"
+    },
+    {
+      "source": "console",
+      "message": "[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineService",
+      "timestamp": "2026-03-28T02:46:06.728Z"
+    },
+    {
+      "source": "console",
+      "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
+      "timestamp": "2026-03-28T02:46:22.043Z"
+    },
+    {
+      "source": "console",
+      "message": "[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineService",
+      "timestamp": "2026-03-28T14:29:52.197Z"
+    },
+    {
+      "source": "console",
+      "message": "[social] Twitter problem-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServi",
+      "timestamp": "2026-03-28T14:30:07.344Z"
+    },
+    {
+      "source": "console",
+      "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
+      "timestamp": "2026-03-28T14:30:13.204Z"
     }
   ],
   "baseline": null
