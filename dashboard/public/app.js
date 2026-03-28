@@ -993,6 +993,22 @@ async function loadProductDetail(date) {
     const briefPricing = (companyPriority && companyPriority.briefPricing) || null;
     const pricingDraft = (companyProduct && companyProduct.pricingDraft) || (companyPriority && companyPriority.pricingDraft) || null;
     const pricingTask = (companyPriority && companyPriority.pricingTask) || (companyProduct && companyProduct.pricingTask) || null;
+    const revenueSignal = (companyPriority && companyPriority.revenue) || (companyProduct && companyProduct.revenueSignal) || { count: 0, mrr: 0 };
+    const lifecycle = (companyPriority && companyPriority.lifecycle) || (companyProduct && companyProduct.lifecycle) || null;
+    const pricingActionPayload = encodeURIComponent(JSON.stringify({
+      date,
+      slug,
+      productName: name,
+      band: pricingRecommendation && pricingRecommendation.band,
+      targetPrice: pricingRecommendation && pricingRecommendation.targetPrice,
+      currentPrice: pricingRecommendation && pricingRecommendation.currentPrice || null,
+      mode: pricingRecommendation && pricingRecommendation.mode || 'metadata_only',
+      confidence: pricingRecommendation && pricingRecommendation.confidence,
+      reasons: pricingRecommendation && pricingRecommendation.reasons || [],
+      strategyNote: pricingRecommendation && pricingRecommendation.strategyNote || '',
+      switchedFrom: pricingRecommendation && pricingRecommendation.switchedFrom || null,
+      draft: pricingDraft || null
+    }));
     let actions = '';
     if (hasLanding) actions += `<a href="/${landingDir}/index.html" target="_blank" class="pd-btn secondary">Landing Page</a>`;
     if (hasProduct) actions += `<button class="pd-btn secondary" onclick="launchProduct('${buildDir}','${date}')">Launch Product</button>`;
@@ -1033,6 +1049,8 @@ async function loadProductDetail(date) {
         ${renderCpFeatureDiagnosis(featureSignals)}
         ${renderCpPricingHint(pricingRecommendation, briefPricing)}
         ${['pricing_optimization', 'pricing_recovery'].includes(iterationTheme) ? renderCpPricingModeLine({ recommendation: pricingRecommendation }, pricingTask) : ''}
+        ${['pricing_optimization', 'pricing_recovery'].includes(iterationTheme) ? renderCpPricingQuickActions({ recommendation: pricingRecommendation, task: pricingTask }, pricingActionPayload) : ''}
+        ${['pricing_optimization', 'pricing_recovery'].includes(iterationTheme) ? `<div class="pd-theme-note">Revenue Ops</div>${renderCpRevenueSignal(revenueSignal)}${renderCpIterationLifecycle(revenueSignal, lifecycle)}` : ''}
         ${['pricing_optimization', 'pricing_recovery'].includes(iterationTheme) ? renderCpPricingHistory(pricingHistory, pricingRecommendation) : ''}
         ${renderCpPricingPriorityImpact(pricingImpact, pricingImpactSignal)}
         ${['pricing_optimization', 'pricing_recovery'].includes(iterationTheme) ? renderCpPricingDraft(pricingDraft) : ''}
@@ -2114,6 +2132,21 @@ function renderCpPricingModeLine(item, task) {
   `;
 }
 
+function renderCpPricingQuickActions(item, payload) {
+  const recommendation = item && item.recommendation ? item.recommendation : {};
+  const task = item && item.task ? item.task : { status: 'ready' };
+  const status = task.status || 'ready';
+  const approvedLiveChange = !!(task && (task.approvedLiveChange || (task.action && task.action.approvedLiveChange)));
+  const requiresApproval = recommendation.mode === 'live_price_change_requires_approval';
+  if (!recommendation.band || recommendation.band === 'hold') return '';
+  return `
+    <div class="cp-signals" style="margin-top:8px">
+      ${status === 'ready' ? `<button class="cp-inline-btn" onclick="queuePricingAction('${payload}')">Queue pricing action</button>` : ''}
+      ${requiresApproval && !approvedLiveChange ? `<button class="cp-inline-btn" onclick="approveLivePricingAction('${payload}')">Approve live pricing</button>` : ''}
+    </div>
+  `;
+}
+
 function renderCpPricingTaskOutcome(task) {
   if (!task || !task.resultSummary) return '';
   const parts = [task.resultSummary];
@@ -2429,6 +2462,23 @@ function renderCpIterationPriority(items) {
               ${renderCpUsageDropoff(item.usage, item.actionClass)}
               ${renderCpFeatureDiagnosis(item.featureSignals)}
               ${renderCpPricingHint(item.pricingRecommendation, item.briefPricing)}
+              ${['pricing_optimization', 'pricing_recovery'].includes(item.actionClass) ? renderCpPricingQuickActions({
+                recommendation: item.pricingRecommendation,
+                task: item.pricingTask
+              }, encodeURIComponent(JSON.stringify({
+                date: item.date,
+                slug: item.slug,
+                productName: item.name,
+                band: item.pricingRecommendation && item.pricingRecommendation.band,
+                targetPrice: item.pricingRecommendation && item.pricingRecommendation.targetPrice,
+                currentPrice: item.pricingRecommendation && item.pricingRecommendation.currentPrice || null,
+                mode: item.pricingRecommendation && item.pricingRecommendation.mode || 'metadata_only',
+                confidence: item.pricingRecommendation && item.pricingRecommendation.confidence,
+                reasons: item.pricingRecommendation && item.pricingRecommendation.reasons || [],
+                strategyNote: item.pricingRecommendation && item.pricingRecommendation.strategyNote || '',
+                switchedFrom: item.pricingRecommendation && item.pricingRecommendation.switchedFrom || null,
+                draft: item.pricingDraft || null
+              }))) : ''}
               ${['pricing_optimization', 'pricing_recovery'].includes(item.actionClass) ? renderCpPricingHistory(item.pricingHistory, item.pricingRecommendation) : ''}
               ${renderCpPricingPriorityImpact(item.pricingImpact, item.pricingImpactSignal)}
               ${renderCpLifecycleOpsImpact(item.lifecycleOpsImpact)}
