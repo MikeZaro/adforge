@@ -1,4 +1,157 @@
-function buildLifecycleActions(products = []) {
+function buildCurrentLifecycleSnapshot(product = {}) {
+  const usage = product.usage || {};
+  const retention = product.retention || {};
+  const lifecycle = product.lifecycle || {};
+  return {
+    signedUp: usage.signedUp || 0,
+    activated: usage.activated || 0,
+    repeatUsers: usage.repeatUsers || 0,
+    activePaid: lifecycle.active || 0,
+    pastDue: lifecycle.pastDue || 0,
+    canceled: lifecycle.canceled || 0,
+    dormantUsers: retention.dormantUsers || 0,
+    churnRiskUsers: retention.churnRiskUsers || 0,
+    paidUsers: usage.paidUsers || 0
+  };
+}
+
+function buildLifecycleActionKpis(action, product = {}) {
+  const usage = product.usage || {};
+  const retention = product.retention || {};
+  const lifecycle = product.lifecycle || {};
+  const support = product.supportRequests || {};
+
+  const map = {
+    signup_nudge: [
+      { label: 'Auth Prompted', value: usage.authPromptedUsers || 0 },
+      { label: 'Signed Up', value: usage.signedUp || 0 }
+    ],
+    activation_nudge: [
+      { label: 'Signed Up', value: usage.signedUp || 0 },
+      { label: 'Activated', value: usage.activated || 0 },
+      { label: 'Activation Rate', value: `${usage.activationRate || 0}%` }
+    ],
+    repeat_use_nudge: [
+      { label: 'Activated', value: usage.activated || 0 },
+      { label: 'Repeat Users', value: usage.repeatUsers || 0 },
+      { label: 'Repeat Rate', value: `${usage.repeatRate || 0}%` }
+    ],
+    dormant_reengagement: [
+      { label: 'Dormant Users', value: retention.dormantUsers || 0 },
+      { label: 'Active 30d', value: retention.active30d || 0 }
+    ],
+    churn_rescue: [
+      { label: 'Churn Risk', value: retention.churnRiskUsers || 0 },
+      { label: 'Past Due', value: lifecycle.pastDue || 0 },
+      { label: 'Canceled', value: lifecycle.canceled || 0 }
+    ],
+    reactivation_nudge: [
+      { label: 'Canceled', value: lifecycle.canceled || 0 },
+      { label: 'Active Paid', value: lifecycle.active || 0 }
+    ],
+    expansion_prompt: [
+      { label: 'Active Paid', value: lifecycle.active || 0 },
+      { label: 'Repeat Users', value: usage.repeatUsers || 0 },
+      { label: 'Repeat Rate', value: `${usage.repeatRate || 0}%` }
+    ],
+    pilot_followup: [
+      { label: 'Pilot Interest', value: product.pilotInterests || 0 },
+      { label: 'Paid Users', value: usage.paidUsers || 0 }
+    ],
+    support_followup: [
+      { label: 'Unanswered', value: support.unanswered || 0 },
+      { label: 'Support Total', value: support.total || 0 }
+    ]
+  };
+
+  return map[action.type] || [];
+}
+
+function getLatestCompletedCustomerOpsTask(customerOpsState, slug, type) {
+  return Object.values((customerOpsState && customerOpsState.actions) || {})
+    .filter((task) => task && task.slug === slug && task.status === 'completed' && task.action && task.action.type === type)
+    .sort((a, b) => new Date(b.completedAt || b.updatedAt || 0).getTime() - new Date(a.completedAt || a.updatedAt || 0).getTime())[0] || null;
+}
+
+function shouldSwitchLifecyclePlaybook(task, product) {
+  if (!task || !task.action || !task.action.baselineSnapshot || !task.action.targetMetric) return false;
+  const current = buildCurrentLifecycleSnapshot(product);
+  const metric = task.action.targetMetric;
+  const before = Number(task.action.baselineSnapshot[metric] || 0);
+  const after = Number(current[metric] || 0);
+  const delta = after - before;
+  const invertMetrics = new Set(['pastDue', 'canceled', 'dormantUsers', 'churnRiskUsers']);
+  const improved = invertMetrics.has(metric) ? delta < 0 : delta > 0;
+  return !improved;
+}
+
+function adaptLifecycleAction(action, product, customerOpsState) {
+  if (!action || !product || !action.slug) return action;
+  const latestTask = getLatestCompletedCustomerOpsTask(customerOpsState, action.slug, action.type);
+  if (!shouldSwitchLifecyclePlaybook(latestTask, product)) {
+    return {
+      ...action,
+      strategyNote: `Current lifecycle playbook is ${String(action.type || 'customer_ops').replace(/_/g, ' ')} because it remains the best operating hypothesis for ${product.name}.`
+    };
+  }
+
+  const usage = product.usage || {};
+  const retention = product.retention || {};
+  const support = product.supportRequests || {};
+  const lifecycle = product.lifecycle || {};
+
+  if (action.type === 'reactivation_nudge') {
+    return {
+      ...action,
+      type: 'churn_rescue',
+      priority: 'critical',
+      audience: 'paid_at_risk',
+      count: Math.max(retention.churnRiskUsers || 0, lifecycle.pastDue || 0, lifecycle.canceled || 0),
+      targetMetric: 'churnRiskUsers',
+      themeSwitchedFrom: 'reactivation_nudge',
+      strategyNote: 'Recent reactivation outreach stalled, so the playbook is shifting to churn rescue to attack the problem through recovery, support, and confidence rebuilding.',
+      title: 'Switch to churn-rescue playbook',
+      reason: `Recent reactivation outreach did not reduce canceled users for ${product.name}. Switch to a stronger rescue sequence centered on recovery, support, and confidence rebuilding.`,
+      recommendation: 'Use a churn-rescue sequence with clearer recovery help, urgency, and direct support instead of repeating the same comeback message.'
+    };
+  }
+
+  if (action.type === 'expansion_prompt') {
+    return {
+      ...action,
+      type: 'repeat_use_nudge',
+      priority: 'high',
+      audience: 'activated_not_repeated',
+      count: Math.max(usage.activated || 0, lifecycle.active || 0),
+      targetMetric: 'repeatUsers',
+      themeSwitchedFrom: 'expansion_prompt',
+      strategyNote: 'Recent expansion prompting stalled, so the playbook is shifting to repeat-use habit building before asking users to go deeper.',
+      title: 'Switch to repeat-use playbook',
+      reason: `Recent expansion prompting did not increase active paid usage for ${product.name}. Switch to a deeper repeat-use habit playbook before pushing expansion again.`,
+      recommendation: 'Focus on the next best recurring workflow and habit formation instead of another generic expansion prompt.'
+    };
+  }
+
+  if (action.type === 'churn_rescue' && (support.unanswered || 0) > 0) {
+    return {
+      ...action,
+      type: 'support_followup',
+      priority: 'critical',
+      audience: 'open_support_threads',
+      count: support.unanswered || 0,
+      themeSwitchedFrom: 'churn_rescue',
+      strategyNote: 'Recent churn-rescue messaging stalled, so the playbook is shifting to direct support-led rescue before retrying retention outreach.',
+      title: 'Switch to support-led rescue',
+      reason: `The last churn-rescue pass did not improve retention for ${product.name}, and open support demand remains. Switch to direct support follow-up before repeating the same rescue messaging.`,
+      recommendation: 'Use a support-led rescue sequence that addresses the concrete blocker directly, then re-attempt retention messaging once friction is reduced.'
+    };
+  }
+
+  return action;
+}
+
+function buildLifecycleActions(products = [], options = {}) {
+  const customerOpsState = options.customerOpsState || { actions: {} };
   const actions = [];
 
   for (const product of products) {
@@ -6,6 +159,17 @@ function buildLifecycleActions(products = []) {
     const retention = product.retention || {};
     const support = product.supportRequests || {};
     const lifecycle = product.lifecycle || {};
+    const baselineSnapshot = {
+      signedUp: usage.signedUp || 0,
+      activated: usage.activated || 0,
+      repeatUsers: usage.repeatUsers || 0,
+      activePaid: lifecycle.active || 0,
+      pastDue: lifecycle.pastDue || 0,
+      canceled: lifecycle.canceled || 0,
+      dormantUsers: retention.dormantUsers || 0,
+      churnRiskUsers: retention.churnRiskUsers || 0,
+      paidUsers: usage.paidUsers || 0
+    };
 
     if ((usage.authPromptedUsers || 0) >= 5 && (usage.signedUp || 0) === 0) {
       actions.push({
@@ -16,6 +180,8 @@ function buildLifecycleActions(products = []) {
         priority: 'high',
         audience: 'auth_prompted_not_signed_up',
         count: usage.authPromptedUsers || 0,
+        targetMetric: 'signedUp',
+        baselineSnapshot,
         title: 'Nudge prompted visitors to finish signup',
         reason: `${usage.authPromptedUsers} users reached auth prompts but none converted to signup.`,
         recommendation: 'Draft a short signup nudge focused on trust, friction removal, and time-to-value.'
@@ -31,6 +197,8 @@ function buildLifecycleActions(products = []) {
         priority: 'high',
         audience: 'signed_up_not_activated',
         count: usage.signedUp || 0,
+        targetMetric: 'activated',
+        baselineSnapshot,
         title: 'Activate newly signed-up users',
         reason: `${usage.signedUp} users signed up but activation is only ${usage.activationRate || 0}%.`,
         recommendation: 'Send an activation-focused follow-up with a single concrete first success path.'
@@ -46,6 +214,8 @@ function buildLifecycleActions(products = []) {
         priority: 'medium',
         audience: 'activated_not_repeated',
         count: usage.activated || 0,
+        targetMetric: 'repeatUsers',
+        baselineSnapshot,
         title: 'Drive second-session usage',
         reason: `${usage.activated} users activated, but repeat usage is only ${usage.repeatRate || 0}%.`,
         recommendation: 'Create a repeat-use follow-up showing the next best use case or workflow habit.'
@@ -61,6 +231,8 @@ function buildLifecycleActions(products = []) {
         priority: retention.dormantUsers >= 5 ? 'high' : 'medium',
         audience: 'dormant_users',
         count: retention.dormantUsers || 0,
+        targetMetric: 'dormantUsers',
+        baselineSnapshot,
         title: 'Re-engage dormant users',
         reason: `${retention.dormantUsers} users are dormant based on the last 30 days of activity.`,
         recommendation: 'Prepare a concise win-back message with one strong reason to come back now.'
@@ -76,9 +248,45 @@ function buildLifecycleActions(products = []) {
         priority: 'critical',
         audience: 'paid_at_risk',
         count: Math.max(retention.churnRiskUsers || 0, lifecycle.pastDue || 0),
+        targetMetric: 'churnRiskUsers',
+        baselineSnapshot,
         title: 'Rescue at-risk paid users',
         reason: `${Math.max(retention.churnRiskUsers || 0, lifecycle.pastDue || 0)} paid users look at risk from inactivity or billing friction.`,
         recommendation: 'Queue a churn-rescue sequence focused on recovery, confidence, and fast support.'
+      });
+    }
+
+    if ((lifecycle.canceled || 0) > 0) {
+      actions.push({
+        slug: product.slug,
+        date: product.date,
+        productName: product.name,
+        type: 'reactivation_nudge',
+        priority: 'high',
+        audience: 'canceled_paid_users',
+        count: lifecycle.canceled || 0,
+        targetMetric: 'canceled',
+        baselineSnapshot,
+        title: 'Reactivate canceled subscribers',
+        reason: `${lifecycle.canceled} canceled subscribers could be recovered with a focused reactivation message.`,
+        recommendation: 'Queue a reactivation sequence focused on the fastest path back to value and a clear reason to return now.'
+      });
+    }
+
+    if ((lifecycle.active || 0) >= 3 && (usage.repeatRate || 0) >= 40) {
+      actions.push({
+        slug: product.slug,
+        date: product.date,
+        productName: product.name,
+        type: 'expansion_prompt',
+        priority: 'medium',
+        audience: 'healthy_paid_users',
+        count: lifecycle.active || 0,
+        targetMetric: 'activePaid',
+        baselineSnapshot,
+        title: 'Expand usage for healthy paid users',
+        reason: `${lifecycle.active} active paid users are showing healthy repeat usage and are candidates for deeper adoption.`,
+        recommendation: 'Queue an expansion prompt that introduces the next best workflow, habit, or premium use case.'
       });
     }
 
@@ -91,6 +299,8 @@ function buildLifecycleActions(products = []) {
         priority: 'high',
         audience: 'pilot_interest',
         count: product.pilotInterests || 0,
+        targetMetric: 'paidUsers',
+        baselineSnapshot,
         title: 'Follow up with pilot-interest leads',
         reason: `${product.pilotInterests} leads expressed pilot interest but no paid conversion is attributed yet.`,
         recommendation: 'Prepare a pilot follow-up with clear next steps, timeline, and offer framing.'
@@ -114,7 +324,14 @@ function buildLifecycleActions(products = []) {
   }
 
   const priorityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
-  return actions.sort((a, b) => {
+  return actions.map((action) => {
+    const product = products.find((item) => item.slug === action.slug);
+    const adapted = adaptLifecycleAction(action, product, customerOpsState);
+    return {
+      ...adapted,
+      kpis: buildLifecycleActionKpis(adapted, product)
+    };
+  }).sort((a, b) => {
     const diff = (priorityOrder[a.priority] ?? 9) - (priorityOrder[b.priority] ?? 9);
     if (diff !== 0) return diff;
     return (b.count || 0) - (a.count || 0);
@@ -155,6 +372,16 @@ function buildLifecycleDraft(action) {
       subject: `Let’s get ${product} working for you again`,
       preview: `Fast help for billing friction, inactivity, or confidence loss.`,
       body: `${product} has paid users who look at risk due to inactivity or billing friction.\n\nA churn-rescue draft should:\n- acknowledge the friction clearly\n- reduce anxiety about the next step\n- offer a fast recovery path\n- make support feel immediate and human\n\nIf the issue is billing, lead with recovery. If the issue is value, lead with a stronger outcome and a simpler path back in.`
+    },
+    reactivation_nudge: {
+      subject: `Ready to come back to ${product}?`,
+      preview: `A focused reason to reactivate and pick up where you left off.`,
+      body: `${product} has canceled subscribers who may still be recoverable.\n\nA reactivation draft should:\n- remind them of the original outcome they wanted\n- give one strong reason to return now\n- make reactivation feel simple, fast, and low-friction\n- avoid sounding desperate or generic\n\nLead with value recovery, not just billing recovery. The best message is about what becomes easier again once they return.`
+    },
+    expansion_prompt: {
+      subject: `Go deeper with ${product}`,
+      preview: `A next-step workflow for users already getting value.`,
+      body: `${product} has healthy paid users who are good candidates for deeper adoption.\n\nAn expansion prompt should:\n- introduce the next best workflow or habit\n- connect that workflow to a stronger business outcome\n- feel like a useful suggestion, not a hard sell\n- reinforce that the product can become part of a repeatable routine\n\nThe goal is to expand depth of usage, not just increase clicks.`
     },
     pilot_followup: {
       subject: `Next steps on the ${product} pilot`,

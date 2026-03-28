@@ -8,6 +8,7 @@ const execPromise = util.promisify(exec);
 const { BASE_DIR } = require('../../shared/config');
 const { walkDir } = require('../../shared/fsUtils');
 const { createSubscriptionProduct } = require('../integrations/stripeService');
+const { appendPricingHistory } = require('../pricing/pricingIntelligence');
 
 function ensureDir(dirPath) {
   if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
@@ -17,6 +18,87 @@ function escapeJsSingleQuoted(value) {
   return String(value || '')
     .replace(/\\/g, '\\\\')
     .replace(/'/g, "\\'");
+}
+
+function slugToWords(slug) {
+  return String(slug || '')
+    .split('-')
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+}
+
+function sanitizeAnalyticsToken(value, fallback) {
+  const cleaned = String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 4)
+    .join('_');
+  return cleaned || fallback;
+}
+
+function parseSpecAnalyticsHints(specPath, slug, productName) {
+  const fallbackName = sanitizeAnalyticsToken(productName || slugToWords(slug), 'core_action');
+  const hints = {
+    primaryFlow: `${slug}_primary_flow`,
+    onboardingFlow: `${slug}_onboarding_flow`,
+    monetizationFlow: `${slug}_monetization_flow`,
+    coreFeature: `${slug}_${fallbackName}`,
+    secondaryFeature: `${slug}_secondary_feature`
+  };
+
+  if (!specPath || !fs.existsSync(specPath)) return hints;
+
+  try {
+    const content = fs.readFileSync(specPath, 'utf8');
+    const firstHowItWorks = content.match(/\*\*How it works:\*\*\s*(.+)/i);
+    const featureBullets = Array.from(content.matchAll(/^- ([A-Z][^\n]{4,80})$/gm)).map((match) => match[1].trim());
+    const actionButtons = Array.from(content.matchAll(/Click "([^"]+)"/g)).map((match) => match[1].trim());
+    const routeActions = Array.from(content.matchAll(/\b(?:POST|GET|PUT|PATCH|DELETE)\s+(\/api\/[^\s`]+)/gi)).map((match) => match[1]);
+
+    if (firstHowItWorks && firstHowItWorks[1]) {
+      const flow = sanitizeAnalyticsToken(firstHowItWorks[1], 'primary_flow');
+      hints.primaryFlow = `${slug}_${flow}`;
+    }
+
+    const strongestFeature = featureBullets[0] || actionButtons[0] || routeActions[0] || '';
+    if (strongestFeature) {
+      hints.coreFeature = `${slug}_${sanitizeAnalyticsToken(strongestFeature.replace(/^\/api\//, '').replace(/\//g, ' '), fallbackName)}`;
+    }
+
+    const nextFeature = featureBullets[1] || actionButtons[1] || routeActions[1] || '';
+    if (nextFeature) {
+      hints.secondaryFeature = `${slug}_${sanitizeAnalyticsToken(nextFeature.replace(/^\/api\//, '').replace(/\//g, ' '), 'secondary_feature')}`;
+    }
+
+    if (/sign up|create account|onboarding|first run/i.test(content)) {
+      hints.onboardingFlow = `${slug}_${sanitizeAnalyticsToken('onboarding flow', 'onboarding_flow')}`;
+    }
+    if (/billing|subscription|checkout|upgrade|payment/i.test(content)) {
+      hints.monetizationFlow = `${slug}_${sanitizeAnalyticsToken('subscription flow', 'monetization_flow')}`;
+    }
+  } catch (_) {}
+
+  return hints;
+}
+
+function buildAnalyticsPlaceholderMap(slug, productName, specPath = '') {
+  const safeSlug = String(slug || 'product').trim() || 'product';
+  const hints = parseSpecAnalyticsHints(specPath, safeSlug, productName);
+
+  return {
+    '__AF_PRIMARY_FLOW__': hints.primaryFlow,
+    '__AF_ONBOARDING_FLOW__': hints.onboardingFlow,
+    '__AF_MONETIZATION_FLOW__': hints.monetizationFlow,
+    '__AF_CORE_FEATURE__': hints.coreFeature,
+    '__AF_SECONDARY_FEATURE__': hints.secondaryFeature,
+    '__AF_AUTH_FEATURE__': `${safeSlug}_account_access`,
+    '__AF_BILLING_FEATURE__': `${safeSlug}_subscription_flow`
+  };
 }
 
 function applyScaffoldPlaceholders(buildDir, replacements) {
@@ -44,9 +126,11 @@ function safeWriteJson(filePath, data) {
 
 function persistBillingMeta(today, slug, dayState, billingMeta) {
   if (!slug || !billingMeta) return;
+  const priorBilling = dayState.billing || {};
   dayState.billing = {
-    ...(dayState.billing || {}),
+    ...priorBilling,
     ...billingMeta,
+    pricingHistory: appendPricingHistory(priorBilling, billingMeta),
     updatedAt: new Date().toISOString()
   };
 
@@ -239,6 +323,8 @@ async function runCommand(cmd, options = {}) {
 
 module.exports = {
   applyScaffoldPlaceholders,
+  buildAnalyticsPlaceholderMap,
+  parseSpecAnalyticsHints,
   ensureBillingForProduct,
   ensureDir,
   escapeJsSingleQuoted,

@@ -1,5 +1,6 @@
 const { loadChannelScores } = require('../pipeline/channelScoring');
 const { loadMessageBank } = require('../pipeline/messageBank');
+const { loadGrowthQueueState } = require('./growthQueue');
 
 function round(value) {
   return Math.round((Number(value) || 0) * 10) / 10;
@@ -16,7 +17,54 @@ function topAngles(bank, limit = 2) {
   return (bank.angles || []).slice(0, limit).map((angle) => angle.type);
 }
 
-function buildGrowthAction(product, channelScores, messageBank) {
+function getLatestGrowthOutcome(growthState, slug) {
+  return Object.values((growthState && growthState.actions) || {})
+    .filter((task) => task && task.slug === slug && task.status === 'completed')
+    .sort((a, b) => new Date(b.completedAt || b.updatedAt || 0).getTime() - new Date(a.completedAt || a.updatedAt || 0).getTime())[0] || null;
+}
+
+function buildGrowthKpis(action, topChannel, metrics) {
+  const channelScore = topChannel ? Number(topChannel.score || 0) : 0;
+  const conversion = topChannel ? Number(topChannel.conversionRate || 0) : 0;
+  const engagement = topChannel ? Number(topChannel.engagementRate || 0) : 0;
+  const activationRate = Number(metrics.activationRate || 0);
+  const repeatRate = Number(metrics.repeatRate || 0);
+  const paidRate = Number(metrics.paidRate || 0);
+  const visitToSignup = Number(metrics.visitToSignup || 0);
+  const qualifiedLeads = Number(metrics.qualifiedLeads || 0);
+
+  const byAction = {
+    scale: [
+      { label: 'Top Channel Score', value: channelScore },
+      { label: 'Activation Rate', value: `${activationRate}%` },
+      { label: 'Paid Rate', value: `${paidRate}%` }
+    ],
+    test: [
+      { label: 'Top Channel Score', value: channelScore },
+      { label: 'Qualified Leads', value: qualifiedLeads },
+      { label: 'Visit->Signup', value: `${visitToSignup}%` }
+    ],
+    fix_funnel_first: [
+      { label: 'Visit->Signup', value: `${visitToSignup}%` },
+      { label: 'Activation Rate', value: `${activationRate}%` },
+      { label: 'Repeat Rate', value: `${repeatRate}%` }
+    ],
+    seed: [
+      { label: 'Qualified Leads', value: qualifiedLeads },
+      { label: 'Engagement', value: `${engagement}%` },
+      { label: 'Conversion', value: `${conversion}%` }
+    ],
+    pause: [
+      { label: 'Top Channel Score', value: channelScore },
+      { label: 'Repeat Rate', value: `${repeatRate}%` },
+      { label: 'Paid Rate', value: `${paidRate}%` }
+    ]
+  };
+
+  return byAction[action] || byAction.test;
+}
+
+function buildGrowthAction(product, channelScores, messageBank, growthState = { actions: {} }) {
   const relatedChannels = (channelScores.channels || [])
     .filter((channel) => Array.isArray(channel.products) && channel.products.includes(product.slug))
     .sort((a, b) => (b.score || 0) - (a.score || 0));
@@ -30,6 +78,8 @@ function buildGrowthAction(product, channelScores, messageBank) {
   const signups = Number(product.signups || 0);
   const uniqueViews = Number(product.monitor && product.monitor.uniquePageViews || 0);
   const visitToSignup = uniqueViews > 0 ? round((signups / uniqueViews) * 100) : 0;
+  const latestOutcome = getLatestGrowthOutcome(growthState, product.slug);
+  let switchedFrom = null;
 
   let action = 'test';
   let recommendation = 'Run a fresh channel and message test to learn what moves qualified demand.';
@@ -84,16 +134,59 @@ function buildGrowthAction(product, channelScores, messageBank) {
     priority = Math.max(priority, 84);
   }
 
+  if (latestOutcome && latestOutcome.executionResult) {
+    const publishResult = latestOutcome.executionResult.publishResult || null;
+    if (publishResult && publishResult.published) {
+      reasons.push('recent growth task published live successfully');
+      priority += 6;
+      if (action === 'test') {
+        recommendation = topChannel
+          ? `A recent growth task published successfully. Stay on ${topChannel.platform} and compound what is already getting into market.`
+          : 'A recent growth task published successfully. Compound that momentum before changing channels.';
+      }
+    } else if (publishResult && publishResult.reason) {
+      reasons.push(`recent publish attempt stalled: ${String(publishResult.reason).replace(/_/g, ' ')}`);
+      priority -= 4;
+      if (action === 'scale') {
+        switchedFrom = action;
+        action = 'test';
+        recommendation = 'Publishing friction blocked the last growth pass. Resolve channel/posting issues before scaling harder.';
+      } else if (action === 'test') {
+        switchedFrom = action;
+        action = 'seed';
+        recommendation = 'Recent publish attempts stalled. Fall back to a smaller seeding playbook until posting reliability or channel fit improves.';
+      }
+    } else if (latestOutcome.executionResult.mode === 'draft_content') {
+      reasons.push('recent growth work only reached draft stage');
+    }
+  }
+
+  if (latestOutcome && latestOutcome.executionResult && latestOutcome.executionResult.publishResult && latestOutcome.executionResult.publishResult.reason === 'preferred_platform_unavailable') {
+    if (action !== 'fix_funnel_first') {
+      switchedFrom = switchedFrom || action;
+      action = 'test';
+      recommendation = 'The preferred publishing path was unavailable. Test alternate channels before committing to the same growth playbook again.';
+      reasons.push('switching to alternate-channel testing');
+    }
+  }
+
   const recommendedHooks = topHooksForPlatform(messageBank, topChannel && topChannel.platform, 2);
   const suggestedAngles = topAngles(messageBank, 2);
+  const strategyNote = switchedFrom
+    ? `Switched from ${String(switchedFrom).replace(/_/g, ' ')} to ${String(action).replace(/_/g, ' ')} because the last growth playbook stalled.`
+    : (latestOutcome && latestOutcome.executionResult && latestOutcome.executionResult.publishResult && latestOutcome.executionResult.publishResult.published
+      ? `The current ${String(action).replace(/_/g, ' ')} playbook is working in market and can be compounded.`
+      : `The current ${String(action).replace(/_/g, ' ')} playbook remains the best operating hypothesis right now.`);
 
   return {
     slug: product.slug,
     date: product.date,
     productName: product.name,
     action,
+    switchedFrom,
     priority,
     recommendation,
+    strategyNote,
     reasons,
     topChannel: topChannel ? {
       platform: topChannel.platform,
@@ -104,6 +197,20 @@ function buildGrowthAction(product, channelScores, messageBank) {
     } : null,
     suggestedHooks: recommendedHooks,
     suggestedAngles,
+    kpis: buildGrowthKpis(action, topChannel, {
+      signups,
+      qualifiedLeads,
+      activationRate,
+      repeatRate,
+      paidRate: conversionRate,
+      visitToSignup
+    }),
+    latestOutcome: latestOutcome ? {
+      status: latestOutcome.status || null,
+      mode: latestOutcome.executionResult && latestOutcome.executionResult.mode || null,
+      published: !!(latestOutcome.executionResult && latestOutcome.executionResult.publishResult && latestOutcome.executionResult.publishResult.published),
+      publishReason: latestOutcome.executionResult && latestOutcome.executionResult.publishResult && latestOutcome.executionResult.publishResult.reason || null
+    } : null,
     metrics: {
       signups,
       qualifiedLeads,
@@ -118,10 +225,11 @@ function buildGrowthAction(product, channelScores, messageBank) {
 function buildGrowthQueue(products = []) {
   const channelScores = loadChannelScores();
   const messageBank = loadMessageBank();
+  const growthState = loadGrowthQueueState();
 
   return products
     .filter((product) => product && product.slug)
-    .map((product) => buildGrowthAction(product, channelScores, messageBank))
+    .map((product) => buildGrowthAction(product, channelScores, messageBank, growthState))
     .sort((a, b) => (b.priority || 0) - (a.priority || 0));
 }
 

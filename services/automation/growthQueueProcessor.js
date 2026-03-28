@@ -95,6 +95,7 @@ function buildRunArtifact(task, executionResult) {
       summary: executionResult && executionResult.summary ? executionResult.summary : buildSummary(action),
       nextStep: executionResult && executionResult.nextStep ? executionResult.nextStep : buildNextStep(action),
       outputPath: executionResult && executionResult.outputPath ? executionResult.outputPath : null,
+      publishResult: executionResult && executionResult.publishResult ? executionResult.publishResult : null,
       checklist: buildChecklist(action)
     }
   };

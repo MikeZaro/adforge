@@ -8,7 +8,7 @@ const { BASE_DIR } = require('../../shared/config');
 const { parseTopPainPoint, parseResearchBrief, generateProductBrief } = require('../../shared/parseUtils');
 const { activeAgents, updateAgentStatus } = require('../agents/agentState');
 const { spawnAgent } = require('../agents/agentService');
-const { loadPipelineState, savePipelineState, getPipelineDayState, setLastPipelineCheck } = require('./pipelineState');
+const { loadPipelineState, savePipelineState, getPipelineDayState, setLastPipelineCheck, getBatchKey, getBatchKeysForDate } = require('./pipelineState');
 const { checkAndSpawnResearch, checkAndSpawnSpec, checkAndSpawnBuildAndResearch, checkAndSpawnDebug, checkAndSpawnMarketing, checkAndSpawnLandingPage, checkAndSpawnContent, checkAndSpawnDeploy, checkAndSpawnIterate } = require('./stepHandlers');
 const { checkAndPostSocial } = require('./social');
 const { checkAndIterateContent } = require('./contentIterator');
@@ -19,6 +19,8 @@ const { getFeedbackSummary } = require('../feedback/feedbackStore');
 const { loadChannelScores } = require('./channelScoring');
 const { listSubscriptions, summarizeSubscriptionsByProduct } = require('../integrations/stripeService');
 const { aggregateProductUsageBySlug } = require('../analytics/productUsageAnalytics');
+const { loadCustomerOpsState } = require('../automation/customerOpsQueue');
+const { loadProductBriefPricing, buildPricingRecommendation, buildPricingImpact } = require('../pricing/pricingIntelligence');
 
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
 const SUPPORT_DIR = path.join(BASE_DIR, 'dashboard', 'support');
@@ -76,7 +78,87 @@ function computeFactoryScore(dayState) {
   return Math.max(0, Math.min(100, score));
 }
 
-function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug = {}, usageBySlug = {}) {
+function buildCurrentLifecycleSnapshot(dayState, revenue = {}, usage = {}) {
+  const billing = dayState.billing || {};
+  return {
+    signedUp: Number(usage.signedUp || 0),
+    activated: Number(usage.activated || 0),
+    repeatUsers: Number(usage.repeatUsers || 0),
+    activePaid: Math.max(Number(revenue.count || 0), Number(billing.activeSubscriptions || 0)),
+    pastDue: Number(billing.lastSubscriptionStatus === 'past_due' ? 1 : 0),
+    canceled: Number(billing.lastSubscriptionStatus === 'canceled' ? 1 : 0),
+    dormantUsers: Number(usage.dormantUsers || 0),
+    churnRiskUsers: Number(usage.churnRiskUsers || 0),
+    paidUsers: Number(usage.paidUsers || 0)
+  };
+}
+
+function computeLifecycleOpsImpact(dayState, slug, revenueBySlug = {}, usageBySlug = {}, customerOpsState = { actions: {} }) {
+  if (!slug) return null;
+  const actions = Object.values((customerOpsState && customerOpsState.actions) || {})
+    .filter((task) => task && task.slug === slug && task.status === 'completed' && task.action);
+  if (!actions.length) return null;
+
+  const latest = actions
+    .sort((a, b) => new Date(b.completedAt || b.updatedAt || 0).getTime() - new Date(a.completedAt || a.updatedAt || 0).getTime())[0];
+  const baseline = latest.action && latest.action.baselineSnapshot;
+  const targetMetric = latest.action && latest.action.targetMetric;
+  if (!baseline || !targetMetric) return null;
+
+  const current = buildCurrentLifecycleSnapshot(dayState, revenueBySlug[slug] || {}, usageBySlug[slug] || {});
+  const before = Number(baseline[targetMetric] || 0);
+  const after = Number(current[targetMetric] || 0);
+  const delta = after - before;
+  const invertMetrics = new Set(['pastDue', 'canceled', 'dormantUsers', 'churnRiskUsers']);
+  const improved = invertMetrics.has(targetMetric) ? delta < 0 : delta > 0;
+  const stalled = delta === 0;
+  const score = stalled ? -2 : (improved ? Math.min(8, Math.abs(delta) * 2) : -Math.min(8, Math.abs(delta) * 2));
+
+  return {
+    actionType: latest.action.type || null,
+    targetMetric,
+    before,
+    after,
+    delta,
+    improved,
+    stalled,
+    score
+  };
+}
+
+function analyzeFeatureUsage(usage = {}) {
+  const topFeatures = Array.isArray(usage.featureUsage && usage.featureUsage.topFeatures)
+    ? usage.featureUsage.topFeatures
+    : [];
+  const topWorkflows = Array.isArray(usage.featureUsage && usage.featureUsage.topWorkflows)
+    ? usage.featureUsage.topWorkflows
+    : [];
+
+  const completionGapFeature = topFeatures.find((feature) =>
+    Number(feature.users || 0) >= 3 &&
+    Number(feature.starts || 0) >= 3 &&
+    Number(feature.completions || 0) < Math.ceil(Number(feature.starts || 0) * 0.5)
+  ) || null;
+
+  const failureHeavyFeature = topFeatures.find((feature) =>
+    Number(feature.failures || 0) >= 2 &&
+    Number(feature.failures || 0) >= Number(feature.completions || 0)
+  ) || null;
+
+  const repeatDriver = topFeatures.find((feature) =>
+    Number(feature.completions || 0) >= 3 &&
+    Number(feature.users || 0) >= 2
+  ) || null;
+
+  return {
+    completionGapFeature,
+    failureHeavyFeature,
+    repeatDriver,
+    workflowLeader: topWorkflows[0] || null
+  };
+}
+
+function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug = {}, usageBySlug = {}, customerOpsState = { actions: {} }) {
   const slug = dayState.slug || (dayState.spec && dayState.spec.slug) || null;
   const feedbackSummary = getFeedbackSummary(slug || '');
   const supportRequests = loadSupportRequestsForSlug(slug);
@@ -96,6 +178,26 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   const revenue = revenueBySlug[slug] || { count: 0, mrr: 0 };
   const usage = usageBySlug[slug] || {};
   const billing = dayState.billing || {};
+  const briefPricing = loadProductBriefPricing(date, slug);
+  const pricingRecommendation = buildPricingRecommendation({
+    date,
+    slug,
+    billing,
+    usage,
+    lifecycle: {
+      active: Math.max(Number(revenue.count || 0), Number(billing.activeSubscriptions || 0))
+    },
+    revenueSignal: revenue,
+    qualifiedLeads
+  });
+  const pricingImpact = buildPricingImpact({
+    billing,
+    usage,
+    lifecycle: {
+      active: Math.max(Number(revenue.count || 0), Number(billing.activeSubscriptions || 0))
+    },
+    revenueSignal: revenue
+  }, pricingRecommendation);
   const lastImpact = dayState.iterate && dayState.iterate.kpiImpact ? dayState.iterate.kpiImpact : null;
   const activeCustomers = Math.max(
     Number(revenue.count || 0),
@@ -122,7 +224,9 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   const authPromptedUsers = Number(usage.authPromptedUsers || 0);
   const activatedUsers = Number(usage.activated || 0);
   const repeatUsers = Number(usage.repeatUsers || 0);
+  const featureSignals = analyzeFeatureUsage(usage);
   let themeSwitchedFrom = null;
+  const lifecycleOpsImpact = computeLifecycleOpsImpact(dayState, slug, revenueBySlug, usageBySlug, customerOpsState);
 
   const breakdown = {
     bugPressure: Math.min(30, bugs * 8),
@@ -135,11 +239,31 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     retentionRisk: Math.min(20, (paymentFailures * 8) + (retentionRiskSignals * 6)),
     customerBase: Math.min(10, activeCustomers * 3),
     activationDropoff: signedUpUsers >= 3 && activationRate < 40 ? Math.min(15, Math.round((40 - activationRate) / 2) + 4) : 0,
-    repeatDropoff: activatedUsers >= 2 && repeatRate < 35 ? Math.min(12, Math.round((35 - repeatRate) / 2) + 3) : 0
+    repeatDropoff: activatedUsers >= 2 && repeatRate < 35 ? Math.min(12, Math.round((35 - repeatRate) / 2) + 3) : 0,
+    pricingOpportunity: ['set_initial', 'raise', 'test_raise', 'review_down'].includes(pricingRecommendation.band)
+      ? Math.min(12, pricingRecommendation.confidence === 'medium' ? 8 : 5)
+      : 0,
+    featureFriction: featureSignals.failureHeavyFeature
+      ? Math.min(12, Number(featureSignals.failureHeavyFeature.failures || 0) * 3)
+      : (featureSignals.completionGapFeature ? Math.min(10, Number(featureSignals.completionGapFeature.starts || 0)) : 0),
+    featureMomentum: featureSignals.repeatDriver ? Math.min(8, Number(featureSignals.repeatDriver.completions || 0)) : 0
   };
+  if (lifecycleOpsImpact) {
+    breakdown.lifecycleOpsImpact = lifecycleOpsImpact.score;
+  }
+  if (pricingImpact && pricingImpact.deltas) {
+    const pricingDelta = (
+      (Number(pricingImpact.deltas.activeCustomers || 0) * 4) +
+      (Number(pricingImpact.deltas.activeMrr || 0) / 20) -
+      (Number(pricingImpact.deltas.paymentFailures || 0) * 5)
+    );
+    breakdown.pricingImpact = Math.max(-10, Math.min(10, Math.round(pricingDelta)));
+  }
 
   let impactSignal = 0;
   let impactSummary = '';
+  let pricingImpactSignal = 0;
+  let pricingImpactSummary = '';
   if (lastImpact && lastImpact.deltas) {
     const deltas = lastImpact.deltas;
     const theme = lastImpact.actionClass || '';
@@ -150,6 +274,8 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
       revenue_protection: -(Number(deltas.bugCount || 0)) - (Number(deltas.paymentFailures || 0)) + Number(deltas.activePaid || 0),
       retention_support: -(Number(deltas.unansweredSupport || 0)) + Number(deltas.activationRate || 0),
       scale_paid_traction: Number(deltas.activePaid || 0) + Number(deltas.activeMrr || 0) / 25 + Number(deltas.conversionRate || 0),
+      pricing_optimization: Number(deltas.activeMrr || 0) / 20 + (Number(deltas.activePaid || 0) * 4) + Number(deltas.paidRate || 0) - (Number(deltas.paymentFailures || 0) * 5),
+      pricing_recovery: Number(deltas.conversionRate || 0) + Number(deltas.paidRate || 0) - (Number(deltas.paymentFailures || 0) * 5) + (Number(deltas.activePaid || 0) * 2),
       bug_fixing: -(Number(deltas.bugCount || 0)),
       support_clearance: -(Number(deltas.unansweredSupport || 0)),
       launch_readiness: Number(deltas.qualifiedLeads || 0) + Number(deltas.pilotInterests || 0) + Number(deltas.conversionRate || 0),
@@ -164,6 +290,22 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     if (impactSignal > 0) impactSummary = `last ${theme.replace(/_/g, ' ')} iteration improved target KPIs`;
     if (impactSignal < 0) impactSummary = `last ${theme.replace(/_/g, ' ')} iteration failed to move target KPIs`;
   }
+  if (pricingImpact && pricingImpact.deltas) {
+    pricingImpactSignal = Math.max(
+      -10,
+      Math.min(
+        10,
+        Math.round(
+          (Number(pricingImpact.deltas.activeCustomers || 0) * 4) +
+          (Number(pricingImpact.deltas.activeMrr || 0) / 20) -
+          (Number(pricingImpact.deltas.paymentFailures || 0) * 5)
+        )
+      )
+    );
+    if (pricingImpactSignal > 0) pricingImpactSummary = 'recent pricing changes improved monetization';
+    if (pricingImpactSignal < 0) pricingImpactSummary = 'recent pricing changes hurt monetization';
+    if (pricingImpactSignal === 0 && pricingImpact.latest) pricingImpactSummary = 'recent pricing changes have not moved monetization yet';
+  }
 
   const score = Object.values(breakdown).reduce((sum, value) => sum + value, 0);
   const reasons = [];
@@ -175,12 +317,25 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   if (signedUpUsers >= 3 && activationRate < 40) reasons.push(`low activation after signup (${activationRate}%)`);
   if (activatedUsers >= 2 && repeatRate < 35) reasons.push(`weak repeat usage (${repeatRate}%)`);
   if (featureRequests > 0) reasons.push(`${featureRequests} feature requests`);
+  if (featureSignals.completionGapFeature) reasons.push(`${featureSignals.completionGapFeature.label} gets started but rarely completed`);
+  if (featureSignals.failureHeavyFeature) reasons.push(`${featureSignals.failureHeavyFeature.label} is showing failure-heavy usage`);
+  if (featureSignals.repeatDriver) reasons.push(`${featureSignals.repeatDriver.label} is driving repeat usage`);
+  if (pricingRecommendation && pricingRecommendation.band !== 'hold') {
+    reasons.push(`pricing: ${pricingRecommendation.band.replace(/_/g, ' ')}`);
+  }
+  if (pricingImpactSummary) reasons.push(pricingImpactSummary);
   if (activeCustomers > 0 || activeMrr > 0) reasons.push(`${activeCustomers} active paid customer(s), $${Math.round(activeMrr)} MRR`);
   if (paymentFailures > 0) reasons.push(`${paymentFailures} recent payment failure${paymentFailures === 1 ? '' : 's'}`);
   if (lastSubscriptionStatus === 'past_due' || lastSubscriptionStatus === 'unpaid') reasons.push(`billing lifecycle at ${lastSubscriptionStatus}`);
   if (lastSubscriptionStatus === 'canceled') reasons.push('recent cancellation activity');
   if (deployStatus !== 'deployed' && factoryScore < 70) reasons.push('not yet truly launch-ready');
   if (impactSummary) reasons.push(impactSummary);
+  if (lifecycleOpsImpact) {
+    const metricLabel = String(lifecycleOpsImpact.targetMetric).replace(/([A-Z])/g, ' $1').toLowerCase();
+    if (lifecycleOpsImpact.improved) reasons.push(`customer ops improved ${metricLabel}`);
+    else if (lifecycleOpsImpact.stalled) reasons.push(`customer ops on ${metricLabel} has not moved yet`);
+    else reasons.push(`customer ops failed to improve ${metricLabel}`);
+  }
 
   let actionClass = 'core_experience';
   let recommendation = 'Monitor signals and keep improving the core product experience.';
@@ -202,9 +357,24 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   } else if (activeCustomers > 0 && bestChannelScore >= 10) {
     actionClass = 'scale_paid_traction';
     recommendation = `This already has paying traction. Improve conversion and retention while scaling ${relatedChannels[0] ? relatedChannels[0].platform : 'the best channel'}.`;
+  } else if (pricingRecommendation.band === 'set_initial') {
+    actionClass = 'launch_readiness';
+    recommendation = `Set the initial paid offer around ${pricingRecommendation.targetPrice ? `$${pricingRecommendation.targetPrice}/mo` : 'the researched range'} so this product has a real path to revenue at launch.`;
+  } else if (pricingRecommendation.band === 'review_down') {
+    actionClass = 'pricing_recovery';
+    recommendation = `Demand is forming but price may be too high for current conversion. Review the offer, packaging, and onboarding before pushing more traffic.`;
+  } else if (pricingRecommendation.band === 'raise' || pricingRecommendation.band === 'test_raise') {
+    actionClass = 'pricing_optimization';
+    recommendation = `Paid traction suggests the offer may support a price test toward ${pricingRecommendation.targetPrice ? `$${pricingRecommendation.targetPrice}/mo` : 'a higher tier'}. Protect conversion while exploring pricing upside.`;
   } else if (signedUpUsers >= 3 && activationRate < 40) {
     actionClass = 'onboarding_conversion';
     recommendation = 'Users are signing up but not activating. Tighten onboarding, first-run clarity, and the path to the first successful outcome.';
+  } else if (featureSignals.failureHeavyFeature) {
+    actionClass = 'bug_fixing';
+    recommendation = `Users are hitting failure-heavy usage in ${featureSignals.failureHeavyFeature.label}. Stabilize that part of the core workflow before scaling more traffic.`;
+  } else if (featureSignals.completionGapFeature) {
+    actionClass = 'core_experience';
+    recommendation = `Users start ${featureSignals.completionGapFeature.label} but do not finish it. Improve that workflow before chasing new surface-area.`;
   } else if (activatedUsers >= 2 && repeatRate < 35) {
     actionClass = 'core_experience';
     recommendation = 'Users try the product but do not come back. Improve the core loop so the product becomes worth repeating.';
@@ -231,6 +401,21 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     recommendation = `Keep testing messaging on ${relatedChannels[0] ? relatedChannels[0].platform : 'the best channel'} while tightening onboarding.`;
   }
 
+  if (lifecycleOpsImpact && lifecycleOpsImpact.improved && ['churn_rescue', 'reactivation_nudge', 'expansion_prompt'].includes(lifecycleOpsImpact.actionType || '')) {
+    recommendation = `Customer ops is moving the right metric. Compound that gain while reinforcing the current ${actionClass.replace(/_/g, ' ')} strategy.`;
+  } else if (lifecycleOpsImpact && !lifecycleOpsImpact.improved && !lifecycleOpsImpact.stalled && ['churn_rescue', 'reactivation_nudge', 'expansion_prompt'].includes(lifecycleOpsImpact.actionType || '')) {
+    recommendation = `The latest lifecycle outreach did not improve ${String(lifecycleOpsImpact.targetMetric).replace(/([A-Z])/g, ' $1').toLowerCase()}. Change the retention/expansion playbook before repeating it.`;
+  }
+  if (pricingImpactSignal >= 4 && ['raise', 'test_raise'].includes(pricingRecommendation.band)) {
+    actionClass = 'pricing_optimization';
+    recommendation = `Recent pricing changes improved monetization. Keep the stronger offer and compound it with retention and high-intent distribution.`;
+  } else if (pricingImpactSignal <= -4) {
+    if (actionClass === 'pricing_optimization') {
+      actionClass = 'pricing_recovery';
+    }
+    recommendation = `Recent pricing changes hurt monetization. Step back from aggressive pricing moves and improve conversion before trying another revenue change.`;
+  }
+
   if (impactSignal <= -4 && previousActionClass && previousActionClass === actionClass) {
     const fallbackActionMap = {
       billing_recovery: paymentFailures > 0 ? 'revenue_protection' : 'retention_recovery',
@@ -239,6 +424,8 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
       revenue_protection: unansweredSupport > 0 ? 'retention_support' : 'bug_fixing',
       retention_support: bugs > 0 ? 'bug_fixing' : 'onboarding_conversion',
       scale_paid_traction: qualifiedLeads > 0 ? 'onboarding_conversion' : 'feature_delivery',
+      pricing_optimization: pricingImpactSignal <= 0 ? 'pricing_recovery' : 'scale_paid_traction',
+      pricing_recovery: qualifiedLeads > 0 ? 'onboarding_conversion' : 'launch_readiness',
       bug_fixing: activeCustomers > 0 ? 'revenue_protection' : 'support_clearance',
       support_clearance: bugs > 0 ? 'bug_fixing' : 'onboarding_conversion',
       launch_readiness: qualifiedLeads > 0 ? 'finish_launch' : 'core_experience',
@@ -284,6 +471,12 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     recommendation,
     strategyNote,
     kpiImpact: lastImpact,
+    lifecycleOpsImpact,
+    pricingImpact,
+    pricingImpactSignal,
+    pricingRecommendation,
+    briefPricing,
+    featureSignals,
     usage,
     revenue: { count: activeCustomers, mrr: activeMrr },
     lifecycle: {
@@ -328,6 +521,7 @@ async function rankPastIterationCandidates(state, today) {
   const channelScores = loadChannelScores();
   let revenueBySlug = {};
   let usageBySlug = {};
+  const customerOpsState = loadCustomerOpsState();
   try {
     const subscriptions = await listSubscriptions();
     revenueBySlug = summarizeSubscriptionsByProduct(subscriptions);
@@ -353,7 +547,7 @@ async function rankPastIterationCandidates(state, today) {
     .map(([date, dayState]) => ({
       date,
       dayState,
-      priority: computePostLaunchPriority(dayState, date, channelScores, revenueBySlug, usageBySlug)
+      priority: computePostLaunchPriority(dayState, date, channelScores, revenueBySlug, usageBySlug, customerOpsState)
     }))
     .sort((a, b) => {
       if (b.priority.score !== a.priority.score) return b.priority.score - a.priority.score;
@@ -412,7 +606,7 @@ For each proposed skill above:
 
 Go.`;
 
-        await spawnAgent(`skill-gen-${today}`, 'claude-sonnet-4-6', 900, skillGenTask, null);
+        await spawnAgent(`skill-gen-${today}`, 'claude-haiku-4-5', 900, skillGenTask, null);
       }
     }
     // Process meta-research proposals if report exists
@@ -550,39 +744,66 @@ async function runPipelineForDate(date, state) {
   }
 
   // =========================================================================
-  // PARALLEL BRANCHES: Marketing+Spec spawn simultaneously after research
-  // Distribution branch: Marketing → Landing + Content → Social
-  // Build branch:        Spec → Build+TechResearch → Debug
-  // Both run concurrently. Demand gate blocks DEPLOY, not build.
+  // FUNNEL-AWARE BRANCHES
+  // Distribution branch: Marketing → Landing + Content → Social (ALWAYS runs — cheap)
+  // Build branch:        Spec → Build+TechResearch → Debug (ONLY if funnelStage >= 'build')
+  // Demand gate blocks DEPLOY, not build.
   // =========================================================================
 
-  // === BRANCH 1 + 2: Spawn Marketing and Spec in parallel ===
-  // Both only need research output. Different agent types, no conflict.
+  // === DISTRIBUTION BRANCH (always runs — cheap validation) ===
   await checkAndSpawnMarketing(date, state);
-  await checkAndSpawnSpec(date, state);
 
-  // === DISTRIBUTION BRANCH (progresses when marketing completes) ===
   if (dayState.marketingPlan.status === 'complete') {
-    // Landing Page + Content can run in parallel (both need marketing plan)
     await checkAndSpawnLandingPage(date, state);
     await checkAndSpawnContent(date, state);
 
-    // Social posting needs content complete
     if (dayState.content.status === 'complete') {
       await checkAndPostSocial(date, state);
 
-      // Content iteration: check if underperforming content should be regenerated
-      if (dayState.socialPost && (dayState.socialPost.status === 'active' || dayState.socialPost.status === 'complete')) {
+      if (dayState.socialPost && (dayState.socialPost.status === 'active' || dayState.socialPost.status === 'complete' || dayState.socialPost.status === 'drafts_ready')) {
         await checkAndIterateContent(date, state);
       }
     }
   }
 
-  // === BUILD BRANCH (progresses when spec completes) ===
-  if (dayState.spec.status === 'complete') {
-    await checkAndSpawnBuildAndResearch(date, state);
-    if (dayState.build.status === 'complete') {
-      await checkAndSpawnDebug(date, state);
+  // === FUNNEL: Set validate stage when distribution is running ===
+  if (dayState.funnelStage === 'research' && dayState.landingPage && dayState.landingPage.status === 'complete') {
+    dayState.funnelStage = 'validate';
+    dayState.funnelStageChangedAt = new Date().toISOString();
+    console.log(`[funnel] ${dayState.topProduct || date} → VALIDATE stage`);
+  }
+
+  // === FUNNEL: Check promotion for validate-stage products ===
+  if (dayState.funnelStage === 'validate' && dayState.socialPost && dayState.socialPost.status !== 'pending') {
+    const decision = evaluatePromotion(dayState);
+    if (decision === 'promote') {
+      dayState.funnelStage = 'build';
+      dayState.funnelStageChangedAt = new Date().toISOString();
+      dayState.approved = true;
+      console.log(`[funnel] PROMOTED: ${dayState.topProduct || date} → BUILD stage (score: ${dayState.monitor.demandScore})`);
+    } else if (decision === 'cull') {
+      dayState.funnelStage = 'graveyard';
+      dayState.funnelStageChangedAt = new Date().toISOString();
+      dayState.culledAt = new Date().toISOString();
+      dayState.cullReason = 'validation_timeout';
+      console.log(`[funnel] CULLED: ${dayState.topProduct || date} (score: ${dayState.monitor.demandScore})`);
+      return; // stop processing this product
+    } else if (decision === 'extend' && !dayState._validationExtended) {
+      const config = loadFunnelConfig();
+      dayState._validationExtended = true;
+      dayState.validationWindowDays = (dayState.validationWindowDays || 14) + (config.validationExtensionDays || 7);
+      console.log(`[funnel] EXTENDED: ${dayState.topProduct || date} validation to ${dayState.validationWindowDays}d`);
+    }
+  }
+
+  // === BUILD BRANCH (ONLY for promoted products — funnelStage >= 'build') ===
+  if (['build', 'deploy', 'iterate'].includes(dayState.funnelStage)) {
+    await checkAndSpawnSpec(date, state);
+    if (dayState.spec.status === 'complete') {
+      await checkAndSpawnBuildAndResearch(date, state);
+      if (dayState.build.status === 'complete') {
+        await checkAndSpawnDebug(date, state);
+      }
     }
   }
 
@@ -645,13 +866,294 @@ async function runPipelineForDate(date, state) {
   if (dayState.monitor.status !== 'gate_passed') return;
   if (!dayState.approvedForDeploy) return;
 
+  // === FUNNEL: Enforce deploy cap before deploying ===
+  if (dayState.deploy.status === 'pending') {
+    const capCheck = enforceDeployCap(state, date);
+    if (!capCheck.allowed) {
+      console.log(`[funnel] Deploy blocked for ${dayState.topProduct || date}: ${capCheck.reason}`);
+      return;
+    }
+    if (capCheck.displace) {
+      console.log(`[funnel] Displacing ${state[capCheck.displace].topProduct || capCheck.displace} to make room`);
+      await teardownDeployedProduct(capCheck.displace, state[capCheck.displace], 'deploy_cap_displaced');
+    }
+  }
+
   await checkAndSpawnDeploy(date, state);
   if (dayState.deploy.status !== 'complete') return;
 
-  // Track deploy outcome
+  // Track deploy outcome + funnel stage transition
   dayState.outcomes.deployed = true;
+  dayState.funnelStage = 'deploy';
+  dayState.funnelStageChangedAt = new Date().toISOString();
 
   await checkAndSpawnIterate(date, state);
+
+  // Update funnel stage to iterate once iteration starts
+  if (dayState.iterate && dayState.iterate.status !== 'pending') {
+    dayState.funnelStage = 'iterate';
+    dayState.funnelStageChangedAt = new Date().toISOString();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// FUNNEL SYSTEM — Test Many, Deploy Few
+// ---------------------------------------------------------------------------
+
+function loadFunnelConfig() {
+  try {
+    const configPath = path.join(BASE_DIR, 'config', 'funnel-config.json');
+    if (fs.existsSync(configPath)) return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  } catch (e) { /* ignore */ }
+  return { batchResearchSize: 3, minResearchScore: 7.0, maxRenderDeploys: 5, validationWindowDays: 14, validationExtensionDays: 7, promotionScoreThreshold: 40, promotionMinHardMins: 2, cullZeroTractionDays: 30, displacementScoreMargin: 10 };
+}
+
+/**
+ * Expand a completed research report into multiple product entries (batch).
+ * Each pain point with score >= minResearchScore becomes its own product in the funnel.
+ */
+function expandResearchToBatch(date, state) {
+  const dayState = state[date];
+  if (!dayState || dayState.research.status !== 'complete') return;
+  if (dayState._batchExpanded) return; // already expanded
+
+  const config = loadFunnelConfig();
+  const researchPath = path.join(BASE_DIR, 'research', `${date}-pain-points.md`);
+  if (!fs.existsSync(researchPath)) return;
+
+  const brief = parseResearchBrief(researchPath);
+  if (!brief || !brief.painPoints || brief.painPoints.length <= 1) {
+    dayState._batchExpanded = true;
+    return;
+  }
+
+  // First pain point is already handled by the primary date key
+  const batchSize = Math.min(config.batchResearchSize, brief.painPoints.length);
+  let expanded = 0;
+
+  for (let i = 1; i < batchSize; i++) {
+    const pp = brief.painPoints[i];
+    if (!pp || (pp.score && pp.score < config.minResearchScore)) continue;
+
+    const batchKey = getBatchKey(date, i);
+    if (state[batchKey]) continue; // already exists
+
+    // Create a new product entry for this pain point
+    const batchState = getPipelineDayState(state, batchKey);
+    batchState.research.status = 'complete'; // inherits research from parent
+    batchState.topScore = pp.score || 7;
+    batchState.topProduct = pp.productName || pp.name;
+    batchState.slug = pp.slug || (pp.productName || pp.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').substring(0, 50);
+    batchState.approved = true; // auto-approve for validation (it's cheap)
+    batchState.funnelStage = 'validate';
+    batchState.funnelStageChangedAt = new Date().toISOString();
+    batchState.batchIndex = i;
+    batchState.batchSourceDate = date;
+
+    // Generate product brief for this pain point
+    if (batchState.slug) {
+      const productDir = path.join(BASE_DIR, 'products', `${batchKey}-${batchState.slug}`);
+      if (!fs.existsSync(productDir)) fs.mkdirSync(productDir, { recursive: true });
+      const briefContent = generateProductBrief(brief, i);
+      if (briefContent) {
+        const briefPath = path.join(productDir, 'PRODUCT-BRIEF.md');
+        fs.writeFileSync(briefPath, briefContent, 'utf8');
+        batchState.productBrief = { file: `products/${batchKey}-${batchState.slug}/PRODUCT-BRIEF.md`, generatedAt: new Date().toISOString() };
+      }
+    }
+
+    expanded++;
+    console.log(`[funnel] Batch product #${i + 1}: ${batchState.topProduct} (score: ${batchState.topScore}) → ${batchKey}`);
+  }
+
+  dayState._batchExpanded = true;
+  if (expanded > 0) {
+    console.log(`[funnel] Expanded ${date} research into ${expanded + 1} products`);
+    savePipelineState(state);
+  }
+}
+
+/**
+ * Evaluate whether a validate-stage product should be promoted or culled.
+ */
+function evaluatePromotion(dayState) {
+  const config = loadFunnelConfig();
+  const monitor = dayState.monitor || {};
+  const score = monitor.demandScore || 0;
+
+  // Manual override
+  if (monitor.reviewStatus === 'approved' || monitor.forceBuild) return 'promote';
+
+  // Check hard minimums
+  const { result } = evaluateHardMinimums(monitor);
+  const hardMinsPassed = result === 'pass' ? 4 : (result === 'review' ? 2 : 0);
+
+  // Auto-promote: score >= threshold AND enough hard minimums
+  if (score >= (config.promotionScoreThreshold || 40) && hardMinsPassed >= (config.promotionMinHardMins || 2)) {
+    return 'promote';
+  }
+
+  // Check validation window expiry
+  const stageStart = dayState.funnelStageChangedAt || dayState.approvedAt;
+  if (!stageStart) return 'wait';
+  const daysSinceValidation = (Date.now() - new Date(stageStart).getTime()) / (1000 * 60 * 60 * 24);
+  const window = dayState.validationWindowDays || config.validationWindowDays || 14;
+
+  if (daysSinceValidation >= window) {
+    if (score < 10) return 'cull';
+    if (score < (config.promotionScoreThreshold || 40)) {
+      // Some signal but not enough — extend once
+      if (!dayState._validationExtended) return 'extend';
+      return 'cull';
+    }
+    return 'promote'; // decent traction despite timeout
+  }
+
+  return 'wait';
+}
+
+/**
+ * Enforce deploy cap. Returns { allowed, displace? } where displace is the date key to teardown.
+ */
+function enforceDeployCap(state, candidateDate) {
+  const config = loadFunnelConfig();
+  const maxDeploys = config.maxRenderDeploys || 5;
+
+  const activeDeploys = Object.entries(state)
+    .filter(([k, ds]) => ds && ds.deploy && ds.deploy.status === 'complete' && ds.funnelStage !== 'graveyard');
+
+  if (activeDeploys.length < maxDeploys) {
+    return { allowed: true };
+  }
+
+  // Cap reached — find worst performer
+  const channelScores = loadChannelScores();
+  const ranked = activeDeploys
+    .map(([key, ds]) => {
+      try {
+        const priority = computePostLaunchPriority(ds, key, channelScores);
+        return { key, dayState: ds, score: priority.score };
+      } catch (e) { return { key, dayState: ds, score: 0 }; }
+    })
+    .sort((a, b) => a.score - b.score);
+
+  const worst = ranked[0];
+  if (!worst) return { allowed: false, reason: 'No deployments found to displace' };
+
+  const candidate = state[candidateDate];
+  const margin = config.displacementScoreMargin || 10;
+
+  if ((candidate.monitor.demandScore || 0) > ((worst.dayState.monitor && worst.dayState.monitor.demandScore) || 0) + margin) {
+    return { allowed: true, displace: worst.key };
+  }
+
+  return { allowed: false, reason: `Deploy cap ${maxDeploys} reached. Candidate not strong enough to displace ${worst.dayState.topProduct || worst.key}` };
+}
+
+/**
+ * Teardown a deployed product (suspend Render, move to graveyard).
+ */
+async function teardownDeployedProduct(dateKey, dayState, reason) {
+  console.log(`[funnel] Tearing down ${dayState.topProduct || dateKey}: ${reason}`);
+
+  // Suspend Render service if we have the ID
+  if (dayState.deploy && dayState.deploy.renderServiceId) {
+    try {
+      const { suspendRenderService } = require('../integrations/deployService');
+      await suspendRenderService(dayState.deploy.renderServiceId);
+      dayState.deploy.suspendedAt = new Date().toISOString();
+      console.log(`[funnel] Render service ${dayState.deploy.renderServiceId} suspended`);
+    } catch (e) {
+      console.error(`[funnel] Failed to suspend Render service: ${e.message}`);
+    }
+  }
+
+  dayState.funnelStage = 'graveyard';
+  dayState.funnelStageChangedAt = new Date().toISOString();
+  dayState.culledAt = new Date().toISOString();
+  dayState.cullReason = reason;
+
+  // Log via security audit
+  try {
+    const { logSecurityEvent } = require('../selfmod/contentSanitizer');
+    logSecurityEvent('product_culled', { product: dayState.topProduct || dateKey, reason });
+  } catch (e) { /* ignore */ }
+}
+
+/**
+ * Daily funnel sweep — evaluate promotions, culling, deploy cap across all products.
+ */
+async function runFunnelSweep() {
+  const state = loadPipelineState();
+  const config = loadFunnelConfig();
+  let changes = 0;
+
+  for (const [key, dayState] of Object.entries(state)) {
+    if (!dayState || !dayState.funnelStage) continue;
+
+    // === Validate-stage: check for promotion or cull ===
+    if (dayState.funnelStage === 'validate') {
+      // Refresh demand score
+      if (dayState.slug) {
+        const entries = loadWaitlistForSlug(dayState.slug);
+        dayState.monitor.signups = entries.length;
+        dayState.monitor.qualifiedLeads = computeQualifiedLeads(entries);
+        const { total, breakdown } = computeDemandScore(dayState.monitor, entries);
+        dayState.monitor.demandScore = total;
+        dayState.monitor.scoreBreakdown = breakdown;
+      }
+
+      const decision = evaluatePromotion(dayState);
+      if (decision === 'promote') {
+        dayState.funnelStage = 'build';
+        dayState.funnelStageChangedAt = new Date().toISOString();
+        dayState.approved = true;
+        console.log(`[funnel] PROMOTED: ${dayState.topProduct || key} (score: ${dayState.monitor.demandScore})`);
+        changes++;
+      } else if (decision === 'cull') {
+        dayState.funnelStage = 'graveyard';
+        dayState.funnelStageChangedAt = new Date().toISOString();
+        dayState.culledAt = new Date().toISOString();
+        dayState.cullReason = 'validation_timeout';
+        console.log(`[funnel] CULLED: ${dayState.topProduct || key} (score: ${dayState.monitor.demandScore})`);
+        changes++;
+      } else if (decision === 'extend') {
+        dayState._validationExtended = true;
+        dayState.validationWindowDays = (dayState.validationWindowDays || config.validationWindowDays || 14) + (config.validationExtensionDays || 7);
+        console.log(`[funnel] EXTENDED: ${dayState.topProduct || key} validation window to ${dayState.validationWindowDays} days`);
+        changes++;
+      }
+    }
+
+    // === Iterate-stage: check for zero traction ===
+    if (dayState.funnelStage === 'iterate' && dayState.deploy && dayState.deploy.status === 'complete') {
+      const deployedAt = dayState.deploy.completedAt || dayState.outcomes && dayState.outcomes.deployed ? dayState.funnelStageChangedAt : null;
+      if (deployedAt) {
+        const daysSinceDeploy = (Date.now() - new Date(deployedAt).getTime()) / (1000 * 60 * 60 * 24);
+        if (daysSinceDeploy >= (config.cullZeroTractionDays || 30)) {
+          const billing = dayState.billing || {};
+          const hasRevenue = (billing.activeSubscriptions || 0) > 0 || (billing.activeMrr || 0) > 0;
+          const demandScore = dayState.monitor && dayState.monitor.demandScore || 0;
+          if (!hasRevenue && demandScore < 20) {
+            await teardownDeployedProduct(key, dayState, 'zero_traction_30d');
+            changes++;
+          }
+        }
+      }
+    }
+  }
+
+  if (changes > 0) savePipelineState(state);
+  console.log(`[funnel] Sweep complete: ${changes} changes`);
+  return changes;
+}
+
+/**
+ * Priority ordering for funnel stages (lower = processed first).
+ */
+function funnelStagePriority(stage) {
+  const order = { iterate: 0, deploy: 1, build: 2, validate: 3, research: 4, graveyard: 99 };
+  return order[stage] !== undefined ? order[stage] : 50;
 }
 
 async function checkPipeline() {
@@ -665,7 +1167,32 @@ async function checkPipeline() {
 
   const state = loadPipelineState();
 
-  await runPipelineForDate(today, state);
+  // === FUNNEL: Research today + expand into batch products ===
+  await runPipelineForDate(today, state); // runs research for today
+  expandResearchToBatch(today, state);
+
+  // === FUNNEL: Process all active batch products for today ===
+  const todayBatchKeys = getBatchKeysForDate(today, state).filter(k => k !== today);
+  for (const batchKey of todayBatchKeys) {
+    await runPipelineForDate(batchKey, state);
+  }
+
+  // === FUNNEL: Process validation-stage products from previous days ===
+  const activeValidations = Object.entries(state)
+    .filter(([key, ds]) => ds && ds.funnelStage === 'validate' && !ds.skipped && !key.startsWith(today))
+    .sort((a, b) => (b[1].monitor && b[1].monitor.demandScore || 0) - (a[1].monitor && a[1].monitor.demandScore || 0));
+
+  for (const [key, ds] of activeValidations) {
+    await runPipelineForDate(key, state);
+  }
+
+  // === FUNNEL: Process build-stage products ===
+  const activeBuilds = Object.entries(state)
+    .filter(([key, ds]) => ds && ds.funnelStage === 'build' && !ds.skipped);
+
+  for (const [key, ds] of activeBuilds) {
+    if (key !== today) await runPipelineForDate(key, state);
+  }
 
   const rankedPastCandidates = await rankPastIterationCandidates(state, today);
   if (rankedPastCandidates.length > 0) {
@@ -774,5 +1301,11 @@ module.exports = {
   runMetaResearch,
   rankPastIterationCandidates,
   computePostLaunchPriority,
-  ensureDailyIterations
+  ensureDailyIterations,
+  runFunnelSweep,
+  expandResearchToBatch,
+  evaluatePromotion,
+  enforceDeployCap,
+  teardownDeployedProduct,
+  loadFunnelConfig
 };

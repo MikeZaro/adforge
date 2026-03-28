@@ -1,0 +1,23 @@
+{
+  "default": "claude-sonnet-4-6",
+  "agents": {
+    "writer": "claude-haiku-4-5",
+    "tech-research": "claude-haiku-4-5",
+    "marketing-plan": "claude-haiku-4-5",
+    "landing-page": "claude-haiku-4-5",
+    "content": "claude-haiku-4-5",
+    "content-iterator": "claude-haiku-4-5",
+    "skill-gen": "claude-haiku-4-5",
+    "pattern-impl": "claude-haiku-4-5",
+    "support": "claude-haiku-4-5"
+  },
+  "keep_sonnet": [
+    "market-research",
+    "coder",
+    "debugger",
+    "fixer",
+    "reviewer",
+    "improver",
+    "meta-researcher"
+  ]
+}

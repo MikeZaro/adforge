@@ -1,0 +1,11 @@
+{
+  "batchResearchSize": 3,
+  "minResearchScore": 7.0,
+  "maxRenderDeploys": 5,
+  "validationWindowDays": 14,
+  "validationExtensionDays": 7,
+  "promotionScoreThreshold": 40,
+  "promotionMinHardMins": 2,
+  "cullZeroTractionDays": 30,
+  "displacementScoreMargin": 10
+}

@@ -14,6 +14,8 @@ const { getEmailConfig } = require('../integrations/emailService');
 const { validateFactoryCompliance } = require('./factoryCompliance');
 const {
   applyScaffoldPlaceholders,
+  buildAnalyticsPlaceholderMap,
+  parseSpecAnalyticsHints,
   ensureBillingForProduct,
   ensureDir,
   escapeJsSingleQuoted,
@@ -41,23 +43,6 @@ const {
 
 
 
-function inferMonthlyPriceFromBrief(today, slug) {
-  const briefPath = path.join(BASE_DIR, 'products', `${today}-${slug}`, 'PRODUCT-BRIEF.md');
-  if (!fs.existsSync(briefPath)) return 99;
-
-  try {
-    const content = fs.readFileSync(briefPath, 'utf8');
-    const match = content.match(/\*\*Price Range:\*\*\s*\$?(\d+)(?:\s*[-–]\s*\$?(\d+))?/i);
-    if (!match) return 99;
-    const low = parseInt(match[1], 10);
-    const high = match[2] ? parseInt(match[2], 10) : low;
-    if (!Number.isFinite(low) || low <= 0) return 99;
-    if (!Number.isFinite(high) || high <= low) return low;
-    return low;
-  } catch (e) {
-    return 99;
-  }
-}
 
 
 const { getChannelIntelligence } = require('./channelScoring');
@@ -71,116 +56,6 @@ const { matchFixPattern, recordSuccessfulFix, recordFailedFix, getFixHistory, is
 /**
  * Parse .learnings/LEARNINGS.md and extract research-area directives,
  * sorted by recurrence count (most validated first).
- */
-function buildResearchDirectives() {
-  const learningsPath = path.join(BASE_DIR, '.learnings', 'LEARNINGS.md');
-  if (!fs.existsSync(learningsPath)) return '';
-
-  try {
-    const content = fs.readFileSync(learningsPath, 'utf8');
-    const blocks = content.split(/\n---\n/);
-    const directives = [];
-
-    for (const block of blocks) {
-      // Only research-area learnings
-      if (!block.includes('**Area**: research')) continue;
-      // Skip non-actionable statuses
-      if (block.includes('**Status**: wont_fix')) continue;
-
-      const summaryMatch = block.match(/### Summary\n(.+)/);
-      const actionMatch = block.match(/### Suggested Action\n([\s\S]*?)(?=\n### |$)/);
-      const recurrenceMatch = block.match(/Recurrence-Count:\s*(\d+)/);
-
-      if (summaryMatch && actionMatch) {
-        directives.push({
-          summary: summaryMatch[1].trim(),
-          action: actionMatch[1].trim().split('\n').filter(l => l.trim()).slice(0, 3).join(' '),
-          weight: parseInt(recurrenceMatch ? recurrenceMatch[1] : '1')
-        });
-      }
-    }
-
-    if (directives.length === 0) return '';
-
-    // Sort by recurrence (higher = more validated)
-    directives.sort((a, b) => b.weight - a.weight);
-
-    return `RESEARCH DIRECTIVES (validated from past learnings — follow these):
-${directives.slice(0, 6).map((d, i) => `${i + 1}. ${d.summary} → ${d.action}`).join('\n')}`;
-  } catch (e) {
-    console.error('[research] Failed to build directives:', e.message);
-    return '';
-  }
-}
-
-/**
- * Parse all existing research files and build a flat exclusion list
- * so the agent doesn't waste time checking files itself.
- */
-function buildExclusionList() {
-  const researchDir = path.join(BASE_DIR, 'research');
-  if (!fs.existsSync(researchDir)) return '';
-
-  try {
-    const files = fs.readdirSync(researchDir).filter(f => f.endsWith('-pain-points.md'));
-    const excluded = [];
-
-    for (const file of files) {
-      const brief = parseResearchBrief(path.join(researchDir, file));
-      if (brief) {
-        for (const pp of brief.painPoints) {
-          excluded.push(`${pp.productName} (${file.replace('-pain-points.md', '')})`);
-        }
-      }
-    }
-
-    if (excluded.length === 0) return '';
-    return `ALREADY RESEARCHED — DO NOT DUPLICATE:\n${excluded.map(e => `- ${e}`).join('\n')}`;
-  } catch (e) {
-    console.error('[research] Failed to build exclusion list:', e.message);
-    return '';
-  }
-}
-
-/**
- * Build outcome feedback from past pipeline runs so research can learn
- * which pain point characteristics predict product success.
- */
-function buildResearchFeedback() {
-  try {
-    const { loadPipelineState } = require('./pipelineState');
-    const state = loadPipelineState();
-    const feedback = [];
-
-    for (const [date, dayState] of Object.entries(state)) {
-      if (!dayState.topProduct) continue;
-      const outcome = dayState.outcomes || {};
-      const score = dayState.topScore;
-
-      if (outcome.demandValidated === true) {
-        feedback.push(`✓ ${dayState.topProduct} (score ${score}) — demand validated (${outcome.signupCount || 0} signups)`);
-      } else if (outcome.demandValidated === false) {
-        feedback.push(`✗ ${dayState.topProduct} (score ${score}) — demand NOT validated: ${outcome.failureReason || 'low signups'}`);
-      } else if (dayState.monitor && dayState.monitor.status === 'gate_passed') {
-        feedback.push(`✓ ${dayState.topProduct} (score ${score}) — gate passed`);
-      } else if (dayState.skipped) {
-        feedback.push(`⊘ ${dayState.topProduct} (score ${score}) — skipped: ${dayState.skipReason || 'unknown'}`);
-      }
-    }
-
-    if (feedback.length === 0) return '';
-    return `PRODUCT OUTCOME DATA (learn from past results):\n${feedback.join('\n')}`;
-  } catch (e) {
-    return '';
-  }
-}
-
-/**
- * Classify a URL source to a platform name.
- */
-
-/**
- * Semantic validation of research quality. Returns { valid, issues }.
  */
 
 // ============================================================================
@@ -379,7 +254,7 @@ No human input. Fully autonomous.
 
 Go.`;
 
-  const runId = await spawnAgent(`writer-${today}`, 'claude-sonnet-4-6', 900, taskPrompt, 'writer', 'low');
+  const runId = await spawnAgent(`writer-${today}`, 'claude-haiku-4-5', 900, taskPrompt, 'writer', 'low');
   if (runId) {
     dayState.spec.status = 'running';
     dayState.spec.startTime = new Date().toISOString();
@@ -462,7 +337,7 @@ No human input. Fully autonomous.
 
 Go.`;
 
-    const resRunId = await spawnAgent(`tech-research-${today}`, 'claude-sonnet-4-6', 600, researchTask, null, 'low');
+    const resRunId = await spawnAgent(`tech-research-${today}`, 'claude-haiku-4-5', 600, researchTask, null, 'low');
     if (resRunId) {
       dayState.techResearch.status = 'running';
       dayState.techResearch.startTime = new Date().toISOString();
@@ -496,7 +371,8 @@ Go.`;
       '__PRODUCT_SLUG__': slug,
       '__PRODUCT_NAME__': escapeJsSingleQuoted(productName),
       'Product Name': productName,
-      '__DASHBOARD_URL__': dashboardUrl
+      '__DASHBOARD_URL__': dashboardUrl,
+      ...buildAnalyticsPlaceholderMap(slug, productName, specPath)
     });
   }
 
@@ -508,6 +384,7 @@ Go.`;
   // Check for product brief
   const coderBriefPath = path.join(BASE_DIR, 'products', `${today}-${slug}`, 'PRODUCT-BRIEF.md');
   const coderHasBrief = fs.existsSync(coderBriefPath);
+  const analyticsHints = parseSpecAnalyticsHints(specPath, slug, productName);
 
   const coderTask = `You are the Coder agent. Your mission: build a complete, working MVP from the spec.
 
@@ -572,7 +449,18 @@ No human input. Fully autonomous. Build it all.
 
 Go.`;
 
-  const coderRunId = await spawnAgent(`coder-${today}`, 'claude-sonnet-4-6', 2400, coderTask, 'coder');
+  const coderTaskWithAnalytics = `${coderTask}
+
+PRODUCT ANALYTICS CONTRACT (keep these aligned with the UI and API you build):
+- Primary workflow: ${analyticsHints.primaryFlow}
+- Onboarding workflow: ${analyticsHints.onboardingFlow}
+- Monetization workflow: ${analyticsHints.monetizationFlow}
+- Core feature: ${analyticsHints.coreFeature}
+- Secondary feature: ${analyticsHints.secondaryFeature}
+- Keep the shared analytics helper in public/app.js and use these names for the real product workflows/features instead of inventing different labels.
+`;
+
+  const coderRunId = await spawnAgent(`coder-${today}`, 'claude-sonnet-4-6', 2400, coderTaskWithAnalytics, 'coder');
   if (coderRunId) {
     dayState.build.status = 'running';
     dayState.build.startTime = new Date().toISOString();
@@ -1025,7 +913,7 @@ ${(() => {
 })()}
 Go.`;
 
-  const runId = await spawnAgent(`marketing-plan-${today}`, 'claude-sonnet-4-6', 900, task, 'marketing', 'low');
+  const runId = await spawnAgent(`marketing-plan-${today}`, 'claude-haiku-4-5', 900, task, 'marketing', 'low');
   if (runId) {
     dayState.marketingPlan.status = 'running';
     dayState.marketingPlan.startTime = new Date().toISOString();
@@ -1156,7 +1044,7 @@ Mobile responsive. No JS frameworks.
 
 Go.`;
 
-  const runId = await spawnAgent(`landing-${today}`, 'claude-sonnet-4-6', 900, task, 'marketing', 'low');
+  const runId = await spawnAgent(`landing-${today}`, 'claude-haiku-4-5', 900, task, 'marketing', 'low');
   if (runId) {
     dayState.landingPage.status = 'running';
     dayState.landingPage.startTime = new Date().toISOString();
@@ -1247,7 +1135,7 @@ ${(() => {
 })()}
 Go.`;
 
-  const runId = await spawnAgent(`content-${today}`, 'claude-sonnet-4-6', 900, contentTask, 'content', 'low');
+  const runId = await spawnAgent(`content-${today}`, 'claude-haiku-4-5', 900, contentTask, 'content', 'low');
   if (runId) {
     dayState.content.status = 'running';
     dayState.content.startTime = new Date().toISOString();
@@ -1452,8 +1340,10 @@ Deployed successfully. Render will auto-build from the GitHub repo.
     });
 
     dayState.deploy.status = 'complete';
+    dayState.deploy.completedAt = new Date().toISOString();
     dayState.deploy.liveUrl = liveUrl;
     dayState.deploy.githubRepo = `https://github.com/${ghUser}/${repoName}`;
+    dayState.deploy.renderServiceId = renderData && renderData.service ? renderData.service.id : null;
     dayState.deploy.file = `builds/${today}-${slug}/DEPLOY-REPORT.md`;
     if (billingMeta) dayState.billing = { ...(dayState.billing || {}), ...billingMeta };
     console.log(`[deploy] Complete: ${productName} → ${liveUrl}`);
@@ -1646,7 +1536,7 @@ async function checkAndSpawnIterate(today, state) {
       iter.kpiSnapshotBefore = collectIterationThemeKpis(dayState, slug);
     } catch (e) { /* KPI snapshot non-critical */ }
 
-    /* const reviewTask = `You are the Product Review Agent. Analyze this deployed product and identify concrete improvements.
+    const reviewTask = `You are the Product Review Agent. Analyze this deployed product and identify concrete improvements.
 
 ## PRODUCT: ${productName}
 ## ITERATION: ${iter.iteration + 1} (phase: ${phase})
@@ -1706,7 +1596,7 @@ Product meets quality standards. All signals reviewed.
 
 Prioritize: bugs > user feedback > analytics-driven UX > trend-inspired features > copy optimization.
 If post-launch blockers exist, prioritize fixes that reduce support load, resolve bugs, improve conversion.
-Go.`; */
+Go.`;
 
     const reviewTaskBuilt = buildReviewTask({
       today,
@@ -1788,7 +1678,7 @@ Go.`; */
     const fileList = sourceFiles.map(f => `- builds/${today}-${slug}/${f}`).join('\n');
     const postLaunchContext = buildPostLaunchContext(dayState, slug);
 
-    /* const improveTask = `You are the Improvement Agent. Fix ALL of the following issues in ${productName}.
+    const improveTask = `You are the Improvement Agent. Fix ALL of the following issues in ${productName}.
 
 ## YOUR TASKS (fix ALL of these):
 ${iter.currentImprovement}
@@ -1813,7 +1703,7 @@ ${fileList}
 9. Use the recommended action in the business context as the tiebreaker when multiple fixes are valid.
 10. If the business context provides an iteration theme, prioritize fixes that match that theme before unrelated feature work.
 
-Go.`; */
+Go.`;
 
     const improveTaskBuilt = buildImproveTask({
       today,

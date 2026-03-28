@@ -19,6 +19,90 @@ function daysBetween(dateA, dateB) {
   return Math.abs(a - b) / (1000 * 60 * 60 * 24);
 }
 
+function normalizeFeatureKey(value) {
+  if (!value) return '';
+  return String(value).trim().toLowerCase().replace(/\s+/g, '_').slice(0, 80);
+}
+
+function titleizeFeatureKey(value) {
+  if (!value) return '';
+  return String(value)
+    .split(/[_-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+function summarizeFeatureUsage(events) {
+  const features = new Map();
+  const workflows = new Map();
+
+  const ensureEntry = (map, key) => {
+    if (!map.has(key)) {
+      map.set(key, {
+        key,
+        label: titleizeFeatureKey(key),
+        events: 0,
+        users: new Set(),
+        starts: 0,
+        completions: 0,
+        failures: 0,
+        upgrades: 0,
+        checkouts: 0
+      });
+    }
+    return map.get(key);
+  };
+
+  for (const entry of events) {
+    const props = entry.properties || {};
+    const featureKey = normalizeFeatureKey(
+      props.feature || props.tool || props.surface || props.module || props.capability
+    );
+    const workflowKey = normalizeFeatureKey(
+      props.workflow || props.flow || props.intent || props.journey
+    );
+
+    const update = (map, key) => {
+      if (!key) return;
+      const bucket = ensureEntry(map, key);
+      bucket.events += 1;
+      if (entry.userId) bucket.users.add(entry.userId);
+      if (['activation_started', 'core_action_submitted'].includes(entry.event)) bucket.starts += 1;
+      if (['core_action_completed', 'repeat_usage', 'core_action_completed_repeat'].includes(entry.event)) bucket.completions += 1;
+      if (/(fail|error)/i.test(entry.event) || props.status === 'error' || props.success === false) bucket.failures += 1;
+      if (entry.event === 'upgrade_cta_clicked') bucket.upgrades += 1;
+      if (entry.event === 'checkout_started') bucket.checkouts += 1;
+    };
+
+    update(features, featureKey);
+    update(workflows, workflowKey);
+  }
+
+  const finalize = (map) => Array.from(map.values())
+    .map((entry) => ({
+      key: entry.key,
+      label: entry.label || entry.key,
+      events: entry.events,
+      users: entry.users.size,
+      starts: entry.starts,
+      completions: entry.completions,
+      failures: entry.failures,
+      upgrades: entry.upgrades,
+      checkouts: entry.checkouts
+    }))
+    .sort((a, b) => {
+      if (b.completions !== a.completions) return b.completions - a.completions;
+      if (b.users !== a.users) return b.users - a.users;
+      return b.events - a.events;
+    });
+
+  return {
+    topFeatures: finalize(features).slice(0, 5),
+    topWorkflows: finalize(workflows).slice(0, 5)
+  };
+}
+
 async function aggregateProductUsageBySlug() {
   let SQL;
   try {
@@ -109,6 +193,7 @@ async function aggregateProductUsageBySlug() {
       const retainedUsers = Math.min(repeatUsers, active30d);
       const dormantUsers = Math.max(0, signedUpUsers - active30d);
       const churnRiskUsers = Math.max(0, paidUsers - repeat7d);
+      const featureUsage = summarizeFeatureUsage(events);
 
       result[slug] = {
         slug,
@@ -135,6 +220,7 @@ async function aggregateProductUsageBySlug() {
         paidRate: signedUpUsers > 0 ? Math.round((paidUsers / signedUpUsers) * 100) : 0,
         retentionRate: signedUpUsers > 0 ? Math.round((retainedUsers / signedUpUsers) * 100) : 0,
         activeRate7d: signedUpUsers > 0 ? Math.round((active7d / signedUpUsers) * 100) : 0,
+        featureUsage,
         eventCounts: {
           pageview: totalPageviews,
           auth_modal_opened: events.filter((entry) => entry.event === 'auth_modal_opened').length,

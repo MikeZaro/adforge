@@ -70,10 +70,61 @@ function getPipelineDayState(state, date) {
         deployed: null,
         signupCount: 0,
         failureReason: null
-      }
+      },
+      // Funnel stage tracking
+      funnelStage: 'research',
+      funnelStageChangedAt: null,
+      batchIndex: 0,
+      batchSourceDate: null,
+      validationWindowDays: 14,
+      culledAt: null,
+      cullReason: null
     };
   }
-  return state[date];
+  // Ensure funnel fields exist on older state entries
+  const ds = state[date];
+  if (!ds.funnelStage) ds.funnelStage = inferFunnelStage(ds);
+  if (ds.funnelStageChangedAt === undefined) ds.funnelStageChangedAt = null;
+  if (ds.batchIndex === undefined) ds.batchIndex = 0;
+  if (ds.batchSourceDate === undefined) ds.batchSourceDate = null;
+  if (ds.validationWindowDays === undefined) ds.validationWindowDays = 14;
+  if (ds.culledAt === undefined) ds.culledAt = null;
+  if (ds.cullReason === undefined) ds.cullReason = null;
+  return ds;
+}
+
+/**
+ * Infer funnel stage from existing step statuses (backward compatibility).
+ */
+function inferFunnelStage(dayState) {
+  if (dayState.funnelStage && dayState.funnelStage !== 'research') return dayState.funnelStage;
+  if (dayState.iterate && ['complete', 'running', 'reviewing', 'improving', 'waiting', 'review_next', 'waiting_for_signals'].includes(dayState.iterate.status)) return 'iterate';
+  if (dayState.deploy && dayState.deploy.status === 'complete') return 'deploy';
+  if (dayState.spec && dayState.spec.status !== 'pending') return 'build';
+  if (dayState.landingPage && dayState.landingPage.status === 'complete') return 'validate';
+  if (dayState.research && dayState.research.status === 'complete') return 'validate';
+  return 'research';
+}
+
+/**
+ * Get compound batch key for a date + index.
+ */
+function getBatchKey(date, index) {
+  return index === 0 ? date : `${date}-${index + 1}`;
+}
+
+/**
+ * Get all batch keys that share a research date.
+ */
+function getBatchKeysForDate(date, state) {
+  const keys = [];
+  if (state[date]) keys.push(date);
+  for (let i = 2; i <= 10; i++) {
+    const key = `${date}-${i}`;
+    if (state[key]) keys.push(key);
+    else break;
+  }
+  return keys;
 }
 
 function updatePipelineStep(state, date, step, data) {
@@ -91,5 +142,8 @@ module.exports = {
   getPipelineDayState,
   updatePipelineStep,
   getLastPipelineCheck,
-  setLastPipelineCheck
+  setLastPipelineCheck,
+  inferFunnelStage,
+  getBatchKey,
+  getBatchKeysForDate
 };

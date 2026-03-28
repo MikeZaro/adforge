@@ -187,6 +187,12 @@ async function loadProxyUsersBySlug() {
   }
 }
 
+function getActiveProxyEmails(proxyUsers = []) {
+  return proxyUsers
+    .filter((entry) => ['active', 'trialing', 'checkout_completed', 'payment_method_added'].includes(entry.status))
+    .map((entry) => entry.email);
+}
+
 async function resolveRecipientsForAction(action, context = {}) {
   const slug = action && action.slug;
   if (!slug) {
@@ -219,12 +225,28 @@ async function resolveRecipientsForAction(action, context = {}) {
       recipients = appBuckets.dormant || [];
       source = 'app_users';
       break;
+    case 'reactivation_nudge':
+      recipients = uniqEmails([
+        ...proxyUsers
+          .filter((entry) => entry.status === 'canceled')
+          .map((entry) => entry.email),
+        ...(appBuckets.dormant || [])
+      ]);
+      source = 'billing_and_app_users';
+      break;
     case 'churn_rescue':
       recipients = uniqEmails([
         ...proxyUsers
           .filter((entry) => entry.status === 'past_due' || entry.status === 'unpaid' || entry.status === 'canceled')
           .map((entry) => entry.email),
         ...(appBuckets.paidAtRisk || [])
+      ]);
+      source = 'billing_and_app_users';
+      break;
+    case 'expansion_prompt':
+      recipients = uniqEmails([
+        ...getActiveProxyEmails(proxyUsers),
+        ...(appBuckets.activatedNotRepeated || [])
       ]);
       source = 'billing_and_app_users';
       break;

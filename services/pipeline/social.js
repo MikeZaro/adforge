@@ -250,6 +250,56 @@ function getPostContent(contentDir, fileName, sectionName, contentRef) {
   return null;
 }
 
+// ---------------------------------------------------------------------------
+// Draft Management
+// ---------------------------------------------------------------------------
+
+function getDraftsPath(contentDir) {
+  return path.join(contentDir, 'SOCIAL-DRAFTS.json');
+}
+
+function loadDrafts(contentDir) {
+  const draftsPath = getDraftsPath(contentDir);
+  if (fs.existsSync(draftsPath)) {
+    try { return JSON.parse(fs.readFileSync(draftsPath, 'utf8')); } catch (e) { /* ignore */ }
+  }
+  return { drafts: [] };
+}
+
+function saveDrafts(contentDir, draftsData) {
+  fs.writeFileSync(getDraftsPath(contentDir), JSON.stringify(draftsData, null, 2), 'utf8');
+}
+
+/**
+ * Load all pending drafts across all products.
+ */
+function getAllPendingDrafts() {
+  const productsDir = path.join(BASE_DIR, 'products');
+  if (!fs.existsSync(productsDir)) return [];
+  const allDrafts = [];
+  try {
+    for (const dir of fs.readdirSync(productsDir)) {
+      const contentDir = path.join(productsDir, dir, 'content');
+      const draftsPath = getDraftsPath(contentDir);
+      if (fs.existsSync(draftsPath)) {
+        try {
+          const data = JSON.parse(fs.readFileSync(draftsPath, 'utf8'));
+          for (const d of (data.drafts || [])) {
+            if (d.status === 'pending') {
+              allDrafts.push({ ...d, _contentDir: contentDir, _productDir: dir });
+            }
+          }
+        } catch (e) { /* skip corrupt */ }
+      }
+    }
+  } catch (e) { /* ignore */ }
+  return allDrafts;
+}
+
+// ---------------------------------------------------------------------------
+// checkAndPostSocial — Now saves drafts instead of auto-posting
+// ---------------------------------------------------------------------------
+
 async function checkAndPostSocial(date, state) {
   const dayState = getPipelineDayState(state, date);
   const slug = dayState.slug;
@@ -257,20 +307,11 @@ async function checkAndPostSocial(date, state) {
 
   const productDir = path.join(BASE_DIR, 'products', `${date}-${slug}`);
   const contentDir = path.join(productDir, 'content');
-  const socialReport = path.join(contentDir, 'SOCIAL-REPORT.md');
 
   loadSocialConfig();
   if (!socialConfig) {
     dayState.socialPost.status = 'complete';
     return 'complete';
-  }
-
-  if (!isSocialPostingEnabled()) {
-    dayState.socialPost.status = 'paused';
-    if (!dayState.socialPost.note) {
-      dayState.socialPost.note = 'Social posting disabled. Set social-config.json posting_enabled=true or MAMBA_ENABLE_SOCIAL_POSTING=1.';
-    }
-    return 'paused';
   }
 
   const schedule = parseContentSchedule(contentDir);
@@ -283,182 +324,279 @@ async function checkAndPostSocial(date, state) {
     return 'active';
   }
 
+  // Load existing drafts to avoid duplicates
+  const draftsData = loadDrafts(contentDir);
+  const existingIds = new Set(draftsData.drafts.map(d => d.id));
+
   if (!dayState.socialPost.posted) dayState.socialPost.posted = [];
   dayState.socialPost.status = 'active';
 
   const now = new Date();
   const productName = dayState.topProduct || slug;
-  let newPosts = [];
   const landingUrl = dayState.landingPage && dayState.landingPage.liveUrl;
+  let newDrafts = 0;
 
-  // Prepare all ready items (scheduled time has passed, not already posted)
+  // Prepare all ready items (scheduled time has passed, not already drafted/posted)
   const readyItems = schedule.filter(item => {
     if (dayState.socialPost.posted.includes(item.section)) return false;
+    if (existingIds.has(item.section)) return false;
     const scheduledDate = new Date(`${item.date}T${item.time}:00`);
     if (isNaN(scheduledDate.getTime()) || scheduledDate > now) return false;
     const content = getPostContent(contentDir, item.file, item.section, item.contentRef);
-    if (!content) {
-      console.log(`[social] No content found for ${item.section} in ${item.file} (ref: ${item.contentRef || 'none'})`);
-      return false;
-    }
+    if (!content) return false;
     item._content = content;
     return true;
   });
 
-  // Inject UTM links into all ready items
+  // Inject UTM links and save as drafts
   for (const item of readyItems) {
     if (landingUrl) {
       item._content = injectUtmLinks(item._content, landingUrl, item.platform, item.type, slug, item.section);
     }
-  }
 
-  // Group by platform for concurrent posting
-  const byPlatform = {};
-  for (const item of readyItems) {
-    if (!byPlatform[item.platform]) byPlatform[item.platform] = [];
-    byPlatform[item.platform].push(item);
-  }
-
-  // Post to all platforms concurrently (sequential within each platform for rate limits)
-  const platformTasks = Object.entries(byPlatform).map(async ([platform, items]) => {
-    const platformPosts = [];
-
-    for (const item of items) {
-      const postContent = item._content;
-      console.log(`[social] Posting ${platform}/${item.section} for ${productName}`);
-
-      if (platform === 'twitter' && socialConfig.twitter && socialConfig.twitter.api_key) {
-        try {
-          if (item.type === 'thread') {
-            const tweets = postContent
-              .split(/\n+(?=\*{0,2}Tweet\s*\d|\d+[.)]\s)/)
-              .map(t => t.replace(/^\*{0,2}Tweet\s*\d+\s*(?:\([^)]*\))?:?\*{0,2}\s*/i, '').replace(/^---\s*$/gm, '').trim())
-              .filter(t => t.length > 10 && !t.startsWith('|') && !t.startsWith('#'));
-            const results = await postToTwitter(tweets.length > 0 ? tweets : [postContent.substring(0, 280)]);
-            platformPosts.push({ platform: 'twitter', section: item.section, contentRef: item.contentRef, type: 'thread', urls: results.filter(r => r.url).map(r => r.url), postedAt: new Date().toISOString() });
-          } else {
-            const results = await postToTwitter([postContent.substring(0, 280)]);
-            platformPosts.push({ platform: 'twitter', section: item.section, contentRef: item.contentRef, type: 'tweet', urls: results.filter(r => r.url).map(r => r.url), postedAt: new Date().toISOString() });
-          }
-          dayState.socialPost.posted.push(item.section);
-        } catch (e) {
-          console.error(`[social] Twitter ${item.section} failed:`, e.message);
-          platformPosts.push({ platform: 'twitter', section: item.section, error: e.message });
-        }
-      }
-
-      if (platform === 'reddit' && socialConfig.reddit && socialConfig.reddit.client_id) {
-        try {
-          const redditPost = parseRedditContent(contentDir, item.contentRef || item.section);
-          if (redditPost && redditPost.subreddit) {
-            const postedIdsFile = path.join(contentDir, 'POSTED-IDS.json');
-            const postedIds = fs.existsSync(postedIdsFile) ? JSON.parse(fs.readFileSync(postedIdsFile, 'utf8')) : [];
-            if (canPostToSubreddit(postedIds, redditPost.subreddit)) {
-              const result = await postToReddit(redditPost.subreddit, redditPost.title, redditPost.body);
-              if (result.url) {
-                platformPosts.push({ platform: 'reddit', section: item.section, contentRef: item.contentRef, type: 'post', urls: [result.url], subreddit: result.subreddit, postId: result.id, postedAt: new Date().toISOString() });
-                dayState.socialPost.posted.push(item.section);
-              } else {
-                platformPosts.push({ platform: 'reddit', section: item.section, error: result.error });
-              }
-            }
-          }
-        } catch (e) {
-          console.error(`[social] Reddit ${item.section} failed:`, e.message);
-          platformPosts.push({ platform: 'reddit', section: item.section, error: e.message });
-        }
-      }
-
-      if (platform === 'linkedin' && socialConfig.linkedin && socialConfig.linkedin.access_token) {
-        try {
-          const linkedInText = parseLinkedInContent(contentDir) || postContent;
-          if (linkedInText) {
-            const articleUrl = landingUrl ? buildUtmUrl(landingUrl, 'linkedin', 'post', slug, item.section) : null;
-            const result = await postToLinkedIn(linkedInText, articleUrl);
-            if (result.url) {
-              platformPosts.push({ platform: 'linkedin', section: item.section, contentRef: item.contentRef, type: 'post', urls: [result.url], postId: result.id, postedAt: new Date().toISOString() });
-              dayState.socialPost.posted.push(item.section);
-            } else {
-              platformPosts.push({ platform: 'linkedin', section: item.section, error: result.error });
-            }
-          }
-        } catch (e) {
-          console.error(`[social] LinkedIn ${item.section} failed:`, e.message);
-          platformPosts.push({ platform: 'linkedin', section: item.section, error: e.message });
-        }
-      }
-
-      if (platform === 'hackernews') {
-        dayState.socialPost.hn_needs_manual_post = true;
-        platformPosts.push({ platform: 'hackernews', section: item.section, type: 'manual', note: 'HN posting requires manual submission. Content ready in hacker-news.md' });
-        dayState.socialPost.posted.push(item.section);
-      }
-
-      // Short delay between posts on the same platform (rate limit respect)
-      await new Promise(r => setTimeout(r, 2000));
-    }
-
-    return platformPosts;
-  });
-
-  // Await all platforms concurrently
-  const platformResults = await Promise.all(platformTasks);
-  for (const posts of platformResults) {
-    newPosts.push(...posts);
-  }
-
-  if (newPosts.length > 0 || !fs.existsSync(socialReport)) {
-    let report = `# Social Media Report: ${productName}\n\n`;
-    report += `**Last updated:** ${now.toISOString()}\n`;
-    report += `**Posts scheduled:** ${schedule.length}\n`;
-    report += `**Posts completed:** ${dayState.socialPost.posted.length}\n\n`;
-
-    for (const post of newPosts) {
-      report += `## ${post.platform} — ${post.section}\n`;
-      if (post.urls && post.urls.length > 0) {
-        post.urls.forEach(u => { report += `- ${u}\n`; });
-      } else if (post.error) {
-        report += `- Failed: ${post.error}\n`;
-      }
-      report += '\n';
-    }
-
-    if (fs.existsSync(socialReport)) {
-      const existing = fs.readFileSync(socialReport, 'utf8');
-      fs.writeFileSync(socialReport, existing + '\n' + report, 'utf8');
+    // Parse content into platform-specific format
+    let content;
+    if (item.platform === 'twitter' && item.type === 'thread') {
+      content = item._content
+        .split(/\n+(?=\*{0,2}Tweet\s*\d|\d+[.)]\s)/)
+        .map(t => t.replace(/^\*{0,2}Tweet\s*\d+\s*(?:\([^)]*\))?:?\*{0,2}\s*/i, '').replace(/^---\s*$/gm, '').trim())
+        .filter(t => t.length > 10 && !t.startsWith('|') && !t.startsWith('#'));
+      if (content.length === 0) content = [item._content.substring(0, 280)];
+    } else if (item.platform === 'reddit') {
+      const redditPost = parseRedditContent(contentDir, item.contentRef || item.section);
+      content = redditPost || { title: productName, body: item._content, subreddit: 'entrepreneur' };
+    } else if (item.platform === 'linkedin') {
+      content = parseLinkedInContent(contentDir) || item._content;
     } else {
-      fs.writeFileSync(socialReport, report, 'utf8');
+      content = item._content;
+    }
+
+    draftsData.drafts.push({
+      id: item.section,
+      platform: item.platform,
+      type: item.type || 'post',
+      content,
+      slug,
+      productName,
+      landingUrl: landingUrl || null,
+      scheduledFor: `${item.date}T${item.time}:00`,
+      status: 'pending',
+      createdAt: now.toISOString()
+    });
+    newDrafts++;
+  }
+
+  if (newDrafts > 0) {
+    saveDrafts(contentDir, draftsData);
+    dayState.socialPost.status = 'drafts_ready';
+    dayState.socialPost.pendingDrafts = draftsData.drafts.filter(d => d.status === 'pending').length;
+    console.log(`[social] ${newDrafts} draft(s) saved for ${productName} — awaiting approval`);
+
+    // Send email notification
+    try {
+      const { getEmailConfig } = require('../integrations/emailService');
+      const emailConfig = getEmailConfig();
+      if (emailConfig && emailConfig.defaults && emailConfig.defaults.smtp_user) {
+        const nodemailer = require('nodemailer');
+        const transport = nodemailer.createTransport({
+          host: emailConfig.defaults.smtp_host || 'smtp.gmail.com',
+          port: emailConfig.defaults.smtp_port || 587,
+          secure: false,
+          auth: { user: emailConfig.defaults.smtp_user, pass: emailConfig.defaults.smtp_pass }
+        });
+
+        const draftSummary = draftsData.drafts
+          .filter(d => d.status === 'pending')
+          .map(d => `- [${d.platform.toUpperCase()}] ${(Array.isArray(d.content) ? d.content[0] : (typeof d.content === 'string' ? d.content : d.content.title || '')).substring(0, 80)}...`)
+          .join('\n');
+
+        await transport.sendMail({
+          from: emailConfig.defaults.smtp_user,
+          to: emailConfig.defaults.smtp_user,
+          subject: `[Mamba] ${draftsData.drafts.filter(d => d.status === 'pending').length} social drafts ready for ${productName}`,
+          text: `Social media drafts are ready for review.\n\nProduct: ${productName}\nDrafts:\n${draftSummary}\n\nReview and approve at: http://localhost:3000 (Drafts tab)`,
+          html: `<h2>Social Drafts Ready</h2><p><strong>Product:</strong> ${productName}</p><pre>${draftSummary}</pre><p><a href="http://localhost:3000">Open Dashboard to review &amp; post</a></p>`
+        });
+        console.log(`[social] Notification email sent for ${productName} drafts`);
+      }
+    } catch (e) {
+      console.log(`[social] Email notification skipped: ${e.message}`);
     }
   }
 
-  // Persist posted tweet IDs for engagement tracking
-  if (newPosts.length > 0) {
+  // Check if all items are either posted or drafted
+  const allHandled = schedule.every(s =>
+    dayState.socialPost.posted.includes(s.section) ||
+    draftsData.drafts.some(d => d.id === s.section)
+  );
+  if (allHandled && dayState.socialPost.posted.length === schedule.length) {
+    dayState.socialPost.status = 'complete';
+  }
+
+  dayState.socialPost.file = `products/${date}-${slug}/content/SOCIAL-REPORT.md`;
+  return dayState.socialPost.status;
+}
+
+// ---------------------------------------------------------------------------
+// Post an approved draft (called from dashboard)
+// ---------------------------------------------------------------------------
+
+async function postApprovedDraft(draftId, productDir) {
+  const contentDir = path.join(productDir, 'content');
+  const draftsData = loadDrafts(contentDir);
+  const draft = draftsData.drafts.find(d => d.id === draftId && d.status === 'pending');
+  if (!draft) return { ok: false, error: 'Draft not found or already posted' };
+
+  loadSocialConfig();
+  if (!socialConfig) return { ok: false, error: 'Social config not loaded' };
+
+  let result = { ok: false, error: 'Platform not configured' };
+
+  if (draft.platform === 'twitter') {
+    if (!socialConfig.twitter || !socialConfig.twitter.api_key) return { ok: false, error: 'Twitter not configured' };
+    const tweets = Array.isArray(draft.content) ? draft.content : [String(draft.content).substring(0, 280)];
+    const posted = await postToTwitter(tweets);
+    const urls = posted.filter(r => r.url).map(r => r.url);
+    result = urls.length > 0 ? { ok: true, urls, platform: 'twitter' } : { ok: false, error: posted.map(r => r.error).filter(Boolean).join(', ') || 'No tweets posted' };
+  }
+
+  if (draft.platform === 'reddit') {
+    if (!socialConfig.reddit || !socialConfig.reddit.client_id) return { ok: false, error: 'Reddit not configured' };
+    const post = typeof draft.content === 'object' && !Array.isArray(draft.content) ? draft.content : { title: draft.productName, body: String(draft.content), subreddit: 'entrepreneur' };
+    const posted = await postToReddit(post.subreddit || 'entrepreneur', post.title, post.body);
+    result = posted.url ? { ok: true, urls: [posted.url], platform: 'reddit' } : { ok: false, error: posted.error || 'Reddit post failed' };
+  }
+
+  if (draft.platform === 'linkedin') {
+    if (!socialConfig.linkedin || !socialConfig.linkedin.access_token) return { ok: false, error: 'LinkedIn not configured' };
+    const text = typeof draft.content === 'string' ? draft.content : JSON.stringify(draft.content);
+    const articleUrl = draft.landingUrl ? buildUtmUrl(draft.landingUrl, 'linkedin', 'post', draft.slug, draft.id) : null;
+    const posted = await postToLinkedIn(text, articleUrl);
+    result = posted.url ? { ok: true, urls: [posted.url], platform: 'linkedin' } : { ok: false, error: posted.error || 'LinkedIn post failed' };
+  }
+
+  if (draft.platform === 'hackernews') {
+    result = { ok: true, urls: [], platform: 'hackernews', note: 'Copy content and post manually to news.ycombinator.com' };
+  }
+
+  // Update draft status
+  if (result.ok) {
+    draft.status = 'posted';
+    draft.postedAt = new Date().toISOString();
+    draft.urls = result.urls || [];
+    saveDrafts(contentDir, draftsData);
+
+    // Save to POSTED-IDS.json for engagement tracking
     const postedIdsFile = path.join(contentDir, 'POSTED-IDS.json');
     let postedIds = [];
     if (fs.existsSync(postedIdsFile)) {
       try { postedIds = JSON.parse(fs.readFileSync(postedIdsFile, 'utf8')); } catch (e) { /* ignore */ }
     }
-    for (const post of newPosts) {
-      if (post.urls) {
-          const tweetIds = post.urls.map(u => u.match(/status\/(\d+)/)).filter(Boolean).map(m => m[1]);
-          for (const tid of tweetIds) {
-            if (!postedIds.some(p => p.id === tid)) {
-              postedIds.push({ id: tid, platform: post.platform, section: post.section, contentRef: post.contentRef || null, type: post.type, postedAt: now.toISOString() });
-            }
-          }
-        }
+    for (const url of (result.urls || [])) {
+      const tweetMatch = url.match(/status\/(\d+)/);
+      if (tweetMatch && !postedIds.some(p => p.id === tweetMatch[1])) {
+        postedIds.push({ id: tweetMatch[1], platform: draft.platform, section: draft.id, type: draft.type, postedAt: draft.postedAt });
       }
-    fs.writeFileSync(postedIdsFile, JSON.stringify(postedIds, null, 2), 'utf8');
+    }
+    if (postedIds.length > 0) {
+      fs.writeFileSync(postedIdsFile, JSON.stringify(postedIds, null, 2), 'utf8');
+    }
+
+    console.log(`[social] Draft posted: ${draft.platform}/${draft.id} for ${draft.productName}`);
   }
 
-  const allPosted = schedule.every(s => dayState.socialPost.posted.includes(s.section));
-  if (allPosted) {
-    dayState.socialPost.status = 'complete';
-    console.log(`[social] All ${schedule.length} posts complete for ${productName}`);
+  return result;
+}
+
+/**
+ * Edit a draft's content before posting.
+ */
+function editDraft(draftId, productDir, newContent) {
+  const contentDir = path.join(productDir, 'content');
+  const draftsData = loadDrafts(contentDir);
+  const draft = draftsData.drafts.find(d => d.id === draftId && d.status === 'pending');
+  if (!draft) return false;
+  draft.content = newContent;
+  draft.editedAt = new Date().toISOString();
+  saveDrafts(contentDir, draftsData);
+  return true;
+}
+
+/**
+ * Dismiss a draft (skip it).
+ */
+function dismissDraft(draftId, productDir) {
+  const contentDir = path.join(productDir, 'content');
+  const draftsData = loadDrafts(contentDir);
+  const draft = draftsData.drafts.find(d => d.id === draftId && d.status === 'pending');
+  if (!draft) return false;
+  draft.status = 'dismissed';
+  draft.dismissedAt = new Date().toISOString();
+  saveDrafts(contentDir, draftsData);
+  return true;
+}
+
+async function publishGrowthDraftSet({ slug, productName, landingUrl, draftSet, sectionId }) {
+  loadSocialConfig();
+  if (!socialConfig) {
+    return { published: false, reason: 'missing_social_config', posts: [] };
+  }
+  if (!isSocialPostingEnabled()) {
+    return { published: false, reason: 'social_posting_disabled', posts: [] };
+  }
+  if (!draftSet) {
+    return { published: false, reason: 'missing_draft_set', posts: [] };
   }
 
-  dayState.socialPost.file = `products/${date}-${slug}/content/SOCIAL-REPORT.md`;
-  return dayState.socialPost.status;
+  const posts = [];
+  const section = sectionId || `growth-${Date.now()}`;
+  const chosenPlatform = String(draftSet.preferredPlatform || 'twitter').toLowerCase();
+
+  if (chosenPlatform === 'twitter' && socialConfig.twitter && socialConfig.twitter.api_key) {
+    const threadSource = injectUtmLinks(draftSet.twitter || '', landingUrl, 'twitter', 'thread', slug, section);
+    const tweets = threadSource
+      .split(/\n+(?=\d+[.)]\s)/)
+      .map((t) => t.replace(/^\d+[.)]\s*/, '').trim())
+      .filter((t) => t.length > 10)
+      .slice(0, 5);
+    const results = await postToTwitter(tweets.length ? tweets : [threadSource.substring(0, 280)]);
+    posts.push({
+      platform: 'twitter',
+      urls: results.filter((r) => r.url).map((r) => r.url),
+      errors: results.filter((r) => r.error).map((r) => r.error)
+    });
+  } else if (chosenPlatform === 'reddit' && socialConfig.reddit && socialConfig.reddit.client_id) {
+    const redditContent = injectUtmLinks(draftSet.reddit || '', landingUrl, 'reddit', 'post', slug, section);
+    const lines = redditContent.split('\n').filter(Boolean);
+    const titleLine = lines.find((line) => /^Title:/i.test(line)) || '';
+    const title = titleLine.replace(/^Title:\s*/i, '').trim() || `${productName || slug}: growth test`;
+    const body = lines.filter((line) => line !== titleLine).join('\n').trim();
+    const subreddit = (socialConfig.reddit && socialConfig.reddit.default_subreddit) || 'entrepreneur';
+    const result = await postToReddit(subreddit, title, body);
+    posts.push({
+      platform: 'reddit',
+      urls: result.url ? [result.url] : [],
+      errors: result.error ? [result.error] : []
+    });
+  } else if (chosenPlatform === 'linkedin' && socialConfig.linkedin && socialConfig.linkedin.access_token) {
+    const linkedInText = injectUtmLinks(draftSet.linkedin || '', landingUrl, 'linkedin', 'post', slug, section);
+    const articleUrl = landingUrl ? buildUtmUrl(landingUrl, 'linkedin', 'post', slug, section) : null;
+    const result = await postToLinkedIn(linkedInText, articleUrl);
+    posts.push({
+      platform: 'linkedin',
+      urls: result.url ? [result.url] : [],
+      errors: result.error ? [result.error] : []
+    });
+  } else {
+    return { published: false, reason: 'preferred_platform_unavailable', posts: [] };
+  }
+
+  const successCount = posts.reduce((sum, post) => sum + ((post.urls && post.urls.length) || 0), 0);
+  return {
+    published: successCount > 0,
+    reason: successCount > 0 ? null : 'publish_failed',
+    posts
+  };
 }
 
 module.exports = {
@@ -468,6 +606,12 @@ module.exports = {
   parseContentSchedule,
   getPostContent,
   checkAndPostSocial,
+  publishGrowthDraftSet,
   buildUtmUrl,
-  injectUtmLinks
+  injectUtmLinks,
+  getAllPendingDrafts,
+  postApprovedDraft,
+  editDraft,
+  dismissDraft,
+  loadDrafts
 };

@@ -88,6 +88,8 @@ function switchTab(tabId) {
   if (tabId === 'skills') loadSkillsPage();
   if (tabId === 'distribution') loadDistributionPage();
   if (tabId === 'feedback') loadFeedbackPage();
+  if (tabId === 'drafts') loadDraftsPage();
+  if (tabId === 'funnel') loadFunnelPage();
 }
 
 function openProduct(date) {
@@ -983,6 +985,14 @@ async function loadProductDetail(date) {
     const iterationImpact = day.iterate && day.iterate.kpiImpact ? day.iterate.kpiImpact : null;
     const iterationThemeHistory = day.iterate && Array.isArray(day.iterate.themeHistory) ? day.iterate.themeHistory.slice(-5) : [];
     const usage = (companyPriority && companyPriority.usage) || (companyProduct && companyProduct.usage) || day.usage || null;
+    const featureSignals = (companyPriority && companyPriority.featureSignals) || null;
+    const pricingRecommendation = (companyPriority && companyPriority.pricingRecommendation) || null;
+    const pricingHistory = (companyPriority && companyPriority.pricingHistory) || [];
+    const pricingImpact = (companyPriority && companyPriority.pricingImpact) || null;
+    const pricingImpactSignal = (companyPriority && companyPriority.pricingImpactSignal) || 0;
+    const briefPricing = (companyPriority && companyPriority.briefPricing) || null;
+    const pricingDraft = (companyProduct && companyProduct.pricingDraft) || (companyPriority && companyPriority.pricingDraft) || null;
+    const pricingTask = (companyPriority && companyPriority.pricingTask) || (companyProduct && companyProduct.pricingTask) || null;
     let actions = '';
     if (hasLanding) actions += `<a href="/${landingDir}/index.html" target="_blank" class="pd-btn secondary">Landing Page</a>`;
     if (hasProduct) actions += `<button class="pd-btn secondary" onclick="launchProduct('${buildDir}','${date}')">Launch Product</button>`;
@@ -1020,6 +1030,13 @@ async function loadProductDetail(date) {
         <div class="pd-theme-copy">${esc(iterationRecommendation)}</div>
         ${iterationStrategyNote ? `<div class="pd-theme-note">${esc(iterationStrategyNote)}</div>` : ''}
         ${renderCpUsageDropoff(usage, iterationTheme)}
+        ${renderCpFeatureDiagnosis(featureSignals)}
+        ${renderCpPricingHint(pricingRecommendation, briefPricing)}
+        ${['pricing_optimization', 'pricing_recovery'].includes(iterationTheme) ? renderCpPricingModeLine({ recommendation: pricingRecommendation }, pricingTask) : ''}
+        ${['pricing_optimization', 'pricing_recovery'].includes(iterationTheme) ? renderCpPricingHistory(pricingHistory, pricingRecommendation) : ''}
+        ${renderCpPricingPriorityImpact(pricingImpact, pricingImpactSignal)}
+        ${['pricing_optimization', 'pricing_recovery'].includes(iterationTheme) ? renderCpPricingDraft(pricingDraft) : ''}
+        ${usage ? `<div class="pd-theme-note">Feature Usage</div>${renderCpFeatureUsage(usage.featureUsage)}` : ''}
         ${renderCpThemeChecklist(iterationTheme)}
         ${renderCpKpiImpact(iterationImpact)}
         ${renderCpThemeHistory(iterationThemeHistory)}
@@ -1517,6 +1534,7 @@ function renderCompanyPanel(el, data) {
   const growthQueue = data.growthQueue || [];
   const growthExecution = data.growthExecution || {};
   const customerOpsQueue = data.customerOpsQueue || [];
+  const pricingIntelligence = data.pricingIntelligence || [];
   const recentEvents = data.recentEvents || [];
   el.innerHTML = `
     <div class="cp-page">
@@ -1532,6 +1550,7 @@ function renderCompanyPanel(el, data) {
       <div class="card"><div class="card-header"><span class="card-title">Iteration Priority</span></div>${renderCpIterationPriority(iterationPriority)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Growth Queue</span></div>${renderCpGrowthQueue(growthQueue, growthExecution)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Customer Ops Queue</span></div>${renderCpCustomerOps(customerOpsQueue)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Pricing Intelligence</span></div>${renderCpPricing(pricingIntelligence)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Recent Events</span></div>${renderCpRecentEvents(recentEvents)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Deployments</span></div>${renderCpDeploy(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Revenue & Pilots</span></div>${renderCpRevenue(data)}</div>
@@ -1596,6 +1615,7 @@ function renderCpGrowthQueue(items, execution) {
               <div class="cp-growth-cell">
                 <span class="cp-badge ${renderCpGrowthActionClass(item.action)}">${esc(String(item.action || 'test').replace(/_/g, ' '))}</span>
                 <div class="cp-strategy-note">priority ${esc(String(item.priority || 0))}</div>
+                ${renderCpGrowthSwitch(item)}
               </div>
             </td>
             <td>${renderCpGrowthChannel(item)}</td>
@@ -1614,6 +1634,13 @@ function renderCpGrowthActionClass(action) {
   if (action === 'fix_funnel_first') return 'failed';
   if (action === 'pause') return 'pending';
   return 'waiting';
+}
+
+function renderCpGrowthSwitch(item) {
+  if (!item || !item.switchedFrom || item.switchedFrom === item.action) return '';
+  const fromLabel = String(item.switchedFrom || '').replace(/_/g, ' ');
+  const toLabel = String(item.action || '').replace(/_/g, ' ');
+  return `<div class="cp-theme-switch"><span class="cp-badge waiting">playbook switched</span><span>${esc(fromLabel)} -> ${esc(toLabel)}</span></div>`;
 }
 
 function renderCpGrowthChannel(item) {
@@ -1646,11 +1673,38 @@ function renderCpGrowthRecommendation(item) {
     <div class="cp-recommendation">
       <strong class="cp-recommendation-lead">${esc(item.recommendation || '')}</strong>
       <div class="cp-strategy-note">${esc((item.reasons || []).join(' | '))}</div>
+      ${item.strategyNote ? `<div class="cp-strategy-note">${esc(item.strategyNote)}</div>` : ''}
+      ${renderCpGrowthHistory(item.history)}
+      ${renderCpThemeKpis(item.kpis)}
+      ${renderCpGrowthLatestOutcome(item.latestOutcome)}
       ${renderCpGrowthOutcome(item)}
       ${hooks.length ? `<div class="cp-growth-notes"><strong>Hooks:</strong> ${esc(hooks.join(' | '))}</div>` : ''}
       ${angles.length ? `<div class="cp-growth-notes"><strong>Angles:</strong> ${esc(angles.join(' | '))}</div>` : ''}
     </div>
   `;
+}
+
+function renderCpGrowthHistory(history) {
+  if (!Array.isArray(history) || !history.length) return '';
+  return `
+    <div class="cp-theme-history compact">
+      ${history.map((entry) => {
+        const label = String(entry.action || 'growth').replace(/_/g, ' ');
+        const switchText = entry.switchedFrom ? ` from ${String(entry.switchedFrom).replace(/_/g, ' ')}` : '';
+        return `<span title="${esc(label + switchText)}">${esc(label)}</span>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderCpGrowthLatestOutcome(outcome) {
+  if (!outcome) return '';
+  const parts = [];
+  if (outcome.mode) parts.push(`last mode: ${outcome.mode}`);
+  if (outcome.published) parts.push('last publish succeeded');
+  else if (outcome.publishReason) parts.push(`last publish: ${outcome.publishReason.replace(/_/g, ' ')}`);
+  if (!parts.length) return '';
+  return `<div class="cp-theme-kpis">${parts.map((part) => `<span>${esc(part)}</span>`).join('')}</div>`;
 }
 
 function renderCpGrowthStatus(item) {
@@ -1688,6 +1742,14 @@ function renderCpGrowthOutcome(item) {
   const task = item && item.task ? item.task : null;
   if (!task) return '';
   const parts = [];
+  const publishResult = task.executionResult && task.executionResult.publishResult ? task.executionResult.publishResult : null;
+  if (publishResult && publishResult.published) {
+    parts.push('published live');
+    const urls = (publishResult.posts || []).flatMap((post) => post.urls || []);
+    urls.slice(0, 3).forEach((url) => parts.push(url));
+  } else if (publishResult && publishResult.reason) {
+    parts.push(`publish: ${publishResult.reason.replace(/_/g, ' ')}`);
+  }
   if (task.executionResult && task.executionResult.mode) parts.push(`mode: ${task.executionResult.mode}`);
   if (task.resultSummary) parts.push(task.resultSummary);
   if (task.nextStep) parts.push(`next: ${task.nextStep}`);
@@ -1799,7 +1861,7 @@ function renderCpUsage(products) {
   return `
     <div class="cp-table-wrap">
       <table class="cp-table">
-        <thead><tr><th>Product</th><th>Auth Funnel</th><th>Activation</th><th>Repeat</th><th>Paid</th><th>Signals</th></tr></thead>
+        <thead><tr><th>Product</th><th>Auth Funnel</th><th>Activation</th><th>Repeat</th><th>Paid</th><th>Top Features</th><th>Signals</th></tr></thead>
         <tbody>${products.map(product => {
           const usage = product.usage || {};
           return `
@@ -1809,11 +1871,34 @@ function renderCpUsage(products) {
               <td>${renderCpScoreBar(usage.activationRate || 0, 100)}</td>
               <td>${renderCpScoreBar(usage.repeatRate || 0, 100)}</td>
               <td>${renderCpScoreBar(usage.paidRate || 0, 100)}</td>
+              <td>${renderCpFeatureUsage(usage.featureUsage)}</td>
               <td><div class="cp-signals"><span>${usage.activated || 0} activated</span><span>${usage.repeatUsers || 0} repeat</span><span>${usage.checkoutStarts || 0} checkout</span><span>${usage.paidUsers || 0} paid</span></div></td>
             </tr>
           `;
         }).join('')}</tbody>
       </table>
+    </div>
+  `;
+}
+
+function renderCpFeatureUsage(featureUsage) {
+  const features = featureUsage && Array.isArray(featureUsage.topFeatures) ? featureUsage.topFeatures.slice(0, 3) : [];
+  const workflows = featureUsage && Array.isArray(featureUsage.topWorkflows) ? featureUsage.topWorkflows.slice(0, 2) : [];
+  if (!features.length && !workflows.length) {
+    return '<span class="cp-badge pending">No feature telemetry yet</span>';
+  }
+
+  const featureHtml = features.map((item) =>
+    `<span><strong>${esc(String(item.completions || item.events || 0))}</strong> ${esc(item.label || item.key || 'Feature')}</span>`
+  ).join('');
+  const workflowHtml = workflows.map((item) =>
+    `<span><strong>${esc(String(item.users || 0))}</strong> ${esc(item.label || item.key || 'Workflow')}</span>`
+  ).join('');
+
+  return `
+    <div class="cp-feature-usage">
+      ${featureHtml ? `<div class="cp-theme-kpis">${featureHtml}</div>` : ''}
+      ${workflowHtml ? `<div class="cp-signals">${workflowHtml}</div>` : ''}
     </div>
   `;
 }
@@ -1857,13 +1942,226 @@ function renderCpCustomerOps(items) {
             <td><div class="cp-signals"><span>${esc(item.title)}</span><span>${item.count || 0} affected</span><span>${renderCpRecipientHint(item)}</span></div></td>
             <td><span class="cp-badge waiting">${esc(String(item.audience || '').replace(/_/g, ' '))}</span></td>
             <td>${renderCpCustomerOpsStatus(item)}</td>
-            <td><div class="cp-strategy-note">${esc(item.reason)}</div>${renderCpCustomerOpsOutcome(item)}</td>
+            <td><div class="cp-strategy-note">${esc(item.reason)}</div>${item.strategyNote ? `<div class="cp-strategy-note">${esc(item.strategyNote)}</div>` : ''}${renderCpCustomerOpsSwitch(item)}${renderCpCustomerOpsHistory(item)}${renderCpThemeKpis(item.kpis)}${renderCpCustomerOpsOutcome(item)}</td>
             <td>${renderCpLifecycleDraft(item)}</td>
           </tr>
         `).join('')}</tbody>
       </table>
     </div>
   `;
+}
+
+function renderCpPricing(items) {
+  if (!items.length) {
+    return '<div style="padding:16px"><div class="cp-empty">No pricing recommendations yet.</div></div>';
+  }
+
+  return `
+    <div class="cp-table-wrap">
+      <table class="cp-table">
+        <thead><tr><th>Product</th><th>Current</th><th>Research Range</th><th>Recommendation</th><th>Reasoning</th></tr></thead>
+        <tbody>${items.map((item) => {
+          const rec = item.recommendation || {};
+          const range = item.briefPricing && item.briefPricing.range
+            ? `$${item.briefPricing.range.low}-${item.briefPricing.range.high}`
+            : 'n/a';
+          const current = rec.currentPrice ? `$${rec.currentPrice}/mo` : 'not set';
+          const target = rec.targetPrice ? `$${rec.targetPrice}/mo` : 'review';
+          const badgeCls = ['raise', 'test_raise'].includes(rec.band)
+            ? 'running'
+            : (['review_down', 'set_initial'].includes(rec.band) ? 'waiting' : 'complete');
+          const impact = item.impact || null;
+          const kpis = item.kpis || [];
+          const draft = item.pricingDraft || null;
+          const actionPayload = encodeURIComponent(JSON.stringify({
+            date: item.date,
+            slug: item.slug,
+            productName: item.name,
+            band: rec.band,
+            targetPrice: rec.targetPrice,
+            currentPrice: rec.currentPrice || null,
+            mode: rec.mode || 'metadata_only',
+            confidence: rec.confidence,
+            reasons: rec.reasons || [],
+            strategyNote: rec.strategyNote || '',
+            switchedFrom: rec.switchedFrom || null,
+            draft
+          }));
+          return `
+            <tr>
+              <td><a class="cp-link" onclick="openProduct('${item.date}')">${esc(item.name)}</a></td>
+              <td>${esc(current)}</td>
+              <td>${esc(range)}</td>
+              <td>
+                <div class="cp-signals">
+                  <span class="cp-badge ${badgeCls}">${esc(String(rec.band || 'hold').replace(/_/g, ' '))}</span>
+                  ${rec.switchedFrom ? `<span class="cp-badge pending">switched from ${esc(String(rec.switchedFrom).replace(/_/g, ' '))}</span>` : ''}
+                  <span>${esc(target)}</span>
+                  <span>${esc(String(rec.mode || 'metadata_only').replace(/_/g, ' '))}</span>
+                  <span>${esc(rec.confidence || 'low')} confidence</span>
+                </div>
+                ${renderCpPricingStatus(item, actionPayload)}
+              </td>
+              <td>
+                <div class="cp-signals">${(rec.reasons || []).slice(0, 3).map((reason) => `<span>${esc(reason)}</span>`).join('')}</div>
+                ${rec.strategyNote ? `<div class="cp-strategy-note">${esc(rec.strategyNote)}</div>` : ''}
+                ${renderCpThemeKpis(kpis)}
+                ${renderCpPricingDraft(draft)}
+                ${renderCpPricingHistory(item.history, rec)}
+                ${renderCpPricingImpact(impact)}
+              </td>
+            </tr>
+          `;
+        }).join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderCpPricingImpact(impact) {
+  if (!impact) return '';
+  return `<div class="cp-customer-ops-outcome">${(impact.highlights || []).slice(0, 3).map((item) => `<div>${esc(item)}</div>`).join('')}</div>`;
+}
+
+function renderCpPricingDraft(draft) {
+  if (!draft) return '';
+  return `
+    <div class="cp-recommendation">
+      <strong class="cp-recommendation-lead">${esc(draft.title || 'Pricing brief')}</strong>
+      <div class="cp-strategy-note">${esc(draft.summary || '')}</div>
+      <details class="cp-draft-body">
+        <summary>View pricing brief</summary>
+        <pre>${esc(draft.body || '')}</pre>
+      </details>
+    </div>
+  `;
+}
+
+function renderCpPricingHistory(history, recommendation) {
+  const hasHistory = Array.isArray(history) && history.length;
+  const hasRecommendation = recommendation && (recommendation.band || recommendation.strategyNote);
+  if (!hasHistory && !hasRecommendation) return '';
+
+  const currentBand = recommendation && recommendation.band
+    ? String(recommendation.band).replace(/_/g, ' ')
+    : 'hold';
+  const currentSwitch = recommendation && recommendation.switchedFrom
+    ? ` from ${String(recommendation.switchedFrom).replace(/_/g, ' ')}`
+    : '';
+  const currentNote = recommendation && recommendation.strategyNote
+    ? recommendation.strategyNote
+    : '';
+
+  return `
+    <div class="cp-pricing-memory">
+      ${hasRecommendation ? `<div class="cp-strategy-note"><strong>Current playbook:</strong> ${esc(currentBand + currentSwitch)}${currentNote ? ` - ${esc(currentNote)}` : ''}</div>` : ''}
+      ${hasHistory ? `<div class="cp-theme-history compact">
+      ${history.map((entry) => {
+        const label = String(entry.band || 'hold').replace(/_/g, ' ');
+        const switchText = entry.switchedFrom ? ` from ${String(entry.switchedFrom).replace(/_/g, ' ')}` : '';
+        const note = entry.strategyNote ? `: ${entry.strategyNote}` : '';
+        return `<span title="${esc(label + switchText + note)}">${esc(label)}</span>`;
+      }).join('')}
+      </div>` : ''}
+      ${hasHistory ? `<div class="cp-pricing-trail">${history.slice(-3).reverse().map((entry) => {
+        const label = String(entry.band || 'hold').replace(/_/g, ' ');
+        const switchText = entry.switchedFrom ? ` from ${String(entry.switchedFrom).replace(/_/g, ' ')}` : '';
+        const target = entry.targetPrice ? ` -> $${entry.targetPrice}/mo` : '';
+        const note = entry.strategyNote || '';
+        return `<div><strong>${esc(label + switchText)}</strong>${esc(target)}${note ? ` - ${esc(note)}` : ''}</div>`;
+      }).join('')}</div>` : ''}
+    </div>
+  `;
+}
+
+function renderCpPricingStatus(item, payload) {
+  const task = item && item.task ? item.task : { status: 'ready' };
+  const status = task.status || 'ready';
+  const cls = status === 'completed' ? 'complete' : ((status === 'queued' || status === 'processing') ? 'running' : 'pending');
+  const requiresApproval = item && item.recommendation && item.recommendation.mode === 'live_price_change_requires_approval';
+  const approvedLiveChange = !!(task && (task.approvedLiveChange || (task.action && task.action.approvedLiveChange)));
+  const modeLine = renderCpPricingModeLine(item, task);
+  return `
+    <div class="cp-customer-ops-status">
+      <span class="cp-badge ${cls}">${esc(status)}</span>
+      ${modeLine}
+      <div class="cp-signals">
+        ${status === 'ready' ? `<button class="cp-inline-btn" onclick="queuePricingAction('${payload}')">Queue</button>` : ''}
+        ${requiresApproval && !approvedLiveChange ? `<button class="cp-inline-btn" onclick="approveLivePricingAction('${payload}')">Approve Live Change</button>` : ''}
+        ${status === 'queued' ? `<button class="cp-inline-btn" onclick="completePricingAction('${payload}')">Complete</button>` : ''}
+      </div>
+      ${renderCpPricingTaskOutcome(task)}
+    </div>
+  `;
+}
+
+function renderCpPricingModeLine(item, task) {
+  const recommendation = item && item.recommendation ? item.recommendation : {};
+  const mode = String((task && task.mode) || (task && task.action && task.action.mode) || recommendation.mode || 'metadata_only').replace(/_/g, ' ');
+  const approvedLiveChange = !!(task && (task.approvedLiveChange || (task.action && task.action.approvedLiveChange)));
+  const applyResult = task && task.executionResult ? task.executionResult.applyResult : null;
+  const resultLabel = applyResult
+    ? (applyResult.applied ? 'applied' : `not applied: ${String(applyResult.reason || 'unknown').replace(/_/g, ' ')}`)
+    : (approvedLiveChange ? 'live approved' : (recommendation.mode === 'live_price_change_requires_approval' ? 'awaiting approval' : 'pending result'));
+  const badgeClass = applyResult
+    ? (applyResult.applied ? 'complete' : 'pending')
+    : (approvedLiveChange ? 'running' : 'pending');
+  return `
+    <div class="cp-theme-kpis">
+      <span><strong>mode</strong> ${esc(mode)}</span>
+      <span><span class="cp-badge ${badgeClass}">${esc(resultLabel)}</span></span>
+    </div>
+  `;
+}
+
+function renderCpPricingTaskOutcome(task) {
+  if (!task || !task.resultSummary) return '';
+  const parts = [task.resultSummary];
+  if (task.nextStep) parts.push(`next: ${task.nextStep}`);
+  const implementation = task.implementation || null;
+  const draft = implementation && implementation.draft ? implementation.draft : null;
+  const checklist = implementation && Array.isArray(implementation.checklist) ? implementation.checklist : [];
+  return `
+    <div class="cp-customer-ops-outcome">
+      ${parts.map((part) => `<div>${esc(part)}</div>`).join('')}
+      ${draft ? `
+        <div class="cp-recommendation" style="margin-top:8px">
+          <strong class="cp-recommendation-lead">${esc(draft.title || 'Pricing execution brief')}</strong>
+          <div class="cp-strategy-note">${esc(draft.summary || '')}</div>
+          <details class="cp-draft-body">
+            <summary>View processed pricing brief</summary>
+            <pre>${esc(draft.body || '')}</pre>
+          </details>
+        </div>
+      ` : ''}
+      ${checklist.length ? `<div class="cp-theme-checklist compact">${checklist.map((item) => `<span>${esc(item)}</span>`).join('')}</div>` : ''}
+    </div>
+  `;
+}
+
+async function queuePricingAction(payload) {
+  await postPricingAction('/api/company/pricing/queue', payload);
+}
+
+async function completePricingAction(payload) {
+  await postPricingAction('/api/company/pricing/complete', payload);
+}
+
+async function approveLivePricingAction(payload) {
+  await postPricingAction('/api/company/pricing/approve-live', payload);
+}
+
+async function postPricingAction(url, payload) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: decodeURIComponent(payload)
+  });
+  if (!res.ok) {
+    throw new Error(`Pricing action failed: ${res.status}`);
+  }
+  companyHash = '';
+  await loadCompanyPanel(true);
 }
 
 function renderCpRecipientHint(item) {
@@ -1877,6 +2175,27 @@ function renderCpRecipientHint(item) {
     return 'missing product context';
   }
   return 'recipient resolution pending';
+}
+
+function renderCpCustomerOpsSwitch(item) {
+  if (!item || !item.themeSwitchedFrom || item.themeSwitchedFrom === item.type) return '';
+  const fromLabel = String(item.themeSwitchedFrom || '').replace(/_/g, ' ');
+  const toLabel = String(item.type || '').replace(/_/g, ' ');
+  return `<div class="cp-theme-switch"><span class="cp-badge waiting">playbook switched</span><span>${esc(fromLabel)} -> ${esc(toLabel)}</span></div>`;
+}
+
+function renderCpCustomerOpsHistory(item) {
+  const history = item && Array.isArray(item.history) ? item.history : [];
+  if (!history.length) return '';
+  return `
+    <div class="cp-theme-history compact">
+      ${history.map((entry) => {
+        const label = String(entry.type || 'customer_ops').replace(/_/g, ' ');
+        const switchText = entry.switchedFrom ? ` from ${String(entry.switchedFrom).replace(/_/g, ' ')}` : '';
+        return `<span title="${esc(label + switchText)}">${esc(label)}</span>`;
+      }).join('')}
+    </div>
+  `;
 }
 
 function renderCpLifecycleDraft(item) {
@@ -1935,6 +2254,9 @@ function renderCpCustomerOpsOutcome(item) {
   if (!task) return '';
 
   const parts = [];
+  if (item.outcome && Array.isArray(item.outcome.highlights) && item.outcome.highlights.length) {
+    parts.push(...item.outcome.highlights);
+  }
   if (task.delivery && task.delivery.mode) {
     parts.push(`delivery: ${task.delivery.mode}`);
   }
@@ -2105,6 +2427,11 @@ function renderCpIterationPriority(items) {
               <div class="cp-recommendation"><strong class="cp-recommendation-lead">Next move</strong>${esc(item.recommendation || 'Monitor and improve based on new signal.')}</div>
               ${item.strategyNote ? `<div class="cp-strategy-note">${esc(item.strategyNote)}</div>` : ''}
               ${renderCpUsageDropoff(item.usage, item.actionClass)}
+              ${renderCpFeatureDiagnosis(item.featureSignals)}
+              ${renderCpPricingHint(item.pricingRecommendation, item.briefPricing)}
+              ${['pricing_optimization', 'pricing_recovery'].includes(item.actionClass) ? renderCpPricingHistory(item.pricingHistory, item.pricingRecommendation) : ''}
+              ${renderCpPricingPriorityImpact(item.pricingImpact, item.pricingImpactSignal)}
+              ${renderCpLifecycleOpsImpact(item.lifecycleOpsImpact)}
               ${renderCpThemeChecklist(item.actionClass, true)}
               ${renderCpThemeKpis(item.kpis)}
               ${renderCpKpiImpact(item.kpiImpact, true)}
@@ -2119,9 +2446,9 @@ function renderCpIterationPriority(items) {
 
 function renderCpActionClass(actionClass) {
   const label = String(actionClass || 'core_experience').replace(/_/g, ' ');
-  const cls = ['billing_recovery', 'retention_recovery', 'churn_prevention', 'revenue_protection'].includes(actionClass)
+  const cls = ['billing_recovery', 'retention_recovery', 'churn_prevention', 'revenue_protection', 'pricing_recovery'].includes(actionClass)
     ? 'failed'
-    : (['support_clearance', 'launch_readiness', 'distribution_scaling', 'scale_paid_traction', 'onboarding_conversion'].includes(actionClass)
+    : (['support_clearance', 'launch_readiness', 'distribution_scaling', 'scale_paid_traction', 'onboarding_conversion', 'pricing_optimization'].includes(actionClass)
       ? 'running'
       : 'pending');
   return `<span class="cp-badge ${cls}">${esc(label)}</span>`;
@@ -2150,6 +2477,58 @@ function renderCpUsageDropoff(usage, actionClass) {
   return `<div class="cp-usage-dropoff">${signals.map(item => `<span>${esc(item)}</span>`).join('')}</div>`;
 }
 
+function renderCpFeatureDiagnosis(featureSignals) {
+  if (!featureSignals) return '';
+  const signals = [];
+  if (featureSignals.completionGapFeature) {
+    const feature = featureSignals.completionGapFeature;
+    signals.push(`${feature.label} ${feature.starts || 0} starts -> ${feature.completions || 0} completions`);
+  }
+  if (featureSignals.failureHeavyFeature) {
+    const feature = featureSignals.failureHeavyFeature;
+    signals.push(`${feature.label} ${feature.failures || 0} failures`);
+  }
+  if (featureSignals.repeatDriver) {
+    const feature = featureSignals.repeatDriver;
+    signals.push(`${feature.label} driving repeat with ${feature.completions || 0} completions`);
+  }
+  if (!signals.length) return '';
+  return `<div class="cp-usage-dropoff">${signals.map(item => `<span>${esc(item)}</span>`).join('')}</div>`;
+}
+
+function renderCpPricingHint(pricingRecommendation, briefPricing) {
+  if (!pricingRecommendation || pricingRecommendation.band === 'hold') return '';
+  const range = briefPricing && briefPricing.range
+    ? `$${briefPricing.range.low}-${briefPricing.range.high}`
+    : 'researched range';
+  const target = pricingRecommendation.targetPrice ? `$${pricingRecommendation.targetPrice}/mo` : range;
+  const label = String(pricingRecommendation.band || 'hold').replace(/_/g, ' ');
+  return `
+    <div class="cp-usage-dropoff">
+      <span>pricing ${esc(label)}</span>
+      <span>target ${esc(target)}</span>
+      <span>${esc(pricingRecommendation.confidence || 'low')} confidence</span>
+    </div>
+  `;
+}
+
+function renderCpPricingPriorityImpact(pricingImpact, pricingImpactSignal) {
+  if (!pricingImpact || !pricingImpact.latest) return '';
+  const highlights = Array.isArray(pricingImpact.highlights) ? pricingImpact.highlights.slice(0, 2) : [];
+  const badgeClass = pricingImpactSignal > 0 ? 'complete' : (pricingImpactSignal < 0 ? 'failed' : 'pending');
+  const badgeLabel = pricingImpactSignal > 0
+    ? 'pricing improving'
+    : (pricingImpactSignal < 0 ? 'pricing hurting conversion' : 'pricing flat');
+  return `
+    <div class="cp-kpi-impact compact">
+      <div class="cp-theme-kpis">
+        <span><span class="cp-badge ${badgeClass}">${esc(badgeLabel)}</span></span>
+        ${highlights.map((item) => `<span>${esc(item)}</span>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
 function renderCpThemeHistory(history, compact = false) {
   if (!Array.isArray(history) || !history.length) return '';
   const cls = compact ? 'cp-theme-history compact' : 'cp-theme-history';
@@ -2172,6 +2551,8 @@ function getThemeChecklist(actionClass) {
     revenue_protection: ['Fix paid-user bugs first', 'Protect premium workflows', 'Avoid unrelated feature expansion'],
     retention_support: ['Reduce repeated support questions', 'Improve empty/error states', 'Smooth customer experience'],
     scale_paid_traction: ['Improve paid conversion', 'Strengthen retention', 'Scale the best channel carefully'],
+    pricing_optimization: ['Test stronger pricing carefully', 'Improve plan packaging and value framing', 'Protect conversion while raising revenue'],
+    pricing_recovery: ['Reduce offer friction', 'Clarify pricing and plan fit', 'Repair conversion before another price increase'],
     bug_fixing: ['Fix visible bugs first', 'Stabilize core workflows', 'Defer polish-only work'],
     support_clearance: ['Answer recurring confusion in-product', 'Add clearer guidance', 'Reduce manual support load'],
     launch_readiness: ['Finish deploy blockers', 'Verify monetization path', 'Improve trust/onboarding basics'],
@@ -2208,6 +2589,31 @@ function renderCpKpiImpact(kpiImpact, compact = false) {
       <div class="cp-recommendation-lead">Measured Impact</div>
       ${highlights.length ? `<div class="cp-theme-kpis">${highlights.map(item => `<span><strong>+</strong> ${esc(item)}</span>`).join('')}</div>` : ''}
       ${deltaEntries.length ? `<div class="cp-signals">${deltaEntries.map(([key, value]) => `<span>${esc(formatImpactKey(key))}: ${esc(formatImpactDelta(value))}</span>`).join('')}</div>` : ''}
+    </div>
+  `;
+}
+
+function renderCpLifecycleOpsImpact(impact) {
+  if (!impact) return '';
+  const metricLabel = String(impact.targetMetric || 'metric').replace(/([A-Z])/g, ' $1').toLowerCase();
+  const stateLabel = impact.improved
+    ? 'lifecycle improving'
+    : (impact.stalled ? 'lifecycle flat' : 'lifecycle slipping');
+  const badgeClass = impact.improved ? 'complete' : (impact.stalled ? 'pending' : 'failed');
+  const deltaLabel = `${impact.before} -> ${impact.after}`;
+  const summary = impact.improved
+    ? `Customer ops improved ${metricLabel}.`
+    : (impact.stalled
+      ? `Customer ops has not moved ${metricLabel} yet.`
+      : `Customer ops did not improve ${metricLabel}.`);
+
+  return `
+    <div class="cp-kpi-impact compact">
+      <div class="cp-theme-kpis">
+        <span><strong>${esc(deltaLabel)}</strong> ${esc(metricLabel)}</span>
+        <span><span class="cp-badge ${badgeClass}">${esc(stateLabel)}</span></span>
+      </div>
+      <div class="cp-strategy-note">${esc(summary)}</div>
     </div>
   `;
 }
@@ -2369,6 +2775,191 @@ async function loadFeedbackPage() {
     el.innerHTML = '<div class="card"><p class="muted">Failed to load feedback: ' + err.message + '</p></div>';
   }
 }
+
+// ================================================================
+// PRODUCT FUNNEL
+// ================================================================
+
+async function loadFunnelPage() {
+  var container = document.getElementById('funnelContainer');
+  if (!container) return;
+  try {
+    var res = await fetch('/api/funnel/summary');
+    var data = await res.json();
+    var stages = data.stages || {};
+    var counts = data.counts || {};
+
+    var stageOrder = ['validate', 'build', 'deploy', 'iterate', 'graveyard'];
+    var stageColors = { validate: '#3b82f6', build: '#f59e0b', deploy: '#8b5cf6', iterate: '#22c55e', graveyard: '#666' };
+    var stageLabels = { validate: 'Validating', build: 'Building', deploy: 'Deploying', iterate: 'Live', graveyard: 'Graveyard' };
+
+    var html = '<div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;">';
+    for (var si = 0; si < stageOrder.length; si++) {
+      var s = stageOrder[si];
+      html += '<div style="background:var(--bg-secondary,#1a1a2e);padding:12px 20px;border-radius:8px;border-top:3px solid ' + stageColors[s] + ';min-width:100px;text-align:center;">';
+      html += '<div style="font-size:24px;font-weight:bold;color:' + stageColors[s] + ';">' + (counts[s] || 0) + '</div>';
+      html += '<div style="font-size:12px;color:var(--text-muted,#888);">' + stageLabels[s] + '</div>';
+      html += '</div>';
+    }
+    html += '<div style="background:var(--bg-secondary,#1a1a2e);padding:12px 20px;border-radius:8px;border-top:3px solid #ef4444;min-width:100px;text-align:center;">';
+    html += '<div style="font-size:24px;font-weight:bold;color:#ef4444;">' + data.activeDeploys + '/' + data.maxDeploys + '</div>';
+    html += '<div style="font-size:12px;color:var(--text-muted,#888);">Render Cap</div>';
+    html += '</div></div>';
+
+    // Render each stage as a section
+    for (var si2 = 0; si2 < stageOrder.length; si2++) {
+      var stage = stageOrder[si2];
+      var items = stages[stage] || [];
+      if (items.length === 0 && stage === 'graveyard') continue;
+
+      html += '<div class="card" style="margin-bottom:12px;">';
+      html += '<div class="card-header"><span class="card-title" style="color:' + stageColors[stage] + ';">' + stageLabels[stage] + ' (' + items.length + ')</span></div>';
+
+      if (items.length === 0) {
+        html += '<p class="muted" style="padding:12px;">No products in this stage</p>';
+      } else {
+        html += '<div style="padding:8px;">';
+        for (var ii = 0; ii < items.length; ii++) {
+          var item = items[ii];
+          html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--bg-tertiary,#0f0f23);">';
+          html += '<div>';
+          html += '<strong style="color:var(--text-primary,#e0e0e0);">' + esc(item.name) + '</strong>';
+          html += '<span style="color:var(--text-muted,#888);font-size:12px;margin-left:8px;">' + esc(item.key) + '</span>';
+          if (item.batchIndex > 0) html += '<span style="background:#3b82f6;color:#fff;padding:1px 6px;border-radius:4px;font-size:10px;margin-left:6px;">batch #' + (item.batchIndex + 1) + '</span>';
+          html += '</div>';
+          html += '<div style="display:flex;align-items:center;gap:12px;">';
+          html += '<span style="color:var(--text-muted,#888);font-size:12px;">Score: ' + item.score + '/10</span>';
+          html += '<span style="color:var(--text-muted,#888);font-size:12px;">Demand: ' + item.demandScore + '/100</span>';
+          html += '<span style="color:var(--text-muted,#888);font-size:12px;">Signups: ' + item.signups + '</span>';
+          if (item.liveUrl) html += '<a href="' + esc(item.liveUrl) + '" target="_blank" style="color:#22c55e;font-size:12px;">Live</a>';
+          if (stage === 'validate') html += '<button class="btn btn-sm" style="background:#22c55e;color:#fff;border:none;padding:2px 8px;border-radius:4px;cursor:pointer;font-size:11px;" onclick="funnelPromote(\'' + item.key + '\')">Promote</button>';
+          if (stage !== 'graveyard') html += '<button class="btn btn-sm" style="background:#ef4444;color:#fff;border:none;padding:2px 8px;border-radius:4px;cursor:pointer;font-size:11px;" onclick="funnelCull(\'' + item.key + '\')">Cull</button>';
+          html += '</div></div>';
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+    }
+
+    container.innerHTML = html;
+  } catch (err) {
+    container.innerHTML = '<p class="muted" style="padding:16px;">Failed to load funnel: ' + err.message + '</p>';
+  }
+}
+
+async function funnelPromote(key) {
+  if (!confirm('Promote ' + key + ' to build stage?')) return;
+  try {
+    await fetch('/api/pipeline/' + key + '/promote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    loadFunnelPage();
+  } catch (e) { alert('Error: ' + e.message); }
+}
+
+async function funnelCull(key) {
+  if (!confirm('Cull ' + key + '? This will stop all processing.')) return;
+  try {
+    await fetch('/api/pipeline/' + key + '/cull', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"reason":"manual_cull"}' });
+    loadFunnelPage();
+  } catch (e) { alert('Error: ' + e.message); }
+}
+
+// ================================================================
+// SOCIAL DRAFTS
+// ================================================================
+
+async function loadDraftsPage() {
+  const container = document.getElementById('draftsContainer');
+  if (!container) return;
+  try {
+    const res = await fetch('/api/social/drafts');
+    const data = await res.json();
+    const drafts = data.drafts || [];
+
+    const badge = document.getElementById('draftBadge');
+    if (badge) {
+      if (drafts.length > 0) { badge.textContent = drafts.length; badge.style.display = 'inline'; }
+      else { badge.style.display = 'none'; }
+    }
+
+    const postAllBtn = document.getElementById('postAllBtn');
+    if (postAllBtn) postAllBtn.style.display = drafts.length > 0 ? 'inline-block' : 'none';
+
+    if (drafts.length === 0) {
+      container.innerHTML = '<p class="muted" style="padding:16px">No pending drafts. Drafts appear here when the content pipeline generates social posts.</p>';
+      return;
+    }
+
+    const pIcons = { twitter: 'X', reddit: 'R', linkedin: 'in', hackernews: 'HN' };
+    const pColors = { twitter: '#1da1f2', reddit: '#ff4500', linkedin: '#0077b5', hackernews: '#ff6600' };
+
+    container.innerHTML = drafts.map(d => {
+      const preview = Array.isArray(d.content)
+        ? d.content[0].substring(0, 140)
+        : (typeof d.content === 'string' ? d.content.substring(0, 140) : (d.content.title || '').substring(0, 140));
+      const full = Array.isArray(d.content)
+        ? d.content.map((t, i) => (i + 1) + '. ' + t).join('\n\n')
+        : (typeof d.content === 'string' ? d.content : 'Title: ' + (d.content.title || '') + '\nSubreddit: r/' + (d.content.subreddit || '') + '\n\n' + (d.content.body || ''));
+      const col = pColors[d.platform] || '#666';
+
+      return '<div class="draft-card" id="draft-' + d.id + '" style="border-left:3px solid ' + col + ';padding:12px;margin:8px 0;background:var(--bg-secondary,#1a1a2e);border-radius:6px;">'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">'
+        + '<div><span style="background:' + col + ';color:#fff;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:bold;margin-right:8px;">' + (pIcons[d.platform] || d.platform) + '</span>'
+        + '<span style="color:var(--text-muted,#888);font-size:12px;">' + esc(d.productName || d.slug) + ' &middot; ' + esc(d.type) + '</span></div>'
+        + '<span style="color:var(--text-muted,#888);font-size:11px;">' + new Date(d.createdAt).toLocaleDateString() + '</span></div>'
+        + '<div style="margin-bottom:10px;color:var(--text-primary,#e0e0e0);font-size:13px;line-height:1.5;">' + esc(preview) + (preview.length >= 140 ? '...' : '') + '</div>'
+        + '<details style="margin-bottom:10px;"><summary style="cursor:pointer;color:var(--text-muted,#888);font-size:12px;">View full content</summary>'
+        + '<pre style="white-space:pre-wrap;font-size:12px;padding:8px;background:var(--bg-tertiary,#0f0f23);border-radius:4px;margin-top:6px;max-height:300px;overflow-y:auto;">' + esc(full) + '</pre></details>'
+        + '<div style="display:flex;gap:8px;">'
+        + '<button class="btn btn-sm" style="background:#22c55e;color:#fff;border:none;padding:4px 12px;border-radius:4px;cursor:pointer;" onclick="approveDraft(\'' + d.id + '\')">Post Now</button>'
+        + '<button class="btn btn-sm" style="background:#666;color:#fff;border:none;padding:4px 12px;border-radius:4px;cursor:pointer;" onclick="dismissDraft(\'' + d.id + '\')">Skip</button>'
+        + '</div></div>';
+    }).join('');
+  } catch (err) {
+    container.innerHTML = '<p class="muted" style="padding:16px">Failed to load drafts: ' + err.message + '</p>';
+  }
+}
+
+async function approveDraft(id) {
+  var card = document.getElementById('draft-' + id);
+  if (card) card.style.opacity = '0.5';
+  try {
+    var res = await fetch('/api/social/drafts/' + id + '/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    var result = await res.json();
+    if (result.ok) {
+      if (card) { card.style.borderLeftColor = '#22c55e'; card.innerHTML = '<div style="padding:12px;color:#22c55e;">Posted! ' + (result.urls || []).join(', ') + '</div>'; }
+    } else {
+      alert('Post failed: ' + (result.error || 'Unknown error'));
+      if (card) card.style.opacity = '1';
+    }
+  } catch (e) { alert('Error: ' + e.message); if (card) card.style.opacity = '1'; }
+}
+
+async function dismissDraft(id) {
+  try {
+    await fetch('/api/social/drafts/' + id + '/dismiss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    loadDraftsPage();
+  } catch (e) { alert('Error: ' + e.message); }
+}
+
+async function postAllDrafts() {
+  if (!confirm('Post all pending drafts to their platforms?')) return;
+  try {
+    var res = await fetch('/api/social/drafts/approve-all', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    var result = await res.json();
+    alert('Posted ' + result.posted + ' of ' + result.total + ' drafts.');
+    loadDraftsPage();
+  } catch (e) { alert('Error: ' + e.message); }
+}
+
+// Poll for new drafts (badge update)
+setInterval(async function() {
+  try {
+    var res = await fetch('/api/social/drafts');
+    var data = await res.json();
+    var badge = document.getElementById('draftBadge');
+    if (badge) { var c = (data.drafts || []).length; if (c > 0) { badge.textContent = c; badge.style.display = 'inline'; } else { badge.style.display = 'none'; } }
+  } catch (e) { /* ignore */ }
+}, 60000);
 
 // ===== INIT =====
 document.addEventListener('DOMContentLoaded', () => {

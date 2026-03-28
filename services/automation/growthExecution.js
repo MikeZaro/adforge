@@ -2,6 +2,7 @@ const path = require('path');
 const fs = require('fs');
 const { BASE_DIR, CONFIG_DIR } = require('../../shared/config');
 const { readJsonSafe, ensureDir, writeJson } = require('../../shared/fsUtils');
+const { publishGrowthDraftSet } = require('../pipeline/social');
 
 const DRAFTS_DIR = process.env.MAMBA_GROWTH_DRAFTS_DIR || path.join(BASE_DIR, 'automation', 'growth-drafts');
 const CONFIG_PATH = process.env.MAMBA_GROWTH_CONFIG_FILE || path.join(CONFIG_DIR, 'growth-config.json');
@@ -200,12 +201,38 @@ async function executeGrowthTask(task) {
         nextStep: 'Enable autopublish explicitly or use draft mode.'
       };
     }
+    ensureDir(DRAFTS_DIR);
+    const draftSet = buildPlatformDrafts(action);
+    const baseName = sanitizeName(task.id);
+    const metaPath = path.join(DRAFTS_DIR, `${baseName}.meta.json`);
+    writeJson(metaPath, {
+      id: task.id,
+      createdAt: new Date().toISOString(),
+      mode: 'publish_if_enabled',
+      slug: action.slug || null,
+      productName: action.productName || null,
+      preferredPlatform: draftSet.preferredPlatform
+    });
+
+    const publishResult = await publishGrowthDraftSet({
+      slug: action.slug || null,
+      productName: action.productName || null,
+      landingUrl: action.landingUrl || null,
+      draftSet,
+      sectionId: `growth-${baseName}`
+    });
 
     return {
       mode: 'publish_if_enabled',
-      executed: false,
-      summary: 'Growth publish mode is configured, but live posting integration for queued growth tasks is not wired yet.',
-      nextStep: 'Connect this queue to the posting scheduler or keep using draft mode.'
+      executed: !!publishResult.published,
+      publishResult,
+      metaPath,
+      summary: publishResult.published
+        ? 'Published the queued growth draft through the existing social posting pipeline.'
+        : `Publish mode ran but did not post live (${publishResult.reason || 'unknown reason'}).`,
+      nextStep: publishResult.published
+        ? 'Monitor engagement and conversion from the published growth post.'
+        : 'Review the publish result, platform availability, and social config before retrying.'
     };
   }
 

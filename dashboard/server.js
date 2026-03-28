@@ -51,6 +51,7 @@ const distributionRoutes = require('./routes/distribution');
 const companyRoutes = require('./routes/company');
 const supportRoutes = require('./routes/support');
 const abtestRoutes = require('./routes/abtest');
+const socialRoutes = require('./routes/social');
 
 // Init routes that need service dependencies
 const services = {
@@ -81,6 +82,7 @@ app.use(distributionRoutes);
 app.use(companyRoutes);
 app.use(supportRoutes);
 app.use(abtestRoutes);
+app.use(socialRoutes);
 
 // Serve widget/telemetry scripts for cross-origin loading by deployed products
 app.use('/static', (req, res, next) => {

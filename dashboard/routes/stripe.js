@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { BASE_DIR } = require('../../shared/config');
 const { loadPipelineState, savePipelineState } = require('../../services/pipeline/pipelineState');
+const { appendPricingHistory } = require('../../services/pricing/pricingIntelligence');
 const router = express.Router();
 
 let stripeService = null;
@@ -20,9 +21,11 @@ function writeBillingArtifactsForSlug(slug, billingMeta) {
 
   if (!matches.length) return;
   const [date, dayState] = matches[0];
+  const priorBilling = dayState.billing || {};
   dayState.billing = {
-    ...(dayState.billing || {}),
+    ...priorBilling,
     ...billingMeta,
+    pricingHistory: appendPricingHistory(priorBilling, billingMeta),
     updatedAt: new Date().toISOString()
   };
   savePipelineState(state);
@@ -66,9 +69,11 @@ async function syncBillingStateForSlug(slug, patch = {}) {
   if (!match) return null;
 
   const [date, dayState] = match;
+  const priorBilling = dayState.billing || {};
   dayState.billing = {
-    ...(dayState.billing || {}),
+    ...priorBilling,
     ...patch,
+    pricingHistory: appendPricingHistory(priorBilling, patch),
     slug,
     updatedAt: new Date().toISOString()
   };

@@ -2,6 +2,10 @@
 // Handles signup, login, token management, and payment prompts
 
 const AUTH_BASE = window.ADFORGE_PROXY_URL || '';
+const AF_PRODUCT_ANALYTICS = {
+  feature: '__AF_AUTH_FEATURE__',
+  workflow: '__AF_ONBOARDING_FLOW__'
+};
 
 class AdForgeAuth {
   constructor() {
@@ -20,6 +24,16 @@ class AdForgeAuth {
     if (this.token) this.checkAuth();
   }
 
+  getBillingState() {
+    const status = String((this.user && this.user.subscriptionStatus) || '').toLowerCase();
+    if (!this.user) return { key: 'guest', label: 'Guest', cta: 'signup' };
+    if (status === 'active' || status === 'trialing') return { key: 'paid', label: status === 'trialing' ? 'Trialing' : 'Paid', cta: 'manage' };
+    if (status === 'past_due' || status === 'unpaid') return { key: 'past_due', label: 'Payment Issue', cta: 'recover' };
+    if (status === 'canceled' || status === 'incomplete_expired') return { key: 'canceled', label: 'Canceled', cta: 'reactivate' };
+    if (this.user.hasPaymentMethod) return { key: 'metered', label: 'Card On File', cta: 'manage' };
+    return { key: 'free', label: 'Free Plan', cta: 'upgrade' };
+  }
+
   _track(event, properties = {}) {
     fetch('/api/analytics/track', {
       method: 'POST',
@@ -30,6 +44,8 @@ class AdForgeAuth {
           stage: 'auth',
           path: window.location.pathname,
           anonymousLeadId: this.anonymousLeadId,
+          feature: properties.feature || AF_PRODUCT_ANALYTICS.feature,
+          workflow: properties.workflow || AF_PRODUCT_ANALYTICS.workflow,
           ...properties
         }
       })
@@ -306,6 +322,16 @@ class AdForgeAuth {
     }
   }
 
+  handleUpgradeIntent(source = 'unknown') {
+    const state = this.getBillingState();
+    this._track('upgrade_intent', { source, state: state.key });
+    if (!this.user) {
+      this.showModal();
+      return;
+    }
+    this._startCheckout();
+  }
+
   _updateUI() {
     // Update any auth-aware elements on the page
     const authBtns = document.querySelectorAll('[data-auth-action]');
@@ -318,6 +344,18 @@ class AdForgeAuth {
         btn.onclick = () => this.showModal();
       }
     });
+
+    const pill = document.getElementById('billing-status-pill');
+    if (pill) {
+      const state = this.getBillingState();
+      if (state.key === 'guest') {
+        pill.style.display = 'none';
+      } else {
+        pill.style.display = 'inline-flex';
+        pill.textContent = state.label;
+        pill.className = `billing-status-pill ${state.key === 'paid' ? 'is-paid' : state.key === 'past_due' ? 'is-risk' : state.key === 'canceled' ? 'is-canceled' : 'is-free'}`;
+      }
+    }
   }
 }
 

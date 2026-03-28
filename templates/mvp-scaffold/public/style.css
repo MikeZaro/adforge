@@ -30,6 +30,11 @@ body {
   border-bottom: 1px solid var(--border);
 }
 .nav-brand { font-weight: 700; font-size: 1.1em; color: var(--accent); }
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 
 .container { max-width: 800px; margin: 0 auto; padding: 32px 24px; }
 
@@ -74,6 +79,84 @@ body {
   font-weight: 700;
   color: var(--text-primary);
   white-space: nowrap;
+}
+.billing-state-note {
+  margin-top: 10px;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+.billing-status-pill {
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border: 1px solid var(--border);
+}
+.billing-status-pill.is-free {
+  background: rgba(99, 102, 241, 0.14);
+  color: #c7d2fe;
+}
+.billing-status-pill.is-paid {
+  background: rgba(34, 197, 94, 0.14);
+  color: #86efac;
+}
+.billing-status-pill.is-risk {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+}
+.billing-status-pill.is-canceled {
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+}
+
+.upgrade-nudge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 24px;
+  padding: 16px 18px;
+  border: 1px dashed rgba(99, 102, 241, 0.35);
+  border-radius: var(--radius);
+  background: rgba(22, 33, 62, 0.65);
+}
+.upgrade-nudge p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+}
+
+.workflow-guide-copy {
+  color: var(--text-secondary);
+  margin-bottom: 14px;
+}
+
+.workflow-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.workflow-guide-item {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(255,255,255,0.02);
+}
+
+.workflow-guide-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.workflow-guide-value {
+  font-family: 'SF Mono', 'Monaco', monospace;
+  font-size: 0.86rem;
+  color: var(--text-primary);
+  word-break: break-word;
 }
 
 .card {
@@ -197,7 +280,9 @@ textarea { resize: vertical; font-family: inherit; }
   .container { padding: 16px; }
   .hero h1 { font-size: 1.5em; }
   .card { padding: 16px; }
+  .nav-actions { flex-direction: column; align-items: stretch; }
   .billing-banner { flex-direction: column; align-items: flex-start; }
   .billing-actions { width: 100%; align-items: stretch; }
+  .upgrade-nudge { flex-direction: column; align-items: stretch; }
   .waitlist-banner form { flex-direction: column; }
 }

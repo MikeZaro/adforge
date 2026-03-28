@@ -63,7 +63,7 @@ Keep it focused. One capability per skill. Follow existing skill format.
 Go.`;
 
     if (spawnAgent) {
-      await spawnAgent(`skill-gen-${proposal.name}`, 'claude-sonnet-4-6', 600, skillGenTask, null);
+      await spawnAgent(`skill-gen-${proposal.name}`, 'claude-haiku-4-5', 600, skillGenTask, null);
     }
     console.log(`[skills] Generating approved skill: ${proposal.name}`);
 

@@ -53,4 +53,71 @@ async function deployToRender(name, repoDir, type) {
   }
 }
 
-module.exports = { deployToRender };
+/**
+ * Suspend a Render service (stops billing, can be resumed).
+ */
+async function suspendRenderService(serviceId) {
+  const emailConfig = getEmailConfig();
+  if (!emailConfig || !emailConfig.render_api_key) {
+    console.log('[render] No API key — cannot suspend');
+    return { ok: false, reason: 'no_api_key' };
+  }
+
+  const https = require('https');
+  return new Promise((resolve, reject) => {
+    const options = {
+      hostname: 'api.render.com',
+      path: `/v1/services/${serviceId}/suspend`,
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${emailConfig.render_api_key}`,
+        'Content-Type': 'application/json'
+      }
+    };
+    const req = https.request(options, (res) => {
+      let body = '';
+      res.on('data', d => body += d);
+      res.on('end', () => {
+        console.log(`[render] Suspend ${serviceId}: status ${res.statusCode}`);
+        resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode });
+      });
+    });
+    req.on('error', (e) => { console.error('[render] Suspend failed:', e.message); resolve({ ok: false, error: e.message }); });
+    req.end();
+  });
+}
+
+/**
+ * Delete a Render service permanently.
+ */
+async function deleteRenderService(serviceId) {
+  const emailConfig = getEmailConfig();
+  if (!emailConfig || !emailConfig.render_api_key) {
+    console.log('[render] No API key — cannot delete');
+    return { ok: false, reason: 'no_api_key' };
+  }
+
+  const https = require('https');
+  return new Promise((resolve, reject) => {
+    const options = {
+      hostname: 'api.render.com',
+      path: `/v1/services/${serviceId}`,
+      method: 'DELETE',
+      headers: {
+        'Authorization': `Bearer ${emailConfig.render_api_key}`
+      }
+    };
+    const req = https.request(options, (res) => {
+      let body = '';
+      res.on('data', d => body += d);
+      res.on('end', () => {
+        console.log(`[render] Delete ${serviceId}: status ${res.statusCode}`);
+        resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode });
+      });
+    });
+    req.on('error', (e) => { console.error('[render] Delete failed:', e.message); resolve({ ok: false, error: e.message }); });
+    req.end();
+  });
+}
+
+module.exports = { deployToRender, suspendRenderService, deleteRenderService };

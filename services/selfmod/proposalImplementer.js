@@ -120,7 +120,7 @@ Read: ~/.openclaw/skills/self-improving-agent/SKILL.md
 
 Go.`;
 
-  const runId = await spawnAgent(`skill-impl-${skillName}`, 'claude-sonnet-4-6', 600, task, null);
+  const runId = await spawnAgent(`skill-impl-${skillName}`, 'claude-haiku-4-5', 600, task, null);
   return runId ? 'spawned' : 'failed';
 }
 
@@ -183,7 +183,7 @@ Write the COMPLETE modified file to: knowledge/staged-${proposal.id}.md
 
 Go.`;
 
-  const runId = await spawnAgent(`pattern-impl-${proposal.name}`, 'claude-sonnet-4-6', 600, task, null);
+  const runId = await spawnAgent(`pattern-impl-${proposal.name}`, 'claude-haiku-4-5', 600, task, null);
   if (!runId) return 'failed';
 
   // Store metadata for the validator to pick up
@@ -376,7 +376,7 @@ Write a Node.js service module to: services/integrations/${serviceName}.js
 
 Go.`;
 
-  const runId = await spawnAgent(`integration-impl-${serviceName}`, 'claude-sonnet-4-6', 600, task, null);
+  const runId = await spawnAgent(`integration-impl-${serviceName}`, 'claude-haiku-4-5', 600, task, null);
   return runId ? 'spawned' : 'failed';
 }
 

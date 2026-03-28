@@ -223,7 +223,20 @@ function startScheduler(services) {
     } catch (e) { console.error('[validator] Failed:', e.message); }
   }, 60 * 60 * 1000);
 
-  console.log('  Scheduler: pipeline (3min), skills (1hr), promoter (6hr), patch-monitor (5min), feedback (15min), email-replies (5min), distribution+A/B (2hr), trends (6hr), landing-opt (12hr), daily-iterate (9AM), meta-research (11AM), auto-approve (30min), implement (15min), validate (1hr), log watcher (live)');
+  // Daily funnel sweep at 10 AM — evaluate promotions and culling
+  let lastFunnelSweepHour = -1;
+  setInterval(async () => {
+    const hour = new Date().getHours();
+    if (hour !== 10 || lastFunnelSweepHour === hour) return;
+    lastFunnelSweepHour = hour;
+    try {
+      console.log('[funnel] Running daily funnel sweep...');
+      const { runFunnelSweep } = require('../services/pipeline/pipelineService');
+      await runFunnelSweep();
+    } catch (e) { console.error('[funnel] Sweep failed:', e.message); }
+  }, 60 * 60 * 1000);
+
+  console.log('  Scheduler: pipeline (3min), skills (1hr), promoter (6hr), patch-monitor (5min), feedback (15min), email-replies (5min), distribution+A/B (2hr), trends (6hr), landing-opt (12hr), daily-iterate (9AM), funnel-sweep (10AM), meta-research (11AM), auto-approve (30min), implement (15min), validate (1hr), log watcher (live)');
 }
 
 module.exports = { startScheduler };

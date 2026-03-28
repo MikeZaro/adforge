@@ -185,7 +185,7 @@ Go.`;
   iter.startTime = new Date().toISOString();
   savePipelineState(state);
 
-  const runId = await spawnAgent(`content-iter-${date}-${iter.iteration}`, 'claude-sonnet-4-6', 900, task, 'content', 'low');
+  const runId = await spawnAgent(`content-iter-${date}-${iter.iteration}`, 'claude-haiku-4-5', 900, task, 'content', 'low');
   if (runId) {
     iter.runId = runId;
     savePipelineState(state);

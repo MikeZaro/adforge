@@ -677,6 +677,10 @@ body {
 .cp-recommendation { min-width: 240px; max-width: 360px; font-size: 0.78rem; line-height: 1.45; color: var(--text2); }
 .cp-recommendation-lead { display: block; color: var(--text); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
 .cp-strategy-note { margin-top: 8px; font-size: 0.75rem; color: var(--muted); line-height: 1.45; }
+.cp-pricing-memory { margin-top: 8px; }
+.cp-pricing-trail { display: grid; gap: 6px; margin-top: 8px; }
+.cp-pricing-trail div { font-size: 0.72rem; color: var(--muted); line-height: 1.4; }
+.cp-pricing-trail strong { color: var(--text); font-weight: 600; }
 .cp-usage-dropoff { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .cp-usage-dropoff span { font-size: 0.72rem; color: var(--text2); padding: 4px 8px; border-radius: 999px; background: rgba(77,166,255,0.08); border: 1px solid rgba(77,166,255,0.14); }
 .cp-iteration-risk { display: flex; flex-direction: column; gap: 8px; min-width: 160px; }

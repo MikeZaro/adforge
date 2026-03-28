@@ -20,6 +20,10 @@
                     <span class="tab-icon">C</span>
                     <span>Company</span>
                 </button>
+                <button class="tab" data-tab="funnel" onclick="switchTab('funnel')">
+                    <span class="tab-icon">&#9661;</span>
+                    <span>Funnel</span>
+                </button>
                 <button class="tab active" data-tab="live" onclick="switchTab('live')">
                     <span class="tab-icon">~</span>
                     <span>Live</span>
@@ -39,6 +43,11 @@
                 <button class="tab" data-tab="distribution" onclick="switchTab('distribution')">
                     <span class="tab-icon">D</span>
                     <span>Distribution</span>
+                </button>
+                <button class="tab" data-tab="drafts" onclick="switchTab('drafts')">
+                    <span class="tab-icon">&#9998;</span>
+                    <span>Drafts</span>
+                    <span class="draft-badge" id="draftBadge" style="display:none;background:#f59e0b;color:#000;border-radius:10px;padding:0 6px;font-size:11px;margin-left:4px;"></span>
                 </button>
             </div>
 
@@ -171,6 +180,22 @@
             <!-- FEEDBACK TAB -->
             <div class="tab-content" id="tab-feedback">
                 <div id="feedbackPage"><p class="muted">Loading feedback...</p></div>
+            </div>
+
+            <!-- FUNNEL TAB -->
+            <div class="tab-content" id="tab-funnel">
+                <div id="funnelContainer"><p class="muted">Loading funnel...</p></div>
+            </div>
+
+            <!-- DRAFTS TAB -->
+            <div class="tab-content" id="tab-drafts">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Social Media Drafts</span>
+                        <button class="btn btn-sm" onclick="postAllDrafts()" id="postAllBtn" style="display:none;">Post All</button>
+                    </div>
+                    <div id="draftsContainer"><p class="muted">Loading drafts...</p></div>
+                </div>
             </div>
 
             <!-- PRODUCT DETAIL -->

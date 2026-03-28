@@ -65,6 +65,8 @@ function buildPostLaunchContext(dayState, slug) {
     revenue_protection: 'Prefer fixes that protect existing paying users before growth work: bugs in core workflows, broken premium actions, or confusing upgrade states.',
     retention_support: 'Prefer fixes that cut support load for existing users: clearer UX, better empty/error states, and answers to repeated customer confusion.',
     scale_paid_traction: 'Prefer fixes that improve conversion and retention on already-working demand paths before inventing new features.',
+    pricing_optimization: 'Prefer changes that test stronger pricing, clearer packaging, plan differentiation, and higher-value upgrade messaging without harming conversion.',
+    pricing_recovery: 'Prefer changes that reduce offer friction: simplify plans, improve pricing clarity, reduce sticker shock, and repair conversion before another price increase.',
     bug_fixing: 'Prefer production-visible bug fixes over polish or feature expansion.',
     support_clearance: 'Prefer changes that answer recurring questions in-product and reduce manual support burden.',
     launch_readiness: 'Prefer deployment, monetization, onboarding, and trust fixes that make the product truly shippable.',
@@ -114,13 +116,19 @@ function collectIterationThemeKpis(dayState, slug) {
   const billing = dayState.billing || {};
   const conversionRate = uniquePageViews > 0 ? Number(((signups / uniquePageViews) * 100).toFixed(1)) : 0;
   const activationRate = signups > 0 ? Number(((repliesOrClicks / signups) * 100).toFixed(1)) : 0;
+  const monthlyPrice = Number(billing.monthlyPrice || 0);
+  const activePaid = Number(billing.activeSubscriptions || 0);
+  const activeMrr = Number(billing.activeMrr || 0);
+  const paidRate = signups > 0 ? Number(((activePaid / signups) * 100).toFixed(1)) : 0;
 
   return {
     actionClass,
     capturedAt: new Date().toISOString(),
     paymentFailures: Number(billing.paymentFailures || 0),
-    activePaid: Number(billing.activeSubscriptions || 0),
-    activeMrr: Number(billing.activeMrr || 0),
+    activePaid,
+    activeMrr,
+    monthlyPrice,
+    paidRate,
     lastSubscriptionStatus: String(billing.lastSubscriptionStatus || ''),
     unansweredSupport,
     bugCount,
@@ -146,6 +154,8 @@ function summarizeIterationImpact(beforeKpis, afterKpis) {
       paymentFailures: delta('paymentFailures'),
       activePaid: delta('activePaid'),
       activeMrr: delta('activeMrr'),
+      monthlyPrice: delta('monthlyPrice'),
+      paidRate: delta('paidRate'),
       unansweredSupport: delta('unansweredSupport'),
       bugCount: delta('bugCount'),
       qualifiedLeads: delta('qualifiedLeads'),
@@ -161,6 +171,9 @@ function summarizeIterationImpact(beforeKpis, afterKpis) {
   if (summary.deltas.bugCount < 0) highlights.push(`bug pressure down ${Math.abs(summary.deltas.bugCount)}`);
   if (summary.deltas.activePaid > 0) highlights.push(`active paid up ${summary.deltas.activePaid}`);
   if (summary.deltas.activeMrr > 0) highlights.push(`MRR up $${summary.deltas.activeMrr}`);
+  if (summary.deltas.monthlyPrice !== 0) highlights.push(`price ${summary.deltas.monthlyPrice > 0 ? 'changed up' : 'changed down'} by $${Math.abs(summary.deltas.monthlyPrice)}`);
+  if (summary.deltas.paidRate > 0) highlights.push(`paid rate up ${summary.deltas.paidRate} pts`);
+  if (summary.deltas.paidRate < 0) highlights.push(`paid rate down ${Math.abs(summary.deltas.paidRate)} pts`);
   if (summary.deltas.conversionRate > 0) highlights.push(`conversion up ${summary.deltas.conversionRate} pts`);
   if (summary.deltas.activationRate > 0) highlights.push(`activation up ${summary.deltas.activationRate} pts`);
   if (summary.deltas.qualifiedLeads > 0) highlights.push(`qualified leads up ${summary.deltas.qualifiedLeads}`);

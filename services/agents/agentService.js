@@ -38,7 +38,7 @@ async function spawnAgent(label, model, timeout, taskPrompt, agentType, thinking
   fs.writeFileSync(runnerScript, [
     '#!/bin/bash',
     `cd "${BASE_DIR.replace(/\\/g, '/')}"`,
-    `openclaw agent --local --session-id "${sessionId}" --thinking ${thinking} --timeout ${timeout} --message "Read the file at ${taskFilePosix} for your complete mission instructions. Follow them exactly. Write all output files as specified. Go." > "${logFile.replace(/\\/g, '/')}" 2>&1`,
+    `openclaw agent --local --model ${model} --session-id "${sessionId}" --thinking ${thinking} --timeout ${timeout} --message "Read the file at ${taskFilePosix} for your complete mission instructions. Follow them exactly. Write all output files as specified. Go." > "${logFile.replace(/\\/g, '/')}" 2>&1`,
     `echo "EXIT_CODE=$?" >> "${logFile.replace(/\\/g, '/')}"`,
   ].join('\n'), 'utf8');
 

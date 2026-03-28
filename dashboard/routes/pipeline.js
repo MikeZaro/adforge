@@ -378,4 +378,96 @@ router.post('/api/pipeline/:date/booked-call', express.json(), (req, res) => {
   }
 });
 
+// ================================================================
+// FUNNEL ENDPOINTS
+// ================================================================
+
+// GET /api/funnel/summary — products grouped by funnel stage
+router.get('/api/funnel/summary', (req, res) => {
+  try {
+    const state = loadPipelineState();
+    const stages = { research: [], validate: [], build: [], deploy: [], iterate: [], graveyard: [] };
+
+    for (const [key, ds] of Object.entries(state)) {
+      if (!ds || !ds.slug) continue;
+      const stage = ds.funnelStage || 'research';
+      if (!stages[stage]) stages[stage] = [];
+      stages[stage].push({
+        key,
+        slug: ds.slug,
+        name: ds.topProduct || ds.slug,
+        score: ds.topScore || 0,
+        demandScore: ds.monitor && ds.monitor.demandScore || 0,
+        signups: ds.monitor && ds.monitor.signups || 0,
+        funnelStage: stage,
+        funnelStageChangedAt: ds.funnelStageChangedAt,
+        batchIndex: ds.batchIndex || 0,
+        culledAt: ds.culledAt,
+        cullReason: ds.cullReason,
+        liveUrl: ds.deploy && ds.deploy.liveUrl || null
+      });
+    }
+
+    const counts = {};
+    for (const [stage, items] of Object.entries(stages)) {
+      counts[stage] = items.length;
+    }
+
+    const funnelConfig = require('../../services/pipeline/pipelineService').loadFunnelConfig();
+    const activeDeploys = (stages.deploy || []).length + (stages.iterate || []).length;
+
+    res.json({ stages, counts, activeDeploys, maxDeploys: funnelConfig.maxRenderDeploys || 5 });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// POST /api/pipeline/:date/promote — manually promote validate → build
+router.post('/api/pipeline/:date/promote', express.json(), (req, res) => {
+  try {
+    const state = loadPipelineState();
+    const date = req.params.date;
+    if (!state[date]) return res.status(404).json({ error: 'Not found' });
+    if (state[date].funnelStage !== 'validate') return res.status(400).json({ error: 'Product not in validate stage' });
+
+    state[date].funnelStage = 'build';
+    state[date].funnelStageChangedAt = new Date().toISOString();
+    state[date].approved = true;
+    savePipelineState(state);
+    console.log(`[funnel] MANUALLY PROMOTED: ${state[date].topProduct || date}`);
+    res.json({ promoted: true, date, stage: 'build' });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// POST /api/pipeline/:date/cull — manually cull any product
+router.post('/api/pipeline/:date/cull', express.json(), async (req, res) => {
+  try {
+    const state = loadPipelineState();
+    const date = req.params.date;
+    if (!state[date]) return res.status(404).json({ error: 'Not found' });
+
+    const ds = state[date];
+    // If deployed, teardown Render
+    if (ds.deploy && ds.deploy.status === 'complete' && ds.deploy.renderServiceId) {
+      try {
+        const { suspendRenderService } = require('../../services/integrations/deployService');
+        await suspendRenderService(ds.deploy.renderServiceId);
+        ds.deploy.suspendedAt = new Date().toISOString();
+      } catch (e) { console.error('[funnel] Render suspend failed:', e.message); }
+    }
+
+    ds.funnelStage = 'graveyard';
+    ds.funnelStageChangedAt = new Date().toISOString();
+    ds.culledAt = new Date().toISOString();
+    ds.cullReason = req.body.reason || 'manual_cull';
+    savePipelineState(state);
+    console.log(`[funnel] MANUALLY CULLED: ${ds.topProduct || date}`);
+    res.json({ culled: true, date });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 module.exports = router;

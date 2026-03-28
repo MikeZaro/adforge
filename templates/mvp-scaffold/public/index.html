@@ -10,7 +10,10 @@
 <body>
   <nav class="navbar">
     <div class="nav-brand">Product Name</div>
-    <button data-auth-action class="btn btn-secondary">Sign Up / Log In</button>
+    <div class="nav-actions">
+      <div id="billing-status-pill" class="billing-status-pill" style="display:none"></div>
+      <button data-auth-action class="btn btn-secondary">Sign Up / Log In</button>
+    </div>
   </nav>
 
   <main class="container">
@@ -24,10 +27,38 @@
         <div class="billing-kicker">Subscription Access</div>
         <h2 id="billing-title">Unlock the full product</h2>
         <p id="billing-copy">Create an account to start free, then upgrade to the paid plan for unlimited usage.</p>
+        <div id="billing-state-note" class="billing-state-note"></div>
       </div>
       <div class="billing-actions">
         <div class="billing-price" id="billing-price">Loading plan...</div>
         <button type="button" class="btn btn-primary" id="billing-cta">Upgrade</button>
+      </div>
+    </section>
+
+    <section class="upgrade-nudge" id="upgrade-nudge" style="display:none">
+      <div>
+        <strong id="upgrade-nudge-title">Keep your workflow moving</strong>
+        <p id="upgrade-nudge-copy">Upgrade for uninterrupted usage, billing management, and full product access.</p>
+      </div>
+      <button type="button" class="btn btn-secondary" id="upgrade-nudge-cta">Review Plan</button>
+    </section>
+
+    <section class="workflow-guide card">
+      <h2>Workflow Map</h2>
+      <p class="workflow-guide-copy">Generated products can declare multiple named features and workflows here so the factory learns which parts of the product drive activation, repeat usage, and revenue.</p>
+      <div class="workflow-guide-grid">
+        <div class="workflow-guide-item">
+          <div class="workflow-guide-label">Primary Flow</div>
+          <div class="workflow-guide-value" data-af-workflow="primary">__AF_PRIMARY_FLOW__</div>
+        </div>
+        <div class="workflow-guide-item">
+          <div class="workflow-guide-label">Core Feature</div>
+          <div class="workflow-guide-value" data-af-feature="core">__AF_CORE_FEATURE__</div>
+        </div>
+        <div class="workflow-guide-item">
+          <div class="workflow-guide-label">Secondary Feature</div>
+          <div class="workflow-guide-value" data-af-feature="secondary">__AF_SECONDARY_FEATURE__</div>
+        </div>
       </div>
     </section>
 

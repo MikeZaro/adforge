@@ -105,7 +105,7 @@ ${paths.answer.replace(/\\/g, '/')}
 The file should contain only the final answer in markdown, ready to send.
 `;
 
-    await spawnAgent(`support-${id}`, 'claude-sonnet-4-6', 900, taskPrompt, null, 'low');
+    await spawnAgent(`support-${id}`, 'claude-haiku-4-5', 900, taskPrompt, null, 'low');
 
     meta.status = 'running';
     writeJson(paths.meta, meta);

@@ -14,6 +14,7 @@ const { logRuntimeDiagnostics } = require('../services/integrations/runtimeDiagn
 const { WORKER_STATUS_FILE } = require('../shared/paths');
 const { processQueuedCustomerOpsTasks } = require('../services/automation/customerOpsProcessor');
 const { processQueuedGrowthTasks } = require('../services/automation/growthQueueProcessor');
+const { processQueuedPricingTasks } = require('../services/automation/pricingProcessor');
 const { recordFactoryEvent } = require('../services/observability/factoryEvents');
 
 const _origError = console.error;
@@ -91,6 +92,15 @@ async function startWorker() {
     console.error('[worker] Initial growth processing failed:', err.message);
   }
 
+  try {
+    const processed = await processQueuedPricingTasks();
+    if (processed.length) {
+      console.log(`[worker] Processed ${processed.length} pricing task(s)`);
+    }
+  } catch (err) {
+    console.error('[worker] Initial pricing processing failed:', err.message);
+  }
+
   const { startScheduler } = require('../scheduler/index');
   startScheduler(services);
   writeWorkerStatus('running', { mode: 'automation-only' });
@@ -114,6 +124,15 @@ async function startWorker() {
       console.error('[worker] Growth processing failed:', err.message);
     });
   }, 90000);
+  setInterval(() => {
+    processQueuedPricingTasks().then((processed) => {
+      if (processed.length) {
+        console.log(`[worker] Processed ${processed.length} pricing task(s)`);
+      }
+    }).catch((err) => {
+      console.error('[worker] Pricing processing failed:', err.message);
+    });
+  }, 120000);
 }
 
 async function gracefulShutdown(signal) {

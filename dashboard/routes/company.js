@@ -10,12 +10,14 @@ const { loadChannelScores } = require('../../services/pipeline/channelScoring');
 const { rankPastIterationCandidates } = require('../../services/pipeline/pipelineService');
 const { aggregateProductUsageBySlug } = require('../../services/analytics/productUsageAnalytics');
 const { buildLifecycleActions, attachLifecycleDrafts } = require('../../services/automation/lifecycleAutomation');
-const { buildActionId, enrichCustomerOpsActions, setCustomerOpsStatus } = require('../../services/automation/customerOpsQueue');
+const { buildActionId, enrichCustomerOpsActions, setCustomerOpsStatus, loadCustomerOpsState } = require('../../services/automation/customerOpsQueue');
 const { enrichCustomerOpsRecipients } = require('../../services/automation/customerOpsRecipients');
 const { buildGrowthQueue } = require('../../services/automation/growthDecisionEngine');
 const { buildGrowthActionId, enrichGrowthQueueActions, setGrowthActionStatus } = require('../../services/automation/growthQueue');
+const { buildPricingActionId, enrichPricingActions, loadPricingQueueState, setPricingActionStatus } = require('../../services/automation/pricingQueue');
 const { loadGrowthExecutionConfig } = require('../../services/automation/growthExecution');
 const { getRecentFactoryEvents } = require('../../services/observability/factoryEvents');
+const { buildPricingIntelligence } = require('../../services/pricing/pricingIntelligence');
 
 const router = express.Router();
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
@@ -236,6 +238,16 @@ function buildThemeKpis(actionClass, day, revenueSignal, lifecycle, supportReque
       { label: 'MRR', value: `$${Math.round(revenueSignal.mrr || 0)}` },
       { label: 'Conversion Rate', value: `${conversionRate}%` }
     ],
+    pricing_optimization: [
+      { label: 'Active Paid', value: activeCustomers },
+      { label: 'MRR', value: `$${Math.round(revenueSignal.mrr || 0)}` },
+      { label: 'Payment Failures', value: paymentFailures }
+    ],
+    pricing_recovery: [
+      { label: 'Conversion Rate', value: `${conversionRate}%` },
+      { label: 'Payment Failures', value: paymentFailures },
+      { label: 'Qualified Leads', value: qualifiedLeads }
+    ],
     bug_fixing: [
       { label: 'Bug Pressure', value: bugCount },
       { label: 'Support Backlog', value: unansweredSupport },
@@ -275,6 +287,72 @@ function buildThemeKpis(actionClass, day, revenueSignal, lifecycle, supportReque
   };
 
   return map[actionClass] || base;
+}
+
+function buildCustomerOpsCurrentSnapshot(product) {
+  const usage = product && product.usage ? product.usage : {};
+  const retention = product && product.retention ? product.retention : {};
+  const lifecycle = product && product.lifecycle ? product.lifecycle : {};
+  return {
+    signedUp: usage.signedUp || 0,
+    activated: usage.activated || 0,
+    repeatUsers: usage.repeatUsers || 0,
+    activePaid: lifecycle.active || 0,
+    pastDue: lifecycle.pastDue || 0,
+    canceled: lifecycle.canceled || 0,
+    dormantUsers: retention.dormantUsers || 0,
+    churnRiskUsers: retention.churnRiskUsers || 0,
+    paidUsers: usage.paidUsers || 0
+  };
+}
+
+function buildCustomerOpsOutcome(action, task, product) {
+  const baseline = (task && task.action && task.action.baselineSnapshot)
+    || action.baselineSnapshot
+    || null;
+  const targetMetric = (task && task.action && task.action.targetMetric)
+    || action.targetMetric
+    || null;
+  if (!baseline || !targetMetric || !product) return null;
+
+  const current = buildCustomerOpsCurrentSnapshot(product);
+  const before = Number(baseline[targetMetric] || 0);
+  const after = Number(current[targetMetric] || 0);
+  const delta = after - before;
+  const invert = new Set(['pastDue', 'canceled', 'dormantUsers', 'churnRiskUsers']);
+  const improved = invert.has(targetMetric) ? delta < 0 : delta > 0;
+  const metricLabels = {
+    signedUp: 'signed up',
+    activated: 'activated',
+    repeatUsers: 'repeat users',
+    activePaid: 'active paid',
+    pastDue: 'past due',
+    canceled: 'canceled',
+    dormantUsers: 'dormant users',
+    churnRiskUsers: 'churn-risk users',
+    paidUsers: 'paid users'
+  };
+
+  const highlights = [];
+  if (improved && delta !== 0) {
+    const value = Math.abs(delta);
+    const direction = invert.has(targetMetric) ? 'down' : 'up';
+    highlights.push(`${metricLabels[targetMetric] || targetMetric} ${direction} by ${value}`);
+  }
+  if (!improved && delta !== 0) {
+    const value = Math.abs(delta);
+    const direction = invert.has(targetMetric) ? 'up' : 'down';
+    highlights.push(`${metricLabels[targetMetric] || targetMetric} moved ${direction} by ${value}`);
+  }
+
+  return {
+    targetMetric,
+    before,
+    after,
+    delta,
+    improved,
+    highlights
+  };
 }
 
 async function getRevenueSummary() {
@@ -452,6 +530,7 @@ router.get('/api/company-overview', async (req, res) => {
       });
 
     const today = new Date().toISOString().split('T')[0];
+    const pricingQueueState = loadPricingQueueState();
     const iterationPriority = (await rankPastIterationCandidates(state, today)).map(({ date, priority }) => {
       const day = state[date] || {};
       const slug = priority.slug || day.slug || (day.spec && day.spec.slug) || null;
@@ -475,8 +554,16 @@ router.get('/api/company-overview', async (req, res) => {
         revenue: revenueSignal,
         lifecycle,
         usage: priority.usage || usageBySlug[slug] || null,
+        briefPricing: priority.briefPricing || null,
+        pricingRecommendation: priority.pricingRecommendation || null,
+        pricingDraft: priority.pricingDraft || null,
+        pricingHistory: slug && pricingQueueState.history ? (pricingQueueState.history[slug] || []).slice(-5) : [],
+        pricingImpact: priority.pricingImpact || null,
+        pricingImpactSignal: priority.pricingImpactSignal || 0,
+        featureSignals: priority.featureSignals || null,
         kpis: buildThemeKpis(priority.actionClass || 'core_experience', day, revenueSignal, lifecycle, supportRequests, feedbackSummary),
         kpiImpact: priority.kpiImpact || (day.iterate && day.iterate.kpiImpact ? day.iterate.kpiImpact : null),
+        lifecycleOpsImpact: priority.lifecycleOpsImpact || null,
         deployStatus: priority.deployStatus,
         iterateStatus: priority.iterateStatus
       };
@@ -522,19 +609,37 @@ router.get('/api/company-overview', async (req, res) => {
       revenue
     });
     const growthQueue = enrichGrowthQueueActions(buildGrowthQueue(products));
+    const productBySlug = Object.fromEntries(products.map((product) => [product.slug, product]));
+    const customerOpsState = loadCustomerOpsState();
     const customerOpsQueue = enrichCustomerOpsActions(
       await enrichCustomerOpsRecipients(
-        attachLifecycleDrafts(buildLifecycleActions(products))
+        attachLifecycleDrafts(buildLifecycleActions(products, { customerOpsState }))
       )
-    );
+    ).map((action) => ({
+      ...action,
+      outcome: buildCustomerOpsOutcome(action, action.task, productBySlug[action.slug])
+    }));
+    const pricingIntelligence = enrichPricingActions(buildPricingIntelligence(products));
+    const pricingBySlug = Object.fromEntries(pricingIntelligence.map((item) => [item.slug, item]));
+    const enrichedProducts = products.map((product) => ({
+      ...product,
+      pricingDraft: pricingBySlug[product.slug] ? pricingBySlug[product.slug].pricingDraft || null : null,
+      pricingTask: pricingBySlug[product.slug] ? pricingBySlug[product.slug].task || null : null
+    }));
+    const enrichedIterationPriority = iterationPriority.map((item) => ({
+      ...item,
+      pricingDraft: pricingBySlug[item.slug] ? pricingBySlug[item.slug].pricingDraft || null : item.pricingDraft || null,
+      pricingTask: pricingBySlug[item.slug] ? pricingBySlug[item.slug].task || null : null
+    }));
 
     res.json({
-      products,
+      products: enrichedProducts,
       totals,
-      iterationPriority,
+      iterationPriority: enrichedIterationPriority,
       growthQueue,
       growthExecution: loadGrowthExecutionConfig(),
       customerOpsQueue,
+      pricingIntelligence,
       recentEvents: getRecentFactoryEvents(20),
       fetchedAt: new Date().toISOString()
     });
@@ -606,6 +711,63 @@ router.post('/api/company/growth/complete', express.json(), (req, res) => {
       action
     });
     res.json({ success: true, id: buildGrowthActionId(action), task: status });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/pricing/queue', express.json(), (req, res) => {
+  try {
+    const action = req.body || {};
+    const status = setPricingActionStatus(action, {
+      status: 'queued',
+      queuedAt: new Date().toISOString(),
+      slug: action.slug || null,
+      band: action.band || null,
+      targetPrice: action.targetPrice || null,
+      mode: action.mode || 'metadata_only',
+      action
+    });
+    res.json({ success: true, id: buildPricingActionId(action), task: status });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/pricing/complete', express.json(), (req, res) => {
+  try {
+    const action = req.body || {};
+    const status = setPricingActionStatus(action, {
+      status: 'completed',
+      completedAt: new Date().toISOString(),
+      slug: action.slug || null,
+      band: action.band || null,
+      targetPrice: action.targetPrice || null,
+      mode: action.mode || 'metadata_only',
+      action
+    });
+    res.json({ success: true, id: buildPricingActionId(action), task: status });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/pricing/approve-live', express.json(), (req, res) => {
+  try {
+    const action = req.body || {};
+    const status = setPricingActionStatus(action, {
+      slug: action.slug || null,
+      band: action.band || null,
+      targetPrice: action.targetPrice || null,
+      mode: action.mode || 'live_price_change_requires_approval',
+      approvedLiveChange: true,
+      approvedLiveChangeAt: new Date().toISOString(),
+      action: {
+        ...(action || {}),
+        approvedLiveChange: true
+      }
+    });
+    res.json({ success: true, id: buildPricingActionId(action), task: status });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
