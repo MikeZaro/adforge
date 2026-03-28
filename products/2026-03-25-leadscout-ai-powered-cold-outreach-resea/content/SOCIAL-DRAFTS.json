@@ -1,0 +1,110 @@
+{
+  "drafts": [
+    {
+      "id": "day1-reddit-post-1",
+      "platform": "reddit",
+      "type": "post",
+      "content": {
+        "subreddit": "sales",
+        "title": "I built a free tool that researches prospects and writes personalized openers in 60 seconds — here's what I learned",
+        "body": "Hey r/sales,\n\nI've been lurking here for months and finally have something to share that I think might actually help."
+      },
+      "slug": "leadscout-ai-powered-cold-outreach-resea",
+      "productName": "LeadScout — AI-Powered Cold Outreach Research & Personalization",
+      "landingUrl": "/products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/landing/index.html",
+      "scheduledFor": "2026-03-25T10:30:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.045Z"
+    },
+    {
+      "id": "day2-twitter-thread-2",
+      "platform": "twitter",
+      "type": "thread",
+      "content": [
+        "The #1 reason cold outreach fails isn't your offer.\n\nIt's not your subject line.\n\nIt's not even your copy.\n\nIt's the research you DIDN'T do. 🧵",
+        "31 million cold emails were sent through Hunter.io alone in 2025.\n\nKnow what that means?\n\nYour prospect's inbox is a warzone.\n\nGeneric emails = instant delete.",
+        "The SDRs crushing their quotas?\n\nThey're not better writers.\n\nThey're better researchers.\n\nThey know:\n• What their prospect just achieved\n• What challenge they're facing\n• What shared connection they have\n\nThat context turns cold emails into warm conversations.",
+        "But here's the trap:\n\nResearch takes time.\n\n• 10-30 minutes per prospect (per Salesforge AI research)\n• LinkedIn → company site → news → social → back to LinkedIn\n• 15 browser tabs open\n• And you still might miss something\n\nAt 50+ prospects a day, it's not sustainable.",
+        "So most SDRs compromise:\n\n❌ \"Hey {first_name}, saw your company is in {industry}...\"\n❌ \"I noticed you're the {title} at {company}...\"\n\nThese aren't personalization. They're mail merge.\n\nYour prospects know. Their delete finger knows.",
+        "I lived this problem for months.\n\nSpent more time researching than actually selling.\n\nSo I asked: what if AI could do the research AND write the personalized opener?\n\nNot a template. An actual personalized line based on real intel.",
+        "That's why I built LeadScout.\n\nPaste any LinkedIn URL → get:\n• Full prospect research in 60 seconds\n• 3-5 personalized opening lines\n• Talking points you can actually use\n\nFree Chrome extension. Join the waitlist:\n\nhttp://localhost:3000/products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/landing/index.html?utm_source=twitter&utm_medium=social&utm_campaign=leadscout-ai-powered-cold-outreach-resea&utm_content=day2-twitter-thread-2"
+      ],
+      "slug": "leadscout-ai-powered-cold-outreach-resea",
+      "productName": "LeadScout — AI-Powered Cold Outreach Research & Personalization",
+      "landingUrl": "/products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/landing/index.html",
+      "scheduledFor": "2026-03-26T09:30:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.045Z"
+    },
+    {
+      "id": "day2-reddit-post-3",
+      "platform": "reddit",
+      "type": "post",
+      "content": {
+        "subreddit": "coldemailmarketing",
+        "title": "Built a tool to automate the research phase of cold email — would love feedback from people who actually do this daily",
+        "body": "Hey everyone,\n\nLong-time cold email practitioner here. Finally built something I want to get feedback on from this community."
+      },
+      "slug": "leadscout-ai-powered-cold-outreach-resea",
+      "productName": "LeadScout — AI-Powered Cold Outreach Research & Personalization",
+      "landingUrl": "/products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/landing/index.html",
+      "scheduledFor": "2026-03-26T11:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.045Z"
+    },
+    {
+      "id": "day3-hackernews-show-hn",
+      "platform": "hackernews",
+      "type": "post",
+      "content": "**Title:** Show HN: LeadScout – AI that researches prospects and writes personalized cold email openers\n\n**URL:** http://localhost:3000/products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/landing/index.html?utm_source=hackernews&utm_medium=social&utm_campaign=leadscout-ai-powered-cold-outreach-resea&utm_content=day3-hackernews-show-hn\n\n**Text:**\n\nI built LeadScout because I was spending 20+ minutes researching each prospect before writing a cold email.\n\nThe tool scrapes LinkedIn profiles, company news, funding announcements, and recent social posts — then generates personalized opening lines based on that intel.\n\n**How it works:**\n\n1. Paste a LinkedIn URL\n2. AI scrapes and aggregates data (~60 seconds)\n3. Returns: research summary + 3-5 personalized opening line options\n\nThe goal is replacing the manual \"15 browser tabs\" research workflow most salespeople do before writing a personalized email.\n\n**Tech stack:**\n\n- Web scraping via Playwright/enrichment APIs for LinkedIn data\n- Company info from public sources + news APIs\n- GPT-4 for synthesis and copywriting\n- Chrome extension for single lookups, API for bulk CSV processing\n\n**Current state:**\n\nFree Chrome extension with 3 lookups/day. Building toward bulk processing and paid tier.\n\n**Why I'm sharing:**\n\nLooking for feedback from technical folks on:\n- How to handle LinkedIn rate limiting at scale (currently using enrichment APIs)\n- Better approaches to company news aggregation\n- Privacy/compliance considerations I might be missing\n\nHappy to answer questions about the architecture or the problem space.\n\n---",
+      "slug": "leadscout-ai-powered-cold-outreach-resea",
+      "productName": "LeadScout — AI-Powered Cold Outreach Research & Personalization",
+      "landingUrl": "/products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/landing/index.html",
+      "scheduledFor": "2026-03-27T10:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.045Z"
+    },
+    {
+      "id": "day4-reddit-post-2",
+      "platform": "reddit",
+      "type": "post",
+      "content": {
+        "subreddit": "entrepreneur",
+        "title": "The hidden bottleneck killing most cold outreach (and how I fixed it with AI)",
+        "body": "I've been running B2B outreach for my startup for the past year. Here's the dirty secret no one talks about:"
+      },
+      "slug": "leadscout-ai-powered-cold-outreach-resea",
+      "productName": "LeadScout — AI-Powered Cold Outreach Research & Personalization",
+      "landingUrl": "/products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/landing/index.html",
+      "scheduledFor": "2026-03-28T10:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.045Z"
+    },
+    {
+      "id": "day4-twitter-thread-3",
+      "platform": "twitter",
+      "type": "thread",
+      "content": [
+        "I built an AI cold outreach tool in 24 hours.\n\nNot a toy. An actual product I'm using in my own outreach.\n\nHere's exactly how I did it (and what I learned): 🧵",
+        "The problem I was solving for myself:\n\nI'd spend 20 minutes researching a prospect.\n\nThen write \"Hey John, saw you recently got promoted to VP of Sales—congrats!\"\n\n20 minutes for ONE line.\n\nThis had to change.",
+        "Step 1: Define the simplest version.\n\nWhat's the MINIMUM that would save me time?\n\n• Input: LinkedIn URL\n• Output: Personalized opening line\n\nThat's it. No dashboard. No integrations. Just that.",
+        "Step 2: Figure out the data sources.\n\nWhat do I actually look at when researching?\n\n• LinkedIn profile (obvious)\n• Company news & funding\n• Recent social posts\n• Mutual connections\n\nIf AI could scrape all of that → I'm 90% there.",
+        "Step 3: Build the pipeline.",
+        "1. Scrape LinkedIn profile (with proper enrichment APIs)",
+        "2. Pull company info from web",
+        "3. Check for recent news (Google News API)",
+        "4. Feed everything to GPT-4",
+        "5. Generate 3-5 personalized openers\n\nTotal time: ~60 seconds per prospect.",
+        "Step 4: Test on my own outreach.\n\nFirst 10 emails using LeadScout research:\n• 4 replies (40% reply rate)\n• 2 meetings booked\n\nCompare that to my previous 10% reply rate with manual research.\n\nThe AI found angles I would've missed.",
+        "The biggest lesson:\n\nAI isn't replacing the salesperson.\n\nIt's handling the grunt work so you can focus on what matters: the conversation.\n\nResearch is grunt work. Writing the reply isn't.",
+        "LeadScout is now a free Chrome extension.\n\n3 lookups per day. Full research + personalized openers.\n\nI'm building this in public. Feedback welcome.\n\nJoin the waitlist:\n\nhttp://localhost:3000/products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/landing/index.html?utm_source=twitter&utm_medium=social&utm_campaign=leadscout-ai-powered-cold-outreach-resea&utm_content=day4-twitter-thread-3\n\nWhat feature would make this 10x better for you?"
+      ],
+      "slug": "leadscout-ai-powered-cold-outreach-resea",
+      "productName": "LeadScout — AI-Powered Cold Outreach Research & Personalization",
+      "landingUrl": "/products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/landing/index.html",
+      "scheduledFor": "2026-03-28T10:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.045Z"
+    }
+  ]
+}

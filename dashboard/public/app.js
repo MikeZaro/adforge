@@ -1556,12 +1556,19 @@ function renderCompanyPanel(el, data) {
   const growthExecution = data.growthExecution || {};
   const customerOpsQueue = data.customerOpsQueue || [];
   const pricingIntelligence = data.pricingIntelligence || [];
+  const automationHealth = data.automationHealth || null;
+  const deadLetterReview = data.deadLetterReview || [];
+  const runtimeHealth = data.runtimeHealth || null;
+  const recoveryRecommendations = data.recoveryRecommendations || [];
+  const recoveryHistory = data.recoveryHistory || [];
+  const acknowledgedIncidents = data.acknowledgedIncidents || [];
   const costIntelligence = data.costIntelligence || null;
   const recentEvents = data.recentEvents || [];
   el.innerHTML = `
     <div class="cp-page">
       <div class="cp-title">Company Control Panel</div>
       <div class="card">${renderCompanySummary(data)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Automation Health</span></div>${renderCpAutomationHealth(automationHealth, deadLetterReview, runtimeHealth, recoveryRecommendations, recoveryHistory, acknowledgedIncidents)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Pipeline Status</span></div>${renderCpPipeline(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Signups by Source</span></div>${renderCpSignups(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Usage Funnel</span></div>${renderCpUsage(products)}</div>
@@ -1579,6 +1586,267 @@ function renderCompanyPanel(el, data) {
       <div class="card"><div class="card-header"><span class="card-title">Revenue & Pilots</span></div>${renderCpRevenue(data)}</div>
     </div>
   `;
+}
+
+function renderCpAutomationHealth(health, deadLetterReview, runtimeHealth, recoveryRecommendations, recoveryHistory, acknowledgedIncidents) {
+  if (!health) {
+    return '<div style="padding:16px"><div class="cp-empty">No automation health data yet.</div></div>';
+  }
+
+  const byLane = health.byLane || {};
+  const lanes = [
+    ['Customer Ops', byLane.customer_ops || {}],
+    ['Growth', byLane.growth || {}],
+    ['Pricing', byLane.pricing || {}]
+  ];
+
+  return `
+    <div style="padding:16px;display:grid;gap:16px">
+      <div class="company-summary">
+        <div class="cp-stat"><div class="cp-stat-value">${esc(String(health.queued || 0))}</div><div class="cp-stat-label">Queued</div></div>
+        <div class="cp-stat"><div class="cp-stat-value">${esc(String(health.processing || 0))}</div><div class="cp-stat-label">Processing</div></div>
+        <div class="cp-stat"><div class="cp-stat-value">${esc(String(health.failed || 0))}</div><div class="cp-stat-label">Failed</div></div>
+        <div class="cp-stat"><div class="cp-stat-value">${esc(String(health.deadLetter || 0))}</div><div class="cp-stat-label">Dead Letter</div></div>
+      </div>
+      <div class="cp-theme-kpis">
+        ${lanes.map(([label, lane]) => `<span><strong>${esc(label)}</strong> ${esc(String(lane.failed || 0))} failed / ${esc(String(lane.deadLetter || 0))} dead letter</span>`).join('')}
+      </div>
+      <div class="cp-signals">
+        <button class="cp-inline-btn" onclick="retryAutomationLane('customer-ops')">Retry Customer Ops Failures</button>
+        <button class="cp-inline-btn" onclick="retryAutomationLane('growth')">Retry Growth Failures</button>
+        <button class="cp-inline-btn" onclick="retryAutomationLane('pricing')">Retry Pricing Failures</button>
+      </div>
+      ${renderCpRecoveryRecommendations(recoveryRecommendations)}
+      ${renderCpAcknowledgedIncidents(acknowledgedIncidents)}
+      ${renderCpRecoveryHistory(recoveryHistory)}
+      ${renderCpRuntimeHealth(runtimeHealth)}
+      ${renderCpDeadLetterReview(deadLetterReview)}
+    </div>
+  `;
+}
+
+function renderCpRecoveryRecommendations(items) {
+  if (!items || !items.length) return '';
+  return `
+    <div class="cp-customer-ops-outcome">
+      ${items.map((item) => {
+        const action = item.action || null;
+        const button = renderCpRecoveryActionButton(action);
+        const severityLabel = item.incident ? 'incident' : (item.scope || 'recovery');
+        const ageText = item.ageMinutes ? ` <span class="cp-strategy-note">open for ${esc(String(item.ageMinutes))}m</span>` : '';
+        const ackBadge = item.acknowledged ? ` <span class="cp-badge complete">acknowledged</span>` : '';
+        const ackMeta = item.acknowledged
+          ? `<div class="cp-strategy-note">${esc(item.acknowledgementOwner || 'dashboard')}${item.acknowledgementNote ? `: ${esc(item.acknowledgementNote)}` : ''}</div>`
+          : '';
+        const lastAttempt = renderCpRecoveryAttempt(item.lastAttempt);
+        const recoveryEffectiveness = renderCpRecoveryEffectiveness(item.recoveryEffectiveness);
+        const strategyNote = item.strategyNote ? `<div class="cp-strategy-note">${esc(item.strategyNote)}</div>` : '';
+        const history = renderCpIncidentHistory(item.history);
+        const ackButton = item.incident && item.scopeKey
+          ? `<button class="cp-inline-btn" onclick="${item.acknowledged ? `clearIncidentAcknowledgement('${esc(item.scopeKey)}')` : `acknowledgeIncident('${esc(item.scopeKey)}', '${esc(item.scope || '')}')`}">${item.acknowledged ? 'Clear Ack' : 'Acknowledge'}</button>`
+          : '';
+        return `<div><span class="cp-badge ${item.level === 'critical' ? 'failed' : 'pending'}">${esc(severityLabel)}</span>${ackBadge} ${esc(item.message || '')}${ageText}${button ? ` ${button}` : ''}${ackButton ? ` ${ackButton}` : ''}${ackMeta}${strategyNote}${lastAttempt}${recoveryEffectiveness}${history}</div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderCpRecoveryActionButton(action) {
+  if (!action || !action.type) return '';
+  if (action.type === 'run_lane_now' && action.lane) {
+    return `<button class="cp-inline-btn" onclick="runAutomationLaneNow('${esc(action.lane)}')">${esc(action.label || 'Run Now')}</button>`;
+  }
+  if (action.type === 'inspect_lane' && action.lane) {
+    return `<button class="cp-inline-btn" onclick="inspectAutomationLane('${esc(action.lane)}')">${esc(action.label || 'Inspect')}</button>`;
+  }
+  if (action.type === 'review_dead_letter') {
+    return `<button class="cp-inline-btn" onclick="scrollToAutomationDeadLetter()">Review Now</button>`;
+  }
+  if (action.type === 'worker_check') {
+    return `<button class="cp-inline-btn" onclick="scrollToAutomationRuntimeHealth()">Show Runtime Health</button>`;
+  }
+  return '';
+}
+
+function renderCpRecoveryHistory(items) {
+  if (!items || !items.length) return '';
+  return `
+    <div class="cp-theme-kpis">
+      ${items.map((item) => {
+        const scope = String(item.scope || 'recovered').replace(/_/g, ' ');
+        const detail = item.incidentAt ? ` after incident at ${formatEventTime(item.incidentAt)}` : '';
+        return `<span><strong>${esc(scope)}</strong> recovered ${esc(formatEventTime(item.at))}${esc(detail)}</span>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderCpRecoveryAttempt(attempt) {
+  if (!attempt) return '';
+  const statusClass = attempt.status === 'completed' ? 'complete' : (attempt.status === 'failed' ? 'failed' : 'pending');
+  const parts = [];
+  if (attempt.actionAt) parts.push(`run ${formatEventTime(attempt.actionAt)}`);
+  if (attempt.outcomeAt) parts.push(`${attempt.status} ${formatEventTime(attempt.outcomeAt)}`);
+  if (attempt.detail) parts.push(String(attempt.detail));
+  return `<div class="cp-strategy-note"><span class="cp-badge ${statusClass}">last attempt</span> ${esc(parts.join(' | '))}</div>`;
+}
+
+function renderCpRecoveryEffectiveness(effectiveness) {
+  if (!effectiveness || (!effectiveness.runCount && !effectiveness.failureCount && !effectiveness.successCount)) return '';
+  const statusClass = effectiveness.stuck ? 'failed' : (effectiveness.failureCount > effectiveness.successCount ? 'pending' : 'complete');
+  const summary = `runs ${effectiveness.runCount || 0} | completed ${effectiveness.successCount || 0} | failed ${effectiveness.failureCount || 0}`;
+  const note = effectiveness.recommendation ? ` ${effectiveness.recommendation}` : '';
+  return `<div class="cp-strategy-note"><span class="cp-badge ${statusClass}">recovery trend</span> ${esc(summary + note)}</div>`;
+}
+
+function renderCpAcknowledgedIncidents(items) {
+  if (!items || !items.length) return '';
+  return `
+    <div class="cp-theme-kpis">
+      ${items.map((item) => `<span><strong>${esc(String(item.label || item.scope || 'incident'))}</strong> acknowledged ${esc(formatEventTime(item.acknowledgedAt))}${item.owner ? ` by ${esc(item.owner)}` : ''}${item.note ? ` (${esc(item.note)})` : ''}</span>`).join('')}
+    </div>
+  `;
+}
+
+function renderCpIncidentHistory(history) {
+  if (!Array.isArray(history) || !history.length) return '';
+  return `
+    <div class="cp-theme-history compact">
+      ${history.map((entry) => `<span>${esc(String(entry.label || 'event'))}${entry.at ? ` ${esc(formatEventTime(entry.at))}` : ''}</span>`).join('')}
+    </div>
+  `;
+}
+
+function renderCpRuntimeHealth(runtimeHealth) {
+  if (!runtimeHealth) return '';
+  const worker = runtimeHealth.worker || {};
+  const lanes = Array.isArray(runtimeHealth.lanes) ? runtimeHealth.lanes : [];
+  return `
+    <div class="cp-theme-kpis">
+      <span><strong>Worker</strong> <span class="cp-badge ${worker.fresh ? 'complete' : 'failed'}">${esc(String(worker.status || 'unknown'))}</span>${worker.updatedAt ? ` updated ${esc(formatEventTime(worker.updatedAt))}` : ''}${worker.lagMinutes !== null && worker.lagMinutes !== undefined ? ` (${esc(String(worker.lagMinutes))}m lag)` : ''}</span>
+      ${lanes.map((lane) => `<span><strong>${esc(lane.label || 'Lane')}</strong> ${lane.at ? `${esc(formatEventTime(lane.at))}` : 'no recent activity'}${lane.lagMinutes !== null && lane.lagMinutes !== undefined ? ` (${esc(String(lane.lagMinutes))}m)` : ''}${lane.stale ? ' stale' : ''}</span>`).join('')}
+    </div>
+  `;
+}
+
+function renderCpDeadLetterReview(items) {
+  if (!items || !items.length) {
+    return '<div class="cp-theme-kpis"><span>No failed or dead-letter automation items right now.</span></div>';
+  }
+
+  return `
+    <div class="cp-table-wrap" id="cpAutomationDeadLetter">
+      <table class="cp-table">
+        <thead><tr><th>Lane</th><th>Product</th><th>Task</th><th>Status</th><th>Attempts</th><th>Last Error</th></tr></thead>
+        <tbody>${items.map((item) => `
+          <tr>
+            <td><span class="cp-badge ${item.status === 'dead_letter' ? 'failed' : 'pending'}">${esc(String(item.lane || '').replace(/_/g, ' '))}</span></td>
+            <td>${esc(item.productName || item.slug || 'Unknown product')}</td>
+            <td>${esc(String(item.title || '').replace(/_/g, ' '))}</td>
+            <td><span class="cp-badge ${item.status === 'dead_letter' ? 'failed' : 'pending'}">${esc(String(item.status || 'failed').replace(/_/g, ' '))}</span></td>
+            <td>${esc(String(item.attempts || 0))}${item.retryCount ? ` / retries ${esc(String(item.retryCount))}` : ''}${item.retryAfter ? `<div class="cp-strategy-note">retry after ${esc(formatEventTime(item.retryAfter))}</div>` : ''}</td>
+            <td><div class="cp-strategy-note">${esc(item.error || 'No error recorded')}</div></td>
+          </tr>
+        `).join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function retryAutomationLane(lane) {
+  const routeMap = {
+    'customer-ops': '/api/company/customer-ops/retry-all',
+    growth: '/api/company/growth/retry-all',
+    pricing: '/api/company/pricing/retry-all'
+  };
+  const url = routeMap[lane];
+  if (!url) return;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}'
+  });
+  if (!res.ok) {
+    throw new Error(`Retry lane failed: ${res.status}`);
+  }
+  companyHash = '';
+  await loadCompanyPanel(true);
+}
+
+async function runAutomationLaneNow(lane) {
+  const routeMap = {
+    customer_ops: '/api/company/customer-ops/run-now',
+    growth: '/api/company/growth/run-now',
+    pricing: '/api/company/pricing/run-now'
+  };
+  const url = routeMap[lane];
+  if (!url) return;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}'
+  });
+  if (!res.ok) {
+    throw new Error(`Run lane now failed: ${res.status}`);
+  }
+  companyHash = '';
+  await loadCompanyPanel(true);
+}
+
+function inspectAutomationLane(lane) {
+  if (lane === 'customer_ops' || lane === 'growth' || lane === 'pricing') {
+    scrollToAutomationRuntimeHealth();
+    setTimeout(() => {
+      scrollToAutomationDeadLetter();
+    }, 150);
+    return;
+  }
+  scrollToAutomationRuntimeHealth();
+}
+
+async function acknowledgeIncident(scope, label) {
+  const owner = window.prompt(`Who is handling ${label || scope}?`, 'dashboard');
+  if (owner === null) return;
+  const note = window.prompt(`Optional note for ${label || scope}:`, '') || '';
+  const res = await fetch('/api/company/incidents/acknowledge', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scope, owner: owner || 'dashboard', note })
+  });
+  if (!res.ok) {
+    throw new Error(`Incident acknowledge failed: ${res.status}`);
+  }
+  companyHash = '';
+  await loadCompanyPanel(true);
+}
+
+async function clearIncidentAcknowledgement(scope) {
+  const res = await fetch('/api/company/incidents/clear-ack', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ scope })
+  });
+  if (!res.ok) {
+    throw new Error(`Incident ack clear failed: ${res.status}`);
+  }
+  companyHash = '';
+  await loadCompanyPanel(true);
+}
+
+function scrollToAutomationDeadLetter() {
+  const table = document.getElementById('cpAutomationDeadLetter');
+  if (table) {
+    table.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+function scrollToAutomationRuntimeHealth() {
+  const runtimeNode = Array.from(document.querySelectorAll('#companyPanel .cp-theme-kpis')).find((node) =>
+    node.textContent && node.textContent.includes('Worker')
+  );
+  if (runtimeNode) {
+    runtimeNode.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 }
 
 function renderCpRecentEvents(items) {
@@ -1737,7 +2005,7 @@ function renderCpGrowthStatus(item) {
   const status = task.status || 'ready';
   const cls = status === 'completed'
     ? 'complete'
-    : ((status === 'queued' || status === 'processing') ? 'running' : 'pending');
+    : ((status === 'queued' || status === 'processing') ? 'running' : ((status === 'failed' || status === 'dead_letter') ? 'failed' : 'pending'));
   const actionPayload = encodeURIComponent(JSON.stringify({
     date: item.date,
     slug: item.slug,
@@ -1758,6 +2026,7 @@ function renderCpGrowthStatus(item) {
       <div class="cp-signals">
         ${status === 'ready' ? `<button class="cp-inline-btn" onclick="queueGrowthAction('${actionPayload}')">Queue</button>` : ''}
         ${status === 'queued' ? `<button class="cp-inline-btn" onclick="completeGrowthAction('${actionPayload}')">Complete</button>` : ''}
+        ${status === 'failed' || status === 'dead_letter' ? `<button class="cp-inline-btn" onclick="retryGrowthAction('${actionPayload}')">Retry</button>` : ''}
       </div>
     </div>
   `;
@@ -1789,6 +2058,10 @@ async function queueGrowthAction(payload) {
 
 async function completeGrowthAction(payload) {
   await postGrowthAction('/api/company/growth/complete', payload);
+}
+
+async function retryGrowthAction(payload) {
+  await postGrowthAction('/api/company/growth/retry', payload);
 }
 
 async function postGrowthAction(url, payload) {
@@ -2166,7 +2439,7 @@ function renderCpPricingHistory(history, recommendation) {
 function renderCpPricingStatus(item, payload) {
   const task = item && item.task ? item.task : { status: 'ready' };
   const status = task.status || 'ready';
-  const cls = status === 'completed' ? 'complete' : ((status === 'queued' || status === 'processing') ? 'running' : 'pending');
+  const cls = status === 'completed' ? 'complete' : ((status === 'queued' || status === 'processing') ? 'running' : ((status === 'failed' || status === 'dead_letter') ? 'failed' : 'pending'));
   const requiresApproval = item && item.recommendation && item.recommendation.mode === 'live_price_change_requires_approval';
   const approvedLiveChange = !!(task && (task.approvedLiveChange || (task.action && task.action.approvedLiveChange)));
   const modeLine = renderCpPricingModeLine(item, task);
@@ -2178,6 +2451,7 @@ function renderCpPricingStatus(item, payload) {
         ${status === 'ready' ? `<button class="cp-inline-btn" onclick="queuePricingAction('${payload}')">Queue</button>` : ''}
         ${requiresApproval && !approvedLiveChange ? `<button class="cp-inline-btn" onclick="approveLivePricingAction('${payload}')">Approve Live Change</button>` : ''}
         ${status === 'queued' ? `<button class="cp-inline-btn" onclick="completePricingAction('${payload}')">Complete</button>` : ''}
+        ${status === 'failed' || status === 'dead_letter' ? `<button class="cp-inline-btn" onclick="retryPricingAction('${payload}')">Retry</button>` : ''}
       </div>
       ${renderCpPricingTaskOutcome(task)}
     </div>
@@ -2253,6 +2527,10 @@ async function completePricingAction(payload) {
 
 async function approveLivePricingAction(payload) {
   await postPricingAction('/api/company/pricing/approve-live', payload);
+}
+
+async function retryPricingAction(payload) {
+  await postPricingAction('/api/company/pricing/retry', payload);
 }
 
 async function postPricingAction(url, payload) {
@@ -2347,7 +2625,7 @@ function renderCpCustomerOpsStatus(item) {
   const status = task.status || 'ready';
   const cls = status === 'completed'
     ? 'complete'
-    : ((status === 'queued' || status === 'processing') ? 'running' : 'pending');
+    : ((status === 'queued' || status === 'processing') ? 'running' : ((status === 'failed' || status === 'dead_letter') ? 'failed' : 'pending'));
   const isPublicThread = item && (item.recipientResolution === 'aggregate_public_threads' || item.recipientSource === 'community_threads');
   const actionPayload = encodeURIComponent(JSON.stringify({
     date: item.date,
@@ -2374,6 +2652,7 @@ function renderCpCustomerOpsStatus(item) {
       <div class="cp-signals">
         ${status === 'ready' ? `<button class="cp-inline-btn" onclick="queueCustomerOpsAction('${actionPayload}')">Queue</button>` : ''}
         ${status === 'queued' ? `<button class="cp-inline-btn" onclick="completeCustomerOpsAction('${actionPayload}')">Complete</button>` : ''}
+        ${status === 'failed' || status === 'dead_letter' ? `<button class="cp-inline-btn" onclick="retryCustomerOpsAction('${actionPayload}')">Retry</button>` : ''}
         ${status === 'completed' && isPublicThread && !task.publicReplyPosted ? `<button class="cp-inline-btn" onclick="markCustomerOpsPublicPosted('${actionPayload}')">Mark Posted</button>` : ''}
         ${status === 'completed' && isPublicThread && task.publicReplyPosted ? `<span class="cp-badge complete">posted live</span>` : ''}
       </div>
@@ -2447,6 +2726,10 @@ async function completeCustomerOpsAction(payload) {
 
 async function markCustomerOpsPublicPosted(payload) {
   await postCustomerOpsAction('/api/company/customer-ops/mark-public-posted', payload);
+}
+
+async function retryCustomerOpsAction(payload) {
+  await postCustomerOpsAction('/api/company/customer-ops/retry', payload);
 }
 
 async function postCustomerOpsAction(url, payload) {

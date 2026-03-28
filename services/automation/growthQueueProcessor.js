@@ -1,9 +1,10 @@
 const path = require('path');
 const { BASE_DIR } = require('../../shared/config');
 const { ensureDir, writeJson } = require('../../shared/fsUtils');
-const { loadGrowthQueueState, saveGrowthQueueState } = require('./growthQueue');
+const { loadGrowthQueueState, saveGrowthQueueState, getGrowthReliabilityConfig } = require('./growthQueue');
 const { executeGrowthTask } = require('./growthExecution');
 const { recordFactoryEvent } = require('../observability/factoryEvents');
+const { isRetryEligible, buildRetryAfter } = require('./retryBackoff');
 
 const RUNS_DIR = process.env.MAMBA_GROWTH_RUNS_DIR || path.join(BASE_DIR, 'automation', 'growth-runs');
 const PROCESSABLE_STATUSES = new Set(['queued']);
@@ -106,7 +107,7 @@ async function processQueuedGrowthTasks(limit = 3) {
   ensureDir(RUNS_DIR);
 
   const queuedEntries = Object.entries(state.actions || {})
-    .filter(([, task]) => task && PROCESSABLE_STATUSES.has(task.status))
+    .filter(([, task]) => task && PROCESSABLE_STATUSES.has(task.status) && isRetryEligible(task))
     .sort((a, b) => {
       const aTime = new Date((a[1] && a[1].queuedAt) || 0).getTime();
       const bTime = new Date((b[1] && b[1].queuedAt) || 0).getTime();
@@ -166,8 +167,9 @@ async function processQueuedGrowthTasks(limit = 3) {
     } catch (error) {
       state.actions[id] = {
         ...state.actions[id],
-        status: 'failed',
+        status: ((state.actions[id].attempts || 0) >= getGrowthReliabilityConfig().maxRetries) ? 'dead_letter' : 'failed',
         failedAt: new Date().toISOString(),
+        retryAfter: ((state.actions[id].attempts || 0) >= getGrowthReliabilityConfig().maxRetries) ? null : buildRetryAfter(state.actions[id].attempts || 1),
         error: error.message,
         updatedAt: new Date().toISOString()
       };

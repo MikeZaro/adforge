@@ -55,7 +55,23 @@
       "currentImprovement": null,
       "runId": "reviewer-2026-03-25-10",
       "fixAttempts": 0,
-      "reason": "Review agent found no more improvements needed"
+      "reason": "Review agent found no more improvements needed",
+      "priorityScore": 10,
+      "priorityReasons": [],
+      "priorityActionClass": "core_experience",
+      "priorityRecommendation": "Monitor signals and keep improving the core product experience.",
+      "priorityStrategyNote": "The current core experience theme remains the best operating hypothesis right now.",
+      "themeHistory": [
+        {
+          "at": "2026-03-28T23:32:09.514Z",
+          "actionClass": "core_experience",
+          "switchedFrom": null,
+          "score": 10,
+          "recommendation": "Monitor signals and keep improving the core product experience.",
+          "strategyNote": "The current core experience theme remains the best operating hypothesis right now."
+        }
+      ],
+      "phase": "intensive"
     },
     "topScore": 8.2,
     "topProduct": "LeadScout — AI-Powered Cold Outreach Research & Personalization",
@@ -63,14 +79,57 @@
     "approved": true,
     "approvedAt": "2026-03-25T21:06:53.896Z",
     "approvedForDeploy": true,
-    "approvedForDeployAt": "2026-03-25T22:42:43.048Z"
+    "approvedForDeployAt": "2026-03-25T22:42:43.048Z",
+    "funnelStage": "iterate",
+    "funnelStageChangedAt": "2026-03-28T23:32:09.620Z",
+    "batchIndex": 0,
+    "batchSourceDate": null,
+    "validationWindowDays": 14,
+    "culledAt": null,
+    "cullReason": null,
+    "productBrief": {
+      "file": "products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/PRODUCT-BRIEF.md",
+      "generatedAt": "2026-03-28T23:08:46.655Z"
+    },
+    "contentIteration": {
+      "status": "pending",
+      "iteration": 0,
+      "lastIteratedAt": null
+    },
+    "marketingIteration": {
+      "landing": {
+        "status": "pending",
+        "iteration": 0,
+        "lastIteratedAt": null
+      },
+      "adCopy": {
+        "status": "pending",
+        "iteration": 0,
+        "lastIteratedAt": null
+      },
+      "abApply": {
+        "status": "pending",
+        "lastAppliedAt": null,
+        "appliedTests": []
+      }
+    },
+    "outcomes": {
+      "demandValidated": true,
+      "buildSucceeded": true,
+      "deployed": true,
+      "signupCount": 0,
+      "failureReason": null
+    }
   },
   "2026-03-26": {
     "research": {
       "status": "complete",
       "startTime": "2026-03-26T00:01:35.318Z",
       "runId": "market-research-2026-03-26",
-      "file": "research/2026-03-26-pain-points.md"
+      "file": "research/2026-03-26-pain-points.md",
+      "qualityWarnings": [
+        "All evidence from single platform (reddit)"
+      ]
     },
     "marketingPlan": {
       "status": "complete",
@@ -131,7 +190,24 @@
     },
     "iterate": {
       "status": "pending",
-      "iteration": 0
+      "iteration": 0,
+      "priorityScore": 0,
+      "priorityReasons": [
+        "not yet truly launch-ready"
+      ],
+      "priorityActionClass": "core_experience",
+      "priorityRecommendation": "Monitor signals and keep improving the core product experience.",
+      "priorityStrategyNote": "The current core experience theme remains the best operating hypothesis right now.",
+      "themeHistory": [
+        {
+          "at": "2026-03-28T23:32:09.626Z",
+          "actionClass": "core_experience",
+          "switchedFrom": null,
+          "score": 0,
+          "recommendation": "Monitor signals and keep improving the core product experience.",
+          "strategyNote": "The current core experience theme remains the best operating hypothesis right now."
+        }
+      ]
     },
     "topScore": 8.4,
     "topProduct": "TicketGenius — AI Support Ticket Triage & Auto-Response",
@@ -144,6 +220,46 @@
       "startTime": "2026-03-26T01:35:13.770Z",
       "runId": "tech-research-2026-03-26",
       "retries": 1
+    },
+    "funnelStage": "build",
+    "funnelStageChangedAt": null,
+    "batchIndex": 0,
+    "batchSourceDate": null,
+    "validationWindowDays": 14,
+    "culledAt": null,
+    "cullReason": null,
+    "productBrief": {
+      "file": "products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/PRODUCT-BRIEF.md",
+      "generatedAt": "2026-03-28T23:08:47.154Z"
+    },
+    "contentIteration": {
+      "status": "pending",
+      "iteration": 0,
+      "lastIteratedAt": null
+    },
+    "marketingIteration": {
+      "landing": {
+        "status": "pending",
+        "iteration": 0,
+        "lastIteratedAt": null
+      },
+      "adCopy": {
+        "status": "pending",
+        "iteration": 0,
+        "lastIteratedAt": null
+      },
+      "abApply": {
+        "status": "pending",
+        "lastAppliedAt": null,
+        "appliedTests": []
+      }
+    },
+    "outcomes": {
+      "demandValidated": true,
+      "buildSucceeded": true,
+      "deployed": null,
+      "signupCount": 1,
+      "failureReason": null
     }
   },
   "2026-03-27": {
@@ -188,14 +304,17 @@
         "conversion": 0,
         "replyRate": 0,
         "pilotInterest": 0,
-        "bookedCalls": 0,
+        "leadQuality": 0,
+        "qualifiedLeads": 0,
         "feedbackEngagement": 0
       },
       "reviewReasons": [
-        "Signups: 0 (min: 10) — FAIL",
-        "Conversion rate: no page views yet — FAIL",
-        "High-intent responses: 0 (min: 3) — FAIL"
-      ]
+        "Signups: 0 (min: 10) - FAIL",
+        "Conversion rate: no page views yet - FAIL",
+        "High-intent responses: 0 (min: 3) - FAIL",
+        "Qualified leads: 0 (min: 2) - FAIL"
+      ],
+      "qualifiedLeads": 0
     },
     "spec": {
       "status": "pending"
@@ -211,21 +330,155 @@
     },
     "iterate": {
       "status": "pending",
-      "iteration": 0
+      "iteration": 0,
+      "priorityScore": 0,
+      "priorityReasons": [
+        "not yet truly launch-ready"
+      ],
+      "priorityActionClass": "core_experience",
+      "priorityRecommendation": "Monitor signals and keep improving the core product experience.",
+      "priorityStrategyNote": "The current core experience theme remains the best operating hypothesis right now.",
+      "themeHistory": [
+        {
+          "at": "2026-03-28T23:32:09.620Z",
+          "actionClass": "core_experience",
+          "switchedFrom": null,
+          "score": 0,
+          "recommendation": "Monitor signals and keep improving the core product experience.",
+          "strategyNote": "The current core experience theme remains the best operating hypothesis right now."
+        }
+      ]
     },
     "topScore": 8.7,
     "topProduct": "AuthAssist — AI Prior Authorization Automation for Medical Practices",
     "slug": "authassist-ai-prior-authorization-automa",
     "approved": true,
     "approvedAt": "2026-03-27T16:05:52.720Z",
-    "skipped": false
+    "skipped": false,
+    "funnelStage": "validate",
+    "funnelStageChangedAt": null,
+    "batchIndex": 0,
+    "batchSourceDate": null,
+    "validationWindowDays": 14,
+    "culledAt": null,
+    "cullReason": null,
+    "productBrief": {
+      "file": "products/2026-03-27-authassist-ai-prior-authorization-automa/PRODUCT-BRIEF.md",
+      "generatedAt": "2026-03-28T23:08:47.136Z"
+    },
+    "contentIteration": {
+      "status": "pending",
+      "iteration": 0,
+      "lastIteratedAt": null
+    },
+    "marketingIteration": {
+      "landing": {
+        "status": "pending",
+        "iteration": 0,
+        "lastIteratedAt": null
+      },
+      "adCopy": {
+        "status": "pending",
+        "iteration": 0,
+        "lastIteratedAt": null
+      },
+      "abApply": {
+        "status": "pending",
+        "lastAppliedAt": null,
+        "appliedTests": []
+      }
+    }
   },
   "2026-03-28": {
     "research": {
-      "status": "failed",
+      "status": "complete",
       "startTime": "2026-03-28T00:49:01.752Z",
       "runId": "market-research-2026-03-28",
-      "retries": 3
+      "retries": 3,
+      "qualityWarnings": [
+        "All evidence from single platform (reddit)"
+      ],
+      "file": "research/2026-03-28-pain-points.md"
+    },
+    "marketingPlan": {
+      "status": "running",
+      "startTime": "2026-03-28T23:31:49.130Z",
+      "runId": "marketing-plan-2026-03-28",
+      "retries": 1
+    },
+    "landingPage": {
+      "status": "pending"
+    },
+    "content": {
+      "status": "pending"
+    },
+    "socialPost": {
+      "status": "pending"
+    },
+    "monitor": {
+      "status": "gate_passed",
+      "signups": 0,
+      "threshold": 50,
+      "demandScore": 0,
+      "scoreThreshold": 60,
+      "pageViews": 0,
+      "repliesOrClicks": 0,
+      "pilotInterests": 0,
+      "bookedCalls": 0,
+      "scoreBreakdown": null,
+      "minSignups": 10,
+      "minConversionRate": 0.05,
+      "minHighIntentResponses": 3,
+      "reviewStatus": null,
+      "reviewReasons": [],
+      "reviewedAt": null,
+      "forceBuild": true
+    },
+    "spec": {
+      "status": "running",
+      "productName": "CRMAutoSync — AI-Powered CRM Data Entry from Sales Calls",
+      "slug": "crmautosync-ai-powered-crm-data-entry-fr",
+      "startTime": "2026-03-28T23:13:48.875Z",
+      "runId": "writer-2026-03-28"
+    },
+    "build": {
+      "status": "pending"
+    },
+    "debug": {
+      "status": "pending"
+    },
+    "deploy": {
+      "status": "pending"
+    },
+    "iterate": {
+      "status": "pending",
+      "iteration": 0
+    },
+    "funnelStage": "build",
+    "funnelStageChangedAt": "2026-03-28T23:13:45.028Z",
+    "batchIndex": 0,
+    "batchSourceDate": null,
+    "validationWindowDays": 14,
+    "culledAt": null,
+    "cullReason": null,
+    "topScore": 8.3,
+    "topProduct": "CRMAutoSync — AI-Powered CRM Data Entry from Sales Calls",
+    "slug": "crmautosync-ai-powered-crm-data-entry-fr",
+    "productBrief": {
+      "file": "products/2026-03-28-crmautosync-ai-powered-crm-data-entry-fr/PRODUCT-BRIEF.md",
+      "generatedAt": "2026-03-28T23:10:46.515Z"
+    },
+    "_batchExpanded": true,
+    "approved": true,
+    "approvedAt": "2026-03-28T23:13:45.028Z",
+    "approvedForDeploy": true,
+    "approvedForDeployAt": "2026-03-28T23:13:45.029Z"
+  },
+  "2026-03-28-2": {
+    "research": {
+      "status": "running",
+      "startTime": "2026-03-28T23:10:46.779Z",
+      "runId": "market-research-2026-03-28-2"
     },
     "marketingPlan": {
       "status": "pending"
@@ -246,6 +499,8 @@
       "demandScore": 0,
       "scoreThreshold": 60,
       "pageViews": 0,
+      "uniquePageViews": 0,
+      "qualifiedLeads": 0,
       "repliesOrClicks": 0,
       "pilotInterests": 0,
       "bookedCalls": 0,
@@ -253,9 +508,16 @@
       "minSignups": 10,
       "minConversionRate": 0.05,
       "minHighIntentResponses": 3,
+      "minQualifiedLeads": 2,
       "reviewStatus": null,
       "reviewReasons": [],
-      "reviewedAt": null
+      "reviewedAt": null,
+      "pageviewSessions": {},
+      "scrollDepthAvg": 0,
+      "formViewRate": 0,
+      "ctaClickRate": 0,
+      "avgTimeOnPage": 0,
+      "topDropOffSection": null
     },
     "spec": {
       "status": "pending"
@@ -271,7 +533,199 @@
     },
     "iterate": {
       "status": "pending",
-      "iteration": 0
+      "iteration": 0,
+      "phase": "intensive",
+      "lastIterationDate": null,
+      "waitingSince": null,
+      "metricsSnapshot": null,
+      "priorityScore": 0,
+      "priorityReasons": [
+        "not yet truly launch-ready"
+      ],
+      "priorityActionClass": "core_experience",
+      "priorityRecommendation": "Monitor signals and keep improving the core product experience.",
+      "priorityStrategyNote": "The current core experience theme remains the best operating hypothesis right now.",
+      "themeHistory": [
+        {
+          "at": "2026-03-28T23:32:09.620Z",
+          "actionClass": "core_experience",
+          "switchedFrom": null,
+          "score": 0,
+          "recommendation": "Monitor signals and keep improving the core product experience.",
+          "strategyNote": "The current core experience theme remains the best operating hypothesis right now."
+        }
+      ]
+    },
+    "contentIteration": {
+      "status": "pending",
+      "iteration": 0,
+      "lastIteratedAt": null
+    },
+    "marketingIteration": {
+      "landing": {
+        "status": "pending",
+        "iteration": 0,
+        "lastIteratedAt": null
+      },
+      "adCopy": {
+        "status": "pending",
+        "iteration": 0,
+        "lastIteratedAt": null
+      },
+      "abApply": {
+        "status": "pending",
+        "lastAppliedAt": null,
+        "appliedTests": []
+      }
+    },
+    "outcomes": {
+      "demandValidated": null,
+      "buildSucceeded": null,
+      "deployed": null,
+      "signupCount": 0,
+      "failureReason": null
+    },
+    "funnelStage": "validate",
+    "funnelStageChangedAt": "2026-03-28T23:10:46.520Z",
+    "batchIndex": 1,
+    "batchSourceDate": "2026-03-28",
+    "validationWindowDays": 14,
+    "culledAt": null,
+    "cullReason": null,
+    "topScore": 7.9,
+    "topProduct": "ContractGuard — Smart Contract Renewal Alert System",
+    "slug": "contractguard-smart-contract-renewal-ale",
+    "approved": true,
+    "productBrief": {
+      "file": "products/2026-03-28-2-contractguard-smart-contract-renewal-ale/PRODUCT-BRIEF.md",
+      "generatedAt": "2026-03-28T23:10:46.527Z"
+    }
+  },
+  "2026-03-28-3": {
+    "research": {
+      "status": "running",
+      "startTime": "2026-03-28T23:10:46.839Z",
+      "runId": "market-research-2026-03-28-3"
+    },
+    "marketingPlan": {
+      "status": "pending"
+    },
+    "landingPage": {
+      "status": "pending"
+    },
+    "content": {
+      "status": "pending"
+    },
+    "socialPost": {
+      "status": "pending"
+    },
+    "monitor": {
+      "status": "pending",
+      "signups": 0,
+      "threshold": 50,
+      "demandScore": 0,
+      "scoreThreshold": 60,
+      "pageViews": 0,
+      "uniquePageViews": 0,
+      "qualifiedLeads": 0,
+      "repliesOrClicks": 0,
+      "pilotInterests": 0,
+      "bookedCalls": 0,
+      "scoreBreakdown": null,
+      "minSignups": 10,
+      "minConversionRate": 0.05,
+      "minHighIntentResponses": 3,
+      "minQualifiedLeads": 2,
+      "reviewStatus": null,
+      "reviewReasons": [],
+      "reviewedAt": null,
+      "pageviewSessions": {},
+      "scrollDepthAvg": 0,
+      "formViewRate": 0,
+      "ctaClickRate": 0,
+      "avgTimeOnPage": 0,
+      "topDropOffSection": null
+    },
+    "spec": {
+      "status": "pending"
+    },
+    "build": {
+      "status": "pending"
+    },
+    "debug": {
+      "status": "pending"
+    },
+    "deploy": {
+      "status": "pending"
+    },
+    "iterate": {
+      "status": "pending",
+      "iteration": 0,
+      "phase": "intensive",
+      "lastIterationDate": null,
+      "waitingSince": null,
+      "metricsSnapshot": null,
+      "priorityScore": 0,
+      "priorityReasons": [
+        "not yet truly launch-ready"
+      ],
+      "priorityActionClass": "core_experience",
+      "priorityRecommendation": "Monitor signals and keep improving the core product experience.",
+      "priorityStrategyNote": "The current core experience theme remains the best operating hypothesis right now.",
+      "themeHistory": [
+        {
+          "at": "2026-03-28T23:32:09.620Z",
+          "actionClass": "core_experience",
+          "switchedFrom": null,
+          "score": 0,
+          "recommendation": "Monitor signals and keep improving the core product experience.",
+          "strategyNote": "The current core experience theme remains the best operating hypothesis right now."
+        }
+      ]
+    },
+    "contentIteration": {
+      "status": "pending",
+      "iteration": 0,
+      "lastIteratedAt": null
+    },
+    "marketingIteration": {
+      "landing": {
+        "status": "pending",
+        "iteration": 0,
+        "lastIteratedAt": null
+      },
+      "adCopy": {
+        "status": "pending",
+        "iteration": 0,
+        "lastIteratedAt": null
+      },
+      "abApply": {
+        "status": "pending",
+        "lastAppliedAt": null,
+        "appliedTests": []
+      }
+    },
+    "outcomes": {
+      "demandValidated": null,
+      "buildSucceeded": null,
+      "deployed": null,
+      "signupCount": 0,
+      "failureReason": null
+    },
+    "funnelStage": "validate",
+    "funnelStageChangedAt": "2026-03-28T23:10:46.528Z",
+    "batchIndex": 2,
+    "batchSourceDate": "2026-03-28",
+    "validationWindowDays": 14,
+    "culledAt": null,
+    "cullReason": null,
+    "topScore": 7.5,
+    "topProduct": "PayrollSync — Automated Payroll-to-Accounting Data Bridge",
+    "slug": "payrollsync-automated-payroll-to-account",
+    "approved": true,
+    "productBrief": {
+      "file": "products/2026-03-28-3-payrollsync-automated-payroll-to-account/PRODUCT-BRIEF.md",
+      "generatedAt": "2026-03-28T23:10:46.536Z"
     }
   }
 }

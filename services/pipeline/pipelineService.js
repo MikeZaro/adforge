@@ -1328,19 +1328,19 @@ async function checkPipeline() {
 
   // === FUNNEL: Process validation-stage products from previous days ===
   const activeValidations = Object.entries(state)
-    .filter(([key, ds]) => ds && ds.funnelStage === 'validate' && !ds.skipped && !key.startsWith(today))
-    .sort((a, b) => (b[1].monitor && b[1].monitor.demandScore || 0) - (a[1].monitor && a[1].monitor.demandScore || 0));
+    .filter(([key, ds]) => ds && ds.slug && ds.funnelStage === 'validate' && !ds.skipped && !key.startsWith(today))
+    .sort((a, b) => ((b[1].monitor && b[1].monitor.demandScore) || 0) - ((a[1].monitor && a[1].monitor.demandScore) || 0));
 
-  for (const [key, ds] of activeValidations) {
-    await runPipelineForDate(key, state);
+  for (const [key] of activeValidations) {
+    try { await runPipelineForDate(key, state); } catch (e) { console.error(`[pipeline] Funnel validate error for ${key}:`, e.message); }
   }
 
   // === FUNNEL: Process build-stage products ===
   const activeBuilds = Object.entries(state)
-    .filter(([key, ds]) => ds && ds.funnelStage === 'build' && !ds.skipped);
+    .filter(([key, ds]) => ds && ds.slug && ds.funnelStage === 'build' && !ds.skipped);
 
-  for (const [key, ds] of activeBuilds) {
-    if (key !== today) await runPipelineForDate(key, state);
+  for (const [key] of activeBuilds) {
+    try { if (key !== today) await runPipelineForDate(key, state); } catch (e) { console.error(`[pipeline] Funnel build error for ${key}:`, e.message); }
   }
 
   const rankedPastCandidates = await rankPastIterationCandidates(state, today);

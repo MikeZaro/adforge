@@ -2,3 +2,6 @@ node_modules/
 *.log
 .env
 !.env.example
+config/email-config.json
+config/social-config.json
+config/google-credentials.json

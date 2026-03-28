@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { requireDashboardAdmin } = require('../middleware/adminAuth');
 const { BASE_DIR } = require('../../shared/config');
+const { WORKER_STATUS_FILE } = require('../../shared/paths');
 const { loadPipelineState } = require('../../services/pipeline/pipelineState');
 const { listSubscriptions, summarizeSubscriptionsByProduct } = require('../../services/integrations/stripeService');
 const { normalizeWaitlistData, summarizeWaitlist } = require('../../services/integrations/waitlistService');
@@ -11,13 +12,17 @@ const { loadChannelScores } = require('../../services/pipeline/channelScoring');
 const { rankPastIterationCandidates } = require('../../services/pipeline/pipelineService');
 const { aggregateProductUsageBySlug } = require('../../services/analytics/productUsageAnalytics');
 const { buildLifecycleActions, attachLifecycleDrafts } = require('../../services/automation/lifecycleAutomation');
-const { buildActionId, enrichCustomerOpsActions, setCustomerOpsStatus, loadCustomerOpsState, markCustomerOpsPublicPosted } = require('../../services/automation/customerOpsQueue');
+const { buildActionId, enrichCustomerOpsActions, setCustomerOpsStatus, loadCustomerOpsState, markCustomerOpsPublicPosted, retryCustomerOpsTask, retryCustomerOpsLane } = require('../../services/automation/customerOpsQueue');
 const { enrichCustomerOpsRecipients } = require('../../services/automation/customerOpsRecipients');
+const { processQueuedCustomerOpsTasks } = require('../../services/automation/customerOpsProcessor');
 const { buildGrowthQueue } = require('../../services/automation/growthDecisionEngine');
-const { buildGrowthActionId, enrichGrowthQueueActions, setGrowthActionStatus } = require('../../services/automation/growthQueue');
-const { buildPricingActionId, enrichPricingActions, loadPricingQueueState, setPricingActionStatus } = require('../../services/automation/pricingQueue');
+const { buildGrowthActionId, enrichGrowthQueueActions, setGrowthActionStatus, retryGrowthAction, retryGrowthLane } = require('../../services/automation/growthQueue');
+const { processQueuedGrowthTasks } = require('../../services/automation/growthQueueProcessor');
+const { buildPricingActionId, enrichPricingActions, loadPricingQueueState, setPricingActionStatus, retryPricingAction, retryPricingLane } = require('../../services/automation/pricingQueue');
 const { loadGrowthExecutionConfig } = require('../../services/automation/growthExecution');
-const { getRecentFactoryEvents } = require('../../services/observability/factoryEvents');
+const { processQueuedPricingTasks } = require('../../services/automation/pricingProcessor');
+const { getRecentFactoryEvents, recordFactoryEvent } = require('../../services/observability/factoryEvents');
+const { normalizeScope, loadIncidentAcks, acknowledgeIncident, clearIncidentAcknowledgement } = require('../../services/observability/incidentAcks');
 const { buildPricingIntelligence } = require('../../services/pricing/pricingIntelligence');
 const { loadProxyUsageCostsByProduct, buildCostIntelligence } = require('../../services/analytics/costIntelligence');
 
@@ -367,6 +372,496 @@ function buildCustomerOpsOutcome(action, task, product) {
   };
 }
 
+function summarizeAutomationHealth(customerOpsQueue, growthQueue, pricingIntelligence) {
+  const allTasks = []
+    .concat((customerOpsQueue || []).map((item) => ({ lane: 'customer_ops', task: item.task || {} })))
+    .concat((growthQueue || []).map((item) => ({ lane: 'growth', task: item.task || {} })))
+    .concat((pricingIntelligence || []).map((item) => ({ lane: 'pricing', task: item.task || {} })));
+
+  const summary = {
+    queued: 0,
+    processing: 0,
+    failed: 0,
+    deadLetter: 0,
+    byLane: {
+      customer_ops: { failed: 0, deadLetter: 0 },
+      growth: { failed: 0, deadLetter: 0 },
+      pricing: { failed: 0, deadLetter: 0 }
+    }
+  };
+
+  allTasks.forEach(({ lane, task }) => {
+    const status = task.status || 'ready';
+    if (status === 'queued') summary.queued += 1;
+    if (status === 'processing') summary.processing += 1;
+    if (status === 'failed') {
+      summary.failed += 1;
+      summary.byLane[lane].failed += 1;
+    }
+    if (status === 'dead_letter') {
+      summary.deadLetter += 1;
+      summary.byLane[lane].deadLetter += 1;
+    }
+  });
+
+  return summary;
+}
+
+function buildDeadLetterReview(customerOpsQueue, growthQueue, pricingIntelligence) {
+  const items = []
+    .concat((customerOpsQueue || []).map((item) => ({
+      lane: 'customer_ops',
+      productName: item.productName || item.slug || 'Unknown product',
+      slug: item.slug || null,
+      title: item.title || item.type || 'Customer ops task',
+      task: item.task || {}
+    })))
+    .concat((growthQueue || []).map((item) => ({
+      lane: 'growth',
+      productName: item.productName || item.slug || 'Unknown product',
+      slug: item.slug || null,
+      title: item.recommendation || item.action || 'Growth task',
+      task: item.task || {}
+    })))
+    .concat((pricingIntelligence || []).map((item) => ({
+      lane: 'pricing',
+      productName: item.name || item.slug || 'Unknown product',
+      slug: item.slug || null,
+      title: (item.recommendation && item.recommendation.band) || 'Pricing task',
+      task: item.task || {}
+    })));
+
+  return items
+    .filter((item) => ['failed', 'dead_letter'].includes(item.task.status))
+    .map((item) => ({
+      lane: item.lane,
+      productName: item.productName,
+      slug: item.slug,
+      title: item.title,
+      status: item.task.status || 'failed',
+      attempts: item.task.attempts || 0,
+      retryCount: item.task.retryCount || 0,
+      retryAfter: item.task.retryAfter || null,
+      error: item.task.error || '',
+      updatedAt: item.task.updatedAt || item.task.failedAt || null
+    }))
+    .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())
+    .slice(0, 12);
+}
+
+function buildRuntimeHealth(recentEvents = []) {
+  const workerStatus = fs.existsSync(WORKER_STATUS_FILE)
+    ? JSON.parse(fs.readFileSync(WORKER_STATUS_FILE, 'utf8'))
+    : null;
+
+  const now = Date.now();
+  const workerUpdatedAt = workerStatus && workerStatus.updatedAt ? new Date(workerStatus.updatedAt).getTime() : null;
+  const workerLagMinutes = workerUpdatedAt ? Math.round((now - workerUpdatedAt) / 60000) : null;
+  const workerFresh = workerLagMinutes !== null ? workerLagMinutes <= 2 : false;
+
+  const latestByTypePrefix = (prefixes) => {
+    const match = recentEvents.find((event) => prefixes.some((prefix) => String(event.type || '').startsWith(prefix)));
+    return match ? match.at : null;
+  };
+
+  const customerOpsAt = latestByTypePrefix(['customer_ops.completed', 'customer_ops.processing_started']);
+  const growthAt = latestByTypePrefix(['growth.completed', 'growth.processing_started']);
+  const pricingAt = latestByTypePrefix(['pricing.completed', 'pricing.processing_started']);
+
+  const buildLane = (label, at) => {
+    const ts = at ? new Date(at).getTime() : null;
+    const lagMinutes = ts ? Math.round((now - ts) / 60000) : null;
+    return {
+      label,
+      at: at || null,
+      lagMinutes,
+      stale: lagMinutes !== null ? lagMinutes > 10 : true
+    };
+  };
+
+  return {
+    worker: {
+      status: workerStatus && workerStatus.status ? workerStatus.status : 'unknown',
+      updatedAt: workerStatus && workerStatus.updatedAt ? workerStatus.updatedAt : null,
+      lagMinutes: workerLagMinutes,
+      fresh: workerFresh
+    },
+    lanes: [
+      buildLane('Customer Ops', customerOpsAt),
+      buildLane('Growth', growthAt),
+      buildLane('Pricing', pricingAt)
+    ]
+  };
+}
+
+function getRecoveryConditionStats(scope, recentEvents = []) {
+  const normalizedScope = normalizeScope(scope);
+  const recommendationType = `ops.recovery_recommendation.${normalizedScope}`;
+  const incidentType = `ops.incident.${normalizedScope}`;
+  const matching = recentEvents
+    .filter((event) => event.type === recommendationType || event.type === incidentType)
+    .sort((a, b) => new Date(a.at || 0).getTime() - new Date(b.at || 0).getTime());
+
+  const firstAt = matching.length ? matching[0].at : null;
+  const firstTs = firstAt ? new Date(firstAt).getTime() : null;
+  const unresolvedMinutes = firstTs ? Math.max(0, Math.round((Date.now() - firstTs) / 60000)) : 0;
+
+  return {
+    count: matching.length,
+    firstAt,
+    unresolvedMinutes
+  };
+}
+
+function buildRecoveryRecommendations(runtimeHealth, automationHealth, recentEvents = [], ackState = {}) {
+  const recommendations = [];
+  const worker = runtimeHealth && runtimeHealth.worker ? runtimeHealth.worker : null;
+  const lanes = runtimeHealth && Array.isArray(runtimeHealth.lanes) ? runtimeHealth.lanes : [];
+
+  if (!worker || !worker.fresh) {
+    const stats = getRecoveryConditionStats('worker', recentEvents);
+    const escalated = stats.unresolvedMinutes >= 30 || stats.count >= 3;
+    const scopeKey = normalizeScope('worker');
+    const ack = ackState[scopeKey] || null;
+    const acked = !!(ack && ack.acknowledgedAt && stats.firstAt && new Date(ack.acknowledgedAt).getTime() >= new Date(stats.firstAt).getTime());
+    recommendations.push({
+      level: escalated ? 'critical' : 'warning',
+      scope: 'worker',
+      scopeKey,
+      incident: escalated,
+      acknowledged: acked,
+      acknowledgedAt: acked ? ack.acknowledgedAt : null,
+      acknowledgementOwner: acked ? (ack.owner || '') : '',
+      acknowledgementNote: acked ? (ack.note || '') : '',
+      lastAttempt: buildRecoveryAttemptSummary(scopeKey, recentEvents),
+      recoveryEffectiveness: buildRecoveryEffectiveness(scopeKey, recentEvents),
+      strategyNote: buildIncidentStrategyNote(scopeKey, recentEvents),
+      history: buildIncidentHistory(scopeKey, recentEvents),
+      ageMinutes: stats.unresolvedMinutes,
+      message: escalated
+        ? 'Worker heartbeat has stayed stale long enough to be treated as an ops incident. Check the worker process and restore automation.'
+        : 'Worker heartbeat looks stale. Check the worker process and restart automation if needed.',
+      action: {
+        type: 'worker_check',
+        label: 'Check Worker'
+      }
+    });
+  }
+
+  lanes.forEach((lane) => {
+    if (lane && lane.stale) {
+      const laneKey = normalizeScope(lane.label);
+      const stats = getRecoveryConditionStats(lane.label, recentEvents);
+      const escalated = stats.unresolvedMinutes >= 45 || stats.count >= 3;
+      const ack = ackState[laneKey] || null;
+      const acked = !!(ack && ack.acknowledgedAt && stats.firstAt && new Date(ack.acknowledgedAt).getTime() >= new Date(stats.firstAt).getTime());
+      const recoveryEffectiveness = buildRecoveryEffectiveness(laneKey, recentEvents);
+      const stuck = !!(recoveryEffectiveness && recoveryEffectiveness.stuck);
+      recommendations.push({
+        level: escalated ? 'critical' : 'warning',
+        scope: lane.label,
+        scopeKey: laneKey,
+        incident: escalated,
+        acknowledged: acked,
+        acknowledgedAt: acked ? ack.acknowledgedAt : null,
+        acknowledgementOwner: acked ? (ack.owner || '') : '',
+        acknowledgementNote: acked ? (ack.note || '') : '',
+        lastAttempt: buildRecoveryAttemptSummary(laneKey, recentEvents),
+        recoveryEffectiveness,
+        strategyNote: buildIncidentStrategyNote(laneKey, recentEvents),
+        history: buildIncidentHistory(laneKey, recentEvents),
+        ageMinutes: stats.unresolvedMinutes,
+        message: stuck
+          ? `${lane.label} lane remains stale and repeated recovery runs are not helping. Inspect runtime, logs, and queue state before retrying again.`
+          : (escalated
+            ? `${lane.label} lane has remained stale and now needs incident-level attention. Re-run the lane and verify worker activity.`
+            : `${lane.label} lane looks stale. Verify queue processing and recent worker activity.`),
+        action: stuck
+          ? {
+              type: 'inspect_lane',
+              lane: laneKey,
+              label: `Inspect ${lane.label}`
+            }
+          : {
+              type: 'run_lane_now',
+              lane: laneKey,
+              label: `Run ${lane.label} Now`
+            }
+      });
+    }
+  });
+
+  if (automationHealth && automationHealth.deadLetter > 0) {
+    const stats = getRecoveryConditionStats('dead_letter', recentEvents);
+    const escalated = stats.unresolvedMinutes >= 60 || stats.count >= 3 || automationHealth.deadLetter >= 5;
+    const scopeKey = normalizeScope('dead_letter');
+    const ack = ackState[scopeKey] || null;
+    const acked = !!(ack && ack.acknowledgedAt && stats.firstAt && new Date(ack.acknowledgedAt).getTime() >= new Date(stats.firstAt).getTime());
+    recommendations.push({
+      level: escalated ? 'critical' : 'warning',
+      scope: 'dead_letter',
+      scopeKey,
+      incident: escalated,
+      acknowledged: acked,
+      acknowledgedAt: acked ? ack.acknowledgedAt : null,
+      acknowledgementOwner: acked ? (ack.owner || '') : '',
+      acknowledgementNote: acked ? (ack.note || '') : '',
+      lastAttempt: null,
+      recoveryEffectiveness: null,
+      strategyNote: buildIncidentStrategyNote(scopeKey, recentEvents),
+      history: buildIncidentHistory(scopeKey, recentEvents),
+      ageMinutes: stats.unresolvedMinutes,
+      message: escalated
+        ? `${automationHealth.deadLetter} automation task(s) remain in dead-letter state and now need incident-level review before more retries.`
+        : `${automationHealth.deadLetter} automation task(s) are in dead-letter state and need review before more retries.`,
+      action: {
+        type: 'review_dead_letter',
+        label: 'Review Dead Letter'
+      }
+    });
+  }
+
+  return recommendations.slice(0, 6);
+}
+
+function emitRecoveryRecommendationEvents(recommendations, recentEvents = []) {
+  const lookbackMs = 30 * 60 * 1000;
+  const incidentLookbackMs = 60 * 60 * 1000;
+  const now = Date.now();
+
+  recommendations.forEach((item) => {
+    const type = `ops.recovery_recommendation.${String(item.scope || 'general').toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+    const recentlyLogged = recentEvents.some((event) => {
+      if (event.type !== type) return false;
+      const at = new Date(event.at || 0).getTime();
+      if (!at || Number.isNaN(at)) return false;
+      return (now - at) < lookbackMs;
+    });
+
+    if (!recentlyLogged) {
+      recordFactoryEvent(type, {
+        scope: item.scope || 'general',
+        message: item.message || '',
+        level: item.level || 'warning',
+        incident: !!item.incident,
+        ageMinutes: item.ageMinutes || 0
+      }, item.level === 'critical' ? 'error' : 'warning');
+    }
+
+    if (item.incident) {
+      const incidentType = `ops.incident.${String(item.scope || 'general').toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+      const recentlyLoggedIncident = recentEvents.some((event) => {
+        if (event.type !== incidentType) return false;
+        const at = new Date(event.at || 0).getTime();
+        if (!at || Number.isNaN(at)) return false;
+        return (now - at) < incidentLookbackMs;
+      });
+
+      if (!recentlyLoggedIncident) {
+        recordFactoryEvent(incidentType, {
+          scope: item.scope || 'general',
+          message: item.message || '',
+          ageMinutes: item.ageMinutes || 0
+        }, 'error');
+      }
+    }
+  });
+}
+
+function emitRecoveredIncidentEvents(recommendations, recentEvents = []) {
+  const lookbackMs = 60 * 60 * 1000;
+  const now = Date.now();
+  const activeScopes = new Set(
+    (recommendations || []).map((item) => normalizeScope(item.scope || 'general'))
+  );
+  const latestByType = new Map();
+
+  recentEvents.forEach((event) => {
+    if (!event || !event.type) return;
+    const existing = latestByType.get(event.type);
+    const eventTs = new Date(event.at || 0).getTime();
+    const existingTs = existing ? new Date(existing.at || 0).getTime() : 0;
+    if (!existing || eventTs > existingTs) {
+      latestByType.set(event.type, event);
+    }
+  });
+
+  Array.from(latestByType.entries()).forEach(([type, event]) => {
+    if (!String(type).startsWith('ops.incident.')) return;
+
+    const scope = normalizeScope(String(type).replace(/^ops\.incident\./, ''));
+    if (activeScopes.has(scope)) return;
+
+    const resolvedType = `ops.incident_resolved.${scope}`;
+    const latestResolved = latestByType.get(resolvedType);
+    const incidentAt = new Date(event.at || 0).getTime();
+    const resolvedAt = latestResolved ? new Date(latestResolved.at || 0).getTime() : 0;
+
+    if (!incidentAt || Number.isNaN(incidentAt)) return;
+    if (resolvedAt && resolvedAt >= incidentAt) return;
+    if ((now - incidentAt) > (7 * 24 * 60 * 60 * 1000)) return;
+    if (latestResolved && (now - resolvedAt) < lookbackMs) return;
+
+    recordFactoryEvent(resolvedType, {
+      scope,
+      resolvedFrom: type,
+      incidentAt: event.at || null,
+      message: `Recovered incident for ${scope.replace(/_/g, ' ')}.`
+    }, 'info');
+  });
+}
+
+function buildRecoveryHistory(recentEvents = []) {
+  return (recentEvents || [])
+    .filter((event) => String(event.type || '').startsWith('ops.incident_resolved.'))
+    .map((event) => ({
+      scope: event.payload && event.payload.scope ? event.payload.scope : String(event.type || '').replace(/^ops\.incident_resolved\./, ''),
+      at: event.at || null,
+      message: event.payload && event.payload.message ? event.payload.message : 'Recovered incident.',
+      incidentAt: event.payload && event.payload.incidentAt ? event.payload.incidentAt : null
+    }))
+    .slice(0, 6);
+}
+
+function buildIncidentAcknowledgementSummary(recommendations = []) {
+  return (recommendations || [])
+    .filter((item) => item.acknowledged)
+    .map((item) => ({
+      scope: item.scopeKey || normalizeScope(item.scope),
+      label: item.scope || 'incident',
+      acknowledgedAt: item.acknowledgedAt || null,
+      owner: item.acknowledgementOwner || '',
+      note: item.acknowledgementNote || ''
+    }))
+    .slice(0, 6);
+}
+
+function findLatestEventByTypes(recentEvents = [], types = []) {
+  return (recentEvents || []).find((event) => types.includes(event.type));
+}
+
+function buildRecoveryAttemptSummary(scope, recentEvents = []) {
+  const normalizedScope = normalizeScope(scope);
+  const laneTypeMap = {
+    customer_ops: {
+      action: ['ops.recovery_action.customer_ops_run_now'],
+      outcome: ['customer_ops.failed', 'customer_ops.completed', 'customer_ops.processing_started']
+    },
+    growth: {
+      action: ['ops.recovery_action.growth_run_now'],
+      outcome: ['growth.failed', 'growth.completed', 'growth.processing_started']
+    },
+    pricing: {
+      action: ['ops.recovery_action.pricing_run_now'],
+      outcome: ['pricing.failed', 'pricing.completed', 'pricing.processing_started']
+    }
+  };
+
+  if (!laneTypeMap[normalizedScope]) return null;
+
+  const latestAction = findLatestEventByTypes(recentEvents, laneTypeMap[normalizedScope].action);
+  const latestOutcome = findLatestEventByTypes(recentEvents, laneTypeMap[normalizedScope].outcome);
+  if (!latestAction && !latestOutcome) return null;
+
+  let status = 'unknown';
+  if (latestOutcome) {
+    if (String(latestOutcome.type).endsWith('.failed')) status = 'failed';
+    else if (String(latestOutcome.type).endsWith('.completed')) status = 'completed';
+    else if (String(latestOutcome.type).endsWith('.processing_started')) status = 'processing';
+  }
+
+  return {
+    actionAt: latestAction ? latestAction.at || null : null,
+    outcomeAt: latestOutcome ? latestOutcome.at || null : null,
+    status,
+    detail: latestOutcome && latestOutcome.payload
+      ? (latestOutcome.payload.error || latestOutcome.payload.outputPath || latestOutcome.payload.actionType || latestOutcome.payload.band || '')
+      : ''
+  };
+}
+
+function buildRecoveryEffectiveness(scope, recentEvents = []) {
+  const normalizedScope = normalizeScope(scope);
+  const laneTypeMap = {
+    customer_ops: ['ops.recovery_action.customer_ops_run_now', 'customer_ops.failed', 'customer_ops.completed'],
+    growth: ['ops.recovery_action.growth_run_now', 'growth.failed', 'growth.completed'],
+    pricing: ['ops.recovery_action.pricing_run_now', 'pricing.failed', 'pricing.completed']
+  };
+
+  const relevantTypes = laneTypeMap[normalizedScope];
+  if (!relevantTypes) return null;
+
+  const matching = (recentEvents || [])
+    .filter((event) => relevantTypes.includes(event.type))
+    .slice(0, 12);
+
+  const failureCount = matching.filter((event) => String(event.type).endsWith('.failed')).length;
+  const successCount = matching.filter((event) => String(event.type).endsWith('.completed')).length;
+  const runCount = matching.filter((event) => String(event.type).startsWith('ops.recovery_action.')).length;
+  const stuck = runCount >= 2 && failureCount >= 2 && successCount === 0;
+
+  return {
+    runCount,
+    failureCount,
+    successCount,
+    stuck,
+    recommendation: stuck
+      ? 'Recovery attempts are not improving this lane. Check worker/runtime logs before retrying again.'
+      : (failureCount > successCount && failureCount >= 1
+        ? 'Recent recovery attempts are mixed or failing. Verify the underlying queue cause before repeating run-now.'
+        : '')
+  };
+}
+
+function buildIncidentStrategyNote(scope, recentEvents = []) {
+  const normalizedScope = normalizeScope(scope);
+  const effectiveness = buildRecoveryEffectiveness(normalizedScope, recentEvents);
+  if (normalizedScope === 'worker') {
+    return 'Keep worker heartbeat healthy and treat stale runtime as an infrastructure issue before retrying lane work.';
+  }
+  if (normalizedScope === 'dead_letter') {
+    return 'Use dead-letter review to inspect repeated failures before allowing more retries.';
+  }
+  if (effectiveness && effectiveness.stuck) {
+    return 'Repeated run-now attempts are failing. Shift from rerun to inspection and root-cause analysis.';
+  }
+  if (effectiveness && effectiveness.failureCount > effectiveness.successCount) {
+    return 'Recovery is unstable. Verify queue state and runtime freshness before repeating automation.';
+  }
+  return 'Use run-now only when runtime looks healthy and the lane appears temporarily stale.';
+}
+
+function buildIncidentHistory(scope, recentEvents = []) {
+  const normalizedScope = normalizeScope(scope);
+  const scopeTypes = [
+    `ops.recovery_recommendation.${normalizedScope}`,
+    `ops.incident.${normalizedScope}`,
+    `ops.incident_resolved.${normalizedScope}`,
+    `ops.incident_acknowledged.${normalizedScope}`,
+    `ops.incident_ack_cleared.${normalizedScope}`
+  ];
+  const actionTypes = {
+    customer_ops: ['ops.recovery_action.customer_ops_run_now'],
+    growth: ['ops.recovery_action.growth_run_now'],
+    pricing: ['ops.recovery_action.pricing_run_now']
+  };
+
+  const types = scopeTypes.concat(actionTypes[normalizedScope] || []);
+  return (recentEvents || [])
+    .filter((event) => types.includes(event.type))
+    .slice(0, 5)
+    .map((event) => ({
+      type: event.type,
+      at: event.at || null,
+      label: String(event.type || '')
+        .replace(/^ops\./, '')
+        .replace(/^customer_ops\./, 'customer ops ')
+        .replace(/^growth\./, 'growth ')
+        .replace(/^pricing\./, 'pricing ')
+        .replace(/_/g, ' ')
+    }));
+}
+
 async function getRevenueSummary() {
   const now = Date.now();
   if (now - revenueCache.fetchedAt < 60000) {
@@ -674,6 +1169,17 @@ router.get('/api/company-overview', async (req, res) => {
       maxRenderDeploys: 5,
       queueState: { growthQueue, customerOpsQueue, pricingIntelligence }
     });
+    const recentEvents = getRecentFactoryEvents(20);
+    const incidentAcks = loadIncidentAcks().acknowledgements || {};
+    const automationHealth = summarizeAutomationHealth(customerOpsQueue, growthQueue, pricingIntelligence);
+    const deadLetterReview = buildDeadLetterReview(customerOpsQueue, growthQueue, pricingIntelligence);
+    const runtimeHealth = buildRuntimeHealth(recentEvents);
+    const recoveryRecommendations = buildRecoveryRecommendations(runtimeHealth, automationHealth, recentEvents, incidentAcks);
+    emitRecoveryRecommendationEvents(recoveryRecommendations, recentEvents);
+    emitRecoveredIncidentEvents(recoveryRecommendations, recentEvents);
+    const refreshedEvents = getRecentFactoryEvents(20);
+    const recoveryHistory = buildRecoveryHistory(refreshedEvents);
+    const acknowledgedIncidents = buildIncidentAcknowledgementSummary(recoveryRecommendations);
 
     res.json({
       products: enrichedProducts,
@@ -683,8 +1189,14 @@ router.get('/api/company-overview', async (req, res) => {
       growthExecution: loadGrowthExecutionConfig(),
       customerOpsQueue,
       pricingIntelligence,
+      automationHealth,
+      deadLetterReview,
+      runtimeHealth,
+      recoveryRecommendations,
+      recoveryHistory,
+      acknowledgedIncidents,
       costIntelligence: finalCostIntelligence,
-      recentEvents: getRecentFactoryEvents(20),
+      recentEvents: refreshedEvents,
       fetchedAt: new Date().toISOString()
     });
   } catch (error) {
@@ -739,6 +1251,75 @@ router.post('/api/company/customer-ops/mark-public-posted', requireDashboardAdmi
   }
 });
 
+router.post('/api/company/customer-ops/retry', requireDashboardAdmin, express.json(), (req, res) => {
+  try {
+    const action = req.body || {};
+    const status = retryCustomerOpsTask(action);
+    if (!status) return res.status(404).json({ error: 'Customer ops task not found' });
+    res.json({ success: true, id: buildActionId(action), task: status });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/customer-ops/retry-all', requireDashboardAdmin, express.json(), (req, res) => {
+  try {
+    const retried = retryCustomerOpsLane();
+    res.json({ success: true, retried });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/customer-ops/run-now', requireDashboardAdmin, express.json(), async (req, res) => {
+  try {
+    const processed = await processQueuedCustomerOpsTasks();
+    recordFactoryEvent('ops.recovery_action.customer_ops_run_now', {
+      level: 'info',
+      payload: {
+        source: 'dashboard',
+        processed
+      }
+    });
+    res.json({ success: true, processed });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/incidents/acknowledge', requireDashboardAdmin, express.json(), (req, res) => {
+  try {
+    const scope = normalizeScope(req.body && req.body.scope);
+    if (!scope) return res.status(400).json({ error: 'scope is required' });
+    const acknowledgement = acknowledgeIncident(scope, {
+      owner: 'dashboard',
+      note: req.body && req.body.note ? req.body.note : ''
+    });
+    recordFactoryEvent(`ops.incident_acknowledged.${scope}`, {
+      scope,
+      acknowledgedAt: acknowledgement.acknowledgedAt
+    }, 'info');
+    res.json({ success: true, acknowledgement });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/incidents/clear-ack', requireDashboardAdmin, express.json(), (req, res) => {
+  try {
+    const scope = normalizeScope(req.body && req.body.scope);
+    if (!scope) return res.status(400).json({ error: 'scope is required' });
+    clearIncidentAcknowledgement(scope);
+    recordFactoryEvent(`ops.incident_ack_cleared.${scope}`, {
+      scope,
+      clearedAt: new Date().toISOString()
+    }, 'info');
+    res.json({ success: true, scope });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.post('/api/company/growth/queue', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const action = req.body || {};
@@ -768,6 +1349,42 @@ router.post('/api/company/growth/complete', requireDashboardAdmin, express.json(
       action
     });
     res.json({ success: true, id: buildGrowthActionId(action), task: status });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/growth/retry', requireDashboardAdmin, express.json(), (req, res) => {
+  try {
+    const action = req.body || {};
+    const status = retryGrowthAction(action);
+    if (!status) return res.status(404).json({ error: 'Growth task not found' });
+    res.json({ success: true, id: buildGrowthActionId(action), task: status });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/growth/retry-all', requireDashboardAdmin, express.json(), (req, res) => {
+  try {
+    const retried = retryGrowthLane();
+    res.json({ success: true, retried });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/growth/run-now', requireDashboardAdmin, express.json(), async (req, res) => {
+  try {
+    const processed = await processQueuedGrowthTasks();
+    recordFactoryEvent('ops.recovery_action.growth_run_now', {
+      level: 'info',
+      payload: {
+        source: 'dashboard',
+        processed
+      }
+    });
+    res.json({ success: true, processed });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -825,6 +1442,42 @@ router.post('/api/company/pricing/approve-live', requireDashboardAdmin, express.
       }
     });
     res.json({ success: true, id: buildPricingActionId(action), task: status });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/pricing/retry', requireDashboardAdmin, express.json(), (req, res) => {
+  try {
+    const action = req.body || {};
+    const status = retryPricingAction(action);
+    if (!status) return res.status(404).json({ error: 'Pricing task not found' });
+    res.json({ success: true, id: buildPricingActionId(action), task: status });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/pricing/retry-all', requireDashboardAdmin, express.json(), (req, res) => {
+  try {
+    const retried = retryPricingLane();
+    res.json({ success: true, retried });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/pricing/run-now', requireDashboardAdmin, express.json(), async (req, res) => {
+  try {
+    const processed = await processQueuedPricingTasks();
+    recordFactoryEvent('ops.recovery_action.pricing_run_now', {
+      level: 'info',
+      payload: {
+        source: 'dashboard',
+        processed
+      }
+    });
+    res.json({ success: true, processed });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

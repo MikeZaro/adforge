@@ -1,0 +1,70 @@
+{
+  "agentRuns": [
+    {
+      "id": "1774739446778-0ysjlx",
+      "at": "2026-03-28T23:10:46.778Z",
+      "label": "market-research-2026-03-28-2",
+      "model": "claude-sonnet-4-6",
+      "agentType": "researcher",
+      "thinking": "medium",
+      "timeoutSeconds": 1200,
+      "inputTokens": 2847,
+      "outputTokens": 4800,
+      "costUsd": 0.0805,
+      "estimated": true
+    },
+    {
+      "id": "1774739446835-ocr6ly",
+      "at": "2026-03-28T23:10:46.835Z",
+      "label": "market-research-2026-03-28-3",
+      "model": "claude-sonnet-4-6",
+      "agentType": "researcher",
+      "thinking": "medium",
+      "timeoutSeconds": 1200,
+      "inputTokens": 2847,
+      "outputTokens": 4800,
+      "costUsd": 0.0805,
+      "estimated": true
+    },
+    {
+      "id": "1774739628809-hg8fdl",
+      "at": "2026-03-28T23:13:48.809Z",
+      "label": "marketing-plan-2026-03-28",
+      "model": "claude-haiku-4-5",
+      "agentType": "marketing",
+      "thinking": "low",
+      "timeoutSeconds": 900,
+      "inputTokens": 1964,
+      "outputTokens": 2700,
+      "costUsd": 0.0124,
+      "estimated": true
+    },
+    {
+      "id": "1774739628873-xhi923",
+      "at": "2026-03-28T23:13:48.873Z",
+      "label": "writer-2026-03-28",
+      "model": "claude-haiku-4-5",
+      "agentType": "writer",
+      "thinking": "low",
+      "timeoutSeconds": 900,
+      "inputTokens": 3371,
+      "outputTokens": 2700,
+      "costUsd": 0.0135,
+      "estimated": true
+    },
+    {
+      "id": "1774740709128-kuwbly",
+      "at": "2026-03-28T23:31:49.128Z",
+      "label": "marketing-plan-2026-03-28",
+      "model": "claude-haiku-4-5",
+      "agentType": "marketing",
+      "thinking": "low",
+      "timeoutSeconds": 900,
+      "inputTokens": 1964,
+      "outputTokens": 2700,
+      "costUsd": 0.0124,
+      "estimated": true
+    }
+  ],
+  "externalRequests": []
+}

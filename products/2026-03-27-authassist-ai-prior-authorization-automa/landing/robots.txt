@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: /products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html/sitemap.xml

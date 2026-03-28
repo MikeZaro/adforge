@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: /products/2026-03-25-leadscout-ai-powered-cold-outreach-resea/landing/index.html/sitemap.xml

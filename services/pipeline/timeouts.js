@@ -19,6 +19,7 @@ function checkForTimeouts(today, state) {
   const maxRetries = 2;
 
   for (const [step, config] of Object.entries(dayState)) {
+    if (!config || typeof config !== 'object' || !config.status) continue;
     if (config.status === 'running' && config.startTime) {
       const elapsed = Date.now() - new Date(config.startTime).getTime();
       if (elapsed > (timeouts[step] || 1800000)) {

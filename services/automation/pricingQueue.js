@@ -1,9 +1,11 @@
 const path = require('path');
 const { BASE_DIR } = require('../../shared/config');
 const { ensureDir, readJsonSafe, writeJson } = require('../../shared/fsUtils');
+const { buildRetryAfter } = require('./retryBackoff');
 
 const AUTOMATION_DIR = path.join(BASE_DIR, 'automation');
 const QUEUE_FILE = process.env.MAMBA_PRICING_QUEUE_FILE || path.join(AUTOMATION_DIR, 'pricing-queue.json');
+const MAX_RETRIES = Number(process.env.MAMBA_PRICING_MAX_RETRIES || 2);
 
 function buildPricingDraft(action = {}) {
   const band = String(action.band || 'hold');
@@ -216,10 +218,63 @@ function enrichPricingActions(items = []) {
   });
 }
 
+function retryPricingAction(action) {
+  const state = loadPricingQueueState();
+  const id = buildPricingActionId(action);
+  const existing = state.actions[id];
+  if (!existing) {
+    return null;
+  }
+  state.actions[id] = {
+    ...existing,
+    status: 'queued',
+    queuedAt: new Date().toISOString(),
+    retryCount: (existing.retryCount || 0) + 1,
+    retryAfter: buildRetryAfter((existing.retryCount || 0) + 1),
+    failedAt: null,
+    startedAt: null,
+    error: null,
+    updatedAt: new Date().toISOString()
+  };
+  savePricingQueueState(state);
+  return state.actions[id];
+}
+
+function retryPricingLane(statuses = ['failed', 'dead_letter']) {
+  const state = loadPricingQueueState();
+  const allowed = new Set(statuses);
+  let retried = 0;
+  Object.keys(state.actions || {}).forEach((id) => {
+    const existing = state.actions[id];
+    if (!existing || !allowed.has(existing.status)) return;
+    state.actions[id] = {
+      ...existing,
+      status: 'queued',
+      queuedAt: new Date().toISOString(),
+      retryCount: (existing.retryCount || 0) + 1,
+      retryAfter: buildRetryAfter((existing.retryCount || 0) + 1),
+      failedAt: null,
+      startedAt: null,
+      error: null,
+      updatedAt: new Date().toISOString()
+    };
+    retried += 1;
+  });
+  savePricingQueueState(state);
+  return retried;
+}
+
+function getPricingReliabilityConfig() {
+  return { maxRetries: MAX_RETRIES };
+}
+
 module.exports = {
   buildPricingActionId,
   enrichPricingActions,
+  getPricingReliabilityConfig,
   loadPricingQueueState,
+  retryPricingLane,
+  retryPricingAction,
   savePricingQueueState,
   setPricingActionStatus
 };

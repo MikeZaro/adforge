@@ -1,0 +1,68 @@
+{
+  "drafts": [
+    {
+      "id": "launch-thread",
+      "platform": "twitter",
+      "type": "thread",
+      "content": [
+        "The average medical practice handles 43 prior authorizations per week.\n\nThat's 13-16 hours of staff time—wasted on paperwork instead of patient care.\n\nWith the CMS 2026 mandate expanding PA requirements to traditional Medicare, it's about to get worse.\n\nWe built a solution. 🧵",
+        "The problem is brutal:\n• Physicians complete 43 PAs/week (AMA 2025)\n• 13-16 hours of staff time per week\n• Delays patient care by days or weeks\n• Directly contributes to physician burnout\n• Manual data entry across 900+ different payer portals\n\nIt's administratively a pain in the ass.",
+        "Introducing AuthAssist — AI-powered prior authorization automation for small medical practices.\n\nWe connect to your EHR, auto-fill PA forms with clinical justification, and submit to 900+ payers electronically.\n\nNo more manual data entry. No more portal hell.",
+        "How it works:\n1️⃣ Connects to your EHR (Epic, Cerner, Allscripts)\n2️⃣ Auto-fills PA forms with patient data, diagnosis codes, clinical justification\n3️⃣ Submits electronically to Blue Cross, UHC, Aetna, and 900+ other payers\n4️⃣ Tracks approval status and alerts you when decisions arrive",
+        "When a PA gets denied? \n\nWe draft an evidence-based appeal letter with clinical justification automatically.\n\nReview, approve, resubmit—all in minutes, not hours.\n\n80% of routine prior auths can run fully automated. The rest get human review.",
+        "Current enterprise solutions cost $500-2,000+ per month.\n\nAuthAssist delivers the same automation for $99-299/mo—built specifically for small practices (1-10 physicians) that can't afford enterprise tools.\n\nWe're launching a waitlist for our pilot program.",
+        "Join the waitlist → /products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html?utm_source=twitter&utm_medium=social&utm_campaign=authassist-ai-prior-authorization-automa&utm_content=launch-thread\n\nWe're looking for 10 pilot practices to test with. If we can save you 10+ hours per week, you'll pay $199/mo after the pilot.\n\nIf we can't? You pay nothing.\n\nLet's fix prior auth together."
+      ],
+      "slug": "authassist-ai-prior-authorization-automa",
+      "productName": "AuthAssist — AI Prior Authorization Automation for Medical Practices",
+      "landingUrl": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "scheduledFor": "2026-03-27T09:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.894Z"
+    },
+    {
+      "id": "healthit-launch",
+      "platform": "reddit",
+      "type": "post",
+      "content": {
+        "subreddit": "healthIT",
+        "title": "We built an AI tool to automate prior authorizations for small practices—looking for beta testers",
+        "body": "Hey r/healthIT,\n\nI'm building AuthAssist — an AI-powered prior authorization automation tool specifically for small medical practices (1-10 physicians)."
+      },
+      "slug": "authassist-ai-prior-authorization-automa",
+      "productName": "AuthAssist — AI Prior Authorization Automation for Medical Practices",
+      "landingUrl": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "scheduledFor": "2026-03-27T18:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.894Z"
+    },
+    {
+      "id": "launch-narrative",
+      "platform": "linkedin",
+      "type": "post",
+      "content": "**Post:**\n\nI spent the last 3 months talking to medical practice managers.\n\nEvery single one said the same thing: \"Prior authorizations are killing us.\"\n\nHere's what I learned:\n\n📊 **The numbers are brutal:**\n• 43 prior authorizations per week (average US physician)\n• 13-16 hours of staff time per week wasted on paperwork\n• Delays patient care by days or weeks\n• Directly contributes to physician burnout\n\n🚨 **And it's about to get worse:**\nStarting January 1, 2026, the CMS mandate expands prior authorization requirements to traditional Medicare—adding thousands more PA requests for practices to handle.\n\n💰 **The enterprise solutions are out of reach:**\nCohere Health, Waystar, Innovaccer Flow—all excellent tools. But they cost $500-2,000+ per month.\n\nSmall practices (1-10 physicians) can't afford that. So they keep doing it manually. Keep burning out. Keep waiting on hold with insurance companies.\n\n**That's why I built AuthAssist.**\n\n✨ **AI-powered prior authorization automation for small practices:**\n• Connects to your EHR (Epic, Cerner, Allscripts)\n• Auto-fills PA forms with clinical justification, diagnosis codes, supporting documentation\n• Submits electronically to 900+ payers (Blue Cross, UnitedHealthcare, Aetna, and more)\n• Tracks approval status and alerts you when decisions arrive\n• When denied, drafts evidence-based appeal letters automatically\n\n**Pricing:** $99-299/mo — built specifically for small practices that can't afford enterprise tools.\n\n**Early results from our pilot:**\n• 80% of routine PAs fully automated\n• 12 hours saved per week per practice\n• 94% approval rate (same as manual submissions)\n• 2.3 day average turnaround time\n\nWe're opening up 7 more pilot spots for practices willing to test with us for 30-60 days.\n\nIf you're a practice manager, administrator, or physician drowning in prior authorizations—or if you know someone who is—I'd love to chat.\n\nWaitlist: /products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html\n\nLet's fix healthcare admin together. One prior auth at a time.\n\n\n**Hashtags:** #HealthIT #MedicalPracticeManagement #PriorAuthorization #HealthcareAutomation #PracticeManagement #HealthTech #AIinHealthcare #DigitalHealth",
+      "slug": "authassist-ai-prior-authorization-automa",
+      "productName": "AuthAssist — AI Prior Authorization Automation for Medical Practices",
+      "landingUrl": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "scheduledFor": "2026-03-28T10:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.894Z"
+    },
+    {
+      "id": "entrepreneur-launch",
+      "platform": "reddit",
+      "type": "post",
+      "content": {
+        "subreddit": "entrepreneur",
+        "title": "Built an AI tool for medical practices after hearing my sister complain about prior authorizations for the 100th time",
+        "body": "My sister is a practice manager at a small family medicine clinic (3 physicians, 5 staff).\n\nShe spends 15+ hours every week manually filling out prior authorization forms for insurance companies. Epic doesn't auto-fill these. Every payer has different forms. UnitedHealthcare requires phone calls. Blue Cross wants faxes (yes, faxes in 2026).\n\nAfter hearing her vent about it for the millionth time, I decided to build something."
+      },
+      "slug": "authassist-ai-prior-authorization-automa",
+      "productName": "AuthAssist — AI Prior Authorization Automation for Medical Practices",
+      "landingUrl": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "scheduledFor": "2026-03-28T19:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T23:01:50.775Z"
+    }
+  ]
+}

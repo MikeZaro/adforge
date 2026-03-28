@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: /products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html/sitemap.xml

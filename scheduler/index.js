@@ -88,13 +88,26 @@ function startScheduler(services) {
     } catch (e) { /* ignore */ }
   });
 
-  // Feedback aggregation every 15 minutes
+  // Feedback aggregation + drip email queue every 15 minutes
   setInterval(async () => {
     try {
       const { aggregateAllFeedback } = require('../services/feedback/feedbackAggregator');
       const results = aggregateAllFeedback();
       if (results.length > 0) console.log(`[feedback] Aggregated feedback for ${results.length} products`);
     } catch (e) { console.error('[feedback] Aggregation failed:', e.message); }
+
+    // Process drip email queue
+    try {
+      const { processDripQueue } = require('../services/marketing/dripEngine');
+      await processDripQueue();
+    } catch (e) { console.error('[drip] Queue processing failed:', e.message); }
+
+    // Process lead score trigger actions
+    try {
+      const { processAllLeadActions } = require('../services/marketing/leadActions');
+      const actions = await processAllLeadActions();
+      if (actions > 0) console.log(`[lead-actions] ${actions} actions triggered`);
+    } catch (e) { console.error('[lead-actions] Failed:', e.message); }
   }, 15 * 60 * 1000);
 
   // Email reply processing every 5 minutes
@@ -279,6 +292,12 @@ function startScheduler(services) {
       console.log('[mkt-intel] Running weekly marketing intelligence scout...');
       const { runMarketingIntelligence } = require('../services/pipeline/marketingIntelligence');
       await runMarketingIntelligence();
+
+      // Also run weekly cross-product audience sharing
+      try {
+        const { runCrossPromotionSweep } = require('../services/marketing/audienceSharing');
+        await runCrossPromotionSweep();
+      } catch (ce) { console.error('[cross-promo] Failed:', ce.message); }
     } catch (e) { console.error('[mkt-intel] Failed:', e.message); }
   }, 60 * 60 * 1000);
 

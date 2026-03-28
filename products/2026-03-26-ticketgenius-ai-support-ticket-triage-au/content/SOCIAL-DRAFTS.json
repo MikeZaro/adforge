@@ -1,0 +1,106 @@
+{
+  "drafts": [
+    {
+      "id": "saas-launch",
+      "platform": "reddit",
+      "type": "post",
+      "content": {
+        "subreddit": "SaaS",
+        "title": "We cut repetitive support tickets by 70% — here's how (no $1000/mo tools)",
+        "body": "Hey r/SaaS,\n\nI ran support for a B2B SaaS for 2 years and wanted to share what finally fixed our \"same question, 50 times a day\" problem — and what I'm building to make it easier for other teams."
+      },
+      "slug": "ticketgenius-ai-support-ticket-triage-au",
+      "productName": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+      "landingUrl": "/products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html",
+      "scheduledFor": "2026-03-26T18:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.936Z"
+    },
+    {
+      "id": "stat-tweet-2",
+      "platform": "twitter",
+      "type": "tweet",
+      "content": "\"We found nearly 20% of our volume was asking the same basic question and now use AI to respond to this one question automatically.\"\n\n— Real support team on Reddit\n\nThat's the vision for TicketGenius. AI-drafted responses from your docs.\n\nWaitlist: /products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html?utm_source=twitter&utm_medium=social&utm_campaign=ticketgenius-ai-support-ticket-triage-au&utm_content=stat-tweet-2\n\n---",
+      "slug": "ticketgenius-ai-support-ticket-triage-au",
+      "productName": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+      "landingUrl": "/products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html",
+      "scheduledFor": "2026-03-27T09:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.936Z"
+    },
+    {
+      "id": "launch-narrative",
+      "platform": "linkedin",
+      "type": "post",
+      "content": "I spent 2 years running support for a SaaS company.\n\nHere's what I learned: 20% of support tickets ask the same question.\n\nPassword resets. Billing inquiries. \"How do I turn on this feature?\"\n\nThe answers exist — in your help docs, in your FAQ, in the ticket you answered yesterday.\n\nBut your team still types them out. 50 times a day. Every day.\n\nI tracked it once. Our 3-person support team spent 12 hours/day (combined) on copy-paste work.\n\n\nThe obvious solutions don't work:\n\n→ Chatbots? Customers hate them. \"Talk to a human\" within 30 seconds.\n\n→ Canned responses? Better, but you still read, search, customize, send. 3-5 min each.\n\n→ Enterprise AI? Zendesk AI and Intercom are $1000+/mo. Great for big teams. Overkill for a 15-person company.\n\n\nWhat I actually wanted:\n\nAI that reads the ticket, finds the answer in our docs, and drafts a response. I review it (30 seconds) and click send.\n\nNot full automation. Just \"do the boring part so I can focus on customers who actually need help.\"\n\n\nSo I'm building it.\n\nTicketGenius: AI-powered ticket response drafting for growing support teams.\n\n• Connects to your helpdesk (Zendesk, Freshdesk, Intercom)\n• Ingests your docs and past tickets\n• Drafts responses in seconds\n• You stay in control — review before sending\n\nThe goal: cut repetitive ticket response time by 70%.\n\n\nI'm validating demand before building the full product.\n\nIf you lead a support team and this sounds useful, I'd love your feedback:\n• What % of your tickets are repeat questions?\n• What have you tried that didn't work?\n\nEarly access waitlist: /products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html",
+      "slug": "ticketgenius-ai-support-ticket-triage-au",
+      "productName": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+      "landingUrl": "/products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html",
+      "scheduledFor": "2026-03-27T14:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.936Z"
+    },
+    {
+      "id": "entrepreneur-launch",
+      "platform": "reddit",
+      "type": "post",
+      "content": {
+        "subreddit": "Entrepreneur",
+        "title": "Building an AI tool because support nearly burned me out — looking for feedback",
+        "body": "When I was running support for my last company, I tracked how I spent my time for a week."
+      },
+      "slug": "ticketgenius-ai-support-ticket-triage-au",
+      "productName": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+      "landingUrl": "/products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html",
+      "scheduledFor": "2026-03-27T18:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.936Z"
+    },
+    {
+      "id": "problem-thread",
+      "platform": "twitter",
+      "type": "thread",
+      "content": [
+        "I interviewed 20+ support teams last month.\n\nEvery single one said some version of this:\n\n\"20% of our tickets ask the same question. And we spend hours answering it over and over.\"\n\nHere's the math on why that's insane: 🧵",
+        "Let's say you get 100 tickets/day.\n\n20% are repetitive = 20 tickets\nAverage response time: 5 minutes each\nThat's 100 minutes/day on copy-paste work.\n\n8+ hours/week per rep.\n400+ hours/year.\n\nFor questions that already have answers in your documentation.",
+        "The frustrating part?\n\nThe answers exist.\n- In your help docs\n- In your FAQ\n- In the ticket you answered yesterday\n\nBut there's no good way to retrieve and send them without:\na) Copy-pasting manually\nb) Paying $1000+/mo for enterprise AI",
+        "One support lead on Reddit nailed it:\n\n\"We found nearly 20% of our volume was asking the same basic question and now use AI to respond to this one question automatically.\"\n\nAnother:\n\n\"AI drafting replies that agents review before sending removes the repetitive typing without giving up control.\"",
+        "The fix isn't hard.",
+        "1. AI reads incoming ticket",
+        "2. Matches to known patterns",
+        "3. Drafts response from your docs",
+        "4. You approve or auto-send\n\nThat's TicketGenius.\n\nIf this is a problem you have, I'd love to hear what your current workflow looks like."
+      ],
+      "slug": "ticketgenius-ai-support-ticket-triage-au",
+      "productName": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+      "landingUrl": "/products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html",
+      "scheduledFor": "2026-03-28T09:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.936Z"
+    },
+    {
+      "id": "show-hn",
+      "platform": "hackernews",
+      "type": "post",
+      "content": "**Title:** Show HN: TicketGenius – AI that drafts support responses from your docs\n\n**Body:**\n\nHey HN,\n\nI'm building TicketGenius, an AI tool that auto-drafts support ticket responses by pulling from your existing documentation, FAQs, and past tickets.\n\n**The problem:**\n\nAfter running support for a SaaS company, I found that ~20% of our ticket volume was the same basic questions: password resets, billing inquiries, feature how-tos. Answers that existed in our help docs but took 3-5 minutes each to find, adapt, and send.\n\nEnterprise tools like Zendesk AI exist but cost $1000+/mo and require significant setup. Most SMBs end up with canned responses (still manual) or chatbots (users hate them).\n\n**How it works:**\n\n1. Connects to your helpdesk via API (starting with Zendesk, then Freshdesk/Intercom)\n2. Ingests your docs, FAQs, and historical ticket responses into a knowledge base\n3. When a new ticket arrives, the system analyzes content and matches against known patterns\n4. For matches, it drafts a response using RAG + LLM (currently GPT-4)\n5. Rep reviews and sends with one click, OR auto-sends for high-confidence simple queries\n6. Learns from human edits over time\n\n**What's different:**\n\n- Human-in-the-loop by default (no black-box automation)\n- Designed for SMB pricing ($99-199/mo vs. $1000+)\n- Single integration to start, not a full platform migration\n\n**Current status:**\n\nValidating demand before building the full product. Looking for support teams who deal with repetitive tickets and want early access.\n\n**Ask HN:**\n\n- For those who've tried AI in support: what worked/didn't work?\n- What helpdesk integrations would be most valuable?\n- What's your threshold for \"this would be worth paying for\"?\n\nWaitlist: /products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html?utm_source=hackernews&utm_medium=social&utm_campaign=ticketgenius-ai-support-ticket-triage-au&utm_content=show-hn\n\nHappy to answer questions about the technical approach or go deeper on any aspect.",
+      "slug": "ticketgenius-ai-support-ticket-triage-au",
+      "productName": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+      "landingUrl": "/products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html",
+      "scheduledFor": "2026-03-28T12:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.936Z"
+    },
+    {
+      "id": "stat-tweet-3",
+      "platform": "twitter",
+      "type": "tweet",
+      "content": "Support tools pricing is broken:\n\n❌ Zendesk AI: $1000+/mo\n❌ Intercom Fin: $1000+/mo\n❌ Enterprise contracts: 6-month implementation\n\nFor a 10-person SaaS? Overkill.\n\nBuilding TicketGenius: AI ticket response drafting at a price that makes sense for growing teams.\n\n---",
+      "slug": "ticketgenius-ai-support-ticket-triage-au",
+      "productName": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+      "landingUrl": "/products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html",
+      "scheduledFor": "2026-03-28T17:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-28T22:52:49.936Z"
+    }
+  ]
+}

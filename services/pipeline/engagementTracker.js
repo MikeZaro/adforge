@@ -247,10 +247,67 @@ async function collectAllEngagement() {
   return totalProducts;
 }
 
+/**
+ * Compute attribution data — which posts drove which signups.
+ * Cross-references POSTED-IDS.json with waitlist UTM data.
+ */
+function computeAttributionData(slug, date) {
+  const contentDir = path.join(BASE_DIR, 'products', `${date}-${slug}`, 'content');
+  const postedIdsFile = path.join(contentDir, 'POSTED-IDS.json');
+  const waitlistFile = path.join(BASE_DIR, 'products', 'waitlists', `${slug}.json`);
+
+  if (!fs.existsSync(postedIdsFile) || !fs.existsSync(waitlistFile)) return [];
+
+  let postedIds, waitlist;
+  try {
+    postedIds = JSON.parse(fs.readFileSync(postedIdsFile, 'utf8'));
+    waitlist = JSON.parse(fs.readFileSync(waitlistFile, 'utf8'));
+  } catch (e) { return []; }
+
+  const attribution = [];
+
+  for (const post of postedIds) {
+    const section = post.section || '';
+    const platform = post.platform || '';
+
+    // Count signups where utmContent matches this post's section
+    const signups = waitlist.filter(w =>
+      (w.utmContent && w.utmContent === section) ||
+      (w.utmSource && w.utmSource === platform && w.utmCampaign && w.utmCampaign.includes(slug))
+    );
+
+    const qualified = signups.filter(w => w.leadTier === 'hot' || w.leadTier === 'warm');
+
+    // Load engagement metrics for this post
+    const engData = loadEngagementData(slug, date);
+    const metrics = engData.find(e => e.section === section || (e.postId === post.id));
+
+    attribution.push({
+      section,
+      platform,
+      postId: post.id,
+      postedAt: post.postedAt,
+      signups: signups.length,
+      qualifiedLeads: qualified.length,
+      engagement: metrics && metrics.metrics ? {
+        impressions: metrics.metrics.impressions || 0,
+        likes: (metrics.metrics.likes || 0) + (metrics.metrics.ups || 0),
+        replies: (metrics.metrics.replies || 0) + (metrics.metrics.num_comments || 0)
+      } : null,
+      conversionRate: metrics && metrics.metrics && metrics.metrics.impressions > 0
+        ? ((signups.length / metrics.metrics.impressions) * 100).toFixed(2) + '%'
+        : 'N/A'
+    });
+  }
+
+  return attribution.sort((a, b) => b.signups - a.signups);
+}
+
 module.exports = {
   loadEngagementData,
   saveEngagementData,
   fetchTwitterEngagement,
   collectEngagementForProduct,
-  collectAllEngagement
+  collectAllEngagement,
+  computeAttributionData
 };

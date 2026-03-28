@@ -1,0 +1,122 @@
+{
+  "events": [
+    {
+      "id": "1774738365096-b289we",
+      "type": "worker.starting",
+      "level": "info",
+      "at": "2026-03-28T22:52:45.096Z",
+      "payload": {
+        "pid": 29816,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774738370432-uhx1uk",
+      "type": "worker.pipeline_check_failed",
+      "level": "error",
+      "at": "2026-03-28T22:52:50.432Z",
+      "payload": {
+        "stage": "initial",
+        "error": "Cannot read properties of null (reading 'status')"
+      }
+    },
+    {
+      "id": "1774738370445-y68ezw",
+      "type": "worker.running",
+      "level": "info",
+      "at": "2026-03-28T22:52:50.445Z",
+      "payload": {
+        "pid": 29816,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774739235060-llwc20",
+      "type": "worker.starting",
+      "level": "info",
+      "at": "2026-03-28T23:07:15.060Z",
+      "payload": {
+        "pid": 31024,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774739239494-i7lpuv",
+      "type": "worker.pipeline_check_failed",
+      "level": "error",
+      "at": "2026-03-28T23:07:19.494Z",
+      "payload": {
+        "stage": "initial",
+        "error": "Cannot read properties of null (reading 'status')"
+      }
+    },
+    {
+      "id": "1774739239510-r5tlc4",
+      "type": "worker.running",
+      "level": "info",
+      "at": "2026-03-28T23:07:19.510Z",
+      "payload": {
+        "pid": 31024,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774739324133-3jpr53",
+      "type": "worker.starting",
+      "level": "info",
+      "at": "2026-03-28T23:08:44.133Z",
+      "payload": {
+        "pid": 21760,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774739327420-y8guha",
+      "type": "worker.pipeline_check_completed",
+      "level": "info",
+      "at": "2026-03-28T23:08:47.420Z",
+      "payload": {
+        "stage": "initial"
+      }
+    },
+    {
+      "id": "1774739327427-xsa11u",
+      "type": "worker.running",
+      "level": "info",
+      "at": "2026-03-28T23:08:47.427Z",
+      "payload": {
+        "pid": 21760,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774739443047-4r109b",
+      "type": "worker.starting",
+      "level": "info",
+      "at": "2026-03-28T23:10:43.047Z",
+      "payload": {
+        "pid": 6264,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774739448644-kssrdu",
+      "type": "worker.pipeline_check_completed",
+      "level": "info",
+      "at": "2026-03-28T23:10:48.644Z",
+      "payload": {
+        "stage": "initial"
+      }
+    },
+    {
+      "id": "1774739448660-h9vd25",
+      "type": "worker.running",
+      "level": "info",
+      "at": "2026-03-28T23:10:48.660Z",
+      "payload": {
+        "pid": 6264,
+        "mode": "automation-only"
+      }
+    }
+  ]
+}
