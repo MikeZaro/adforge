@@ -245,6 +245,7 @@ async function runCommand(cmd, options = {}) {
 }
 const { getChannelIntelligence } = require('./channelScoring');
 const { getMessageIntelligence } = require('./messageBank');
+const { matchFixPattern, recordSuccessfulFix, recordFailedFix, getFixHistory, isStuck: isFixStuck } = require('./fixMemory');
 
 function loadSupportRequestsForSlug(slug) {
   const supportDir = path.join(BASE_DIR, 'dashboard', 'support');
@@ -296,11 +297,33 @@ function buildPostLaunchContext(dayState, slug) {
   const priorityScore = dayState.iterate && typeof dayState.iterate.priorityScore === 'number'
     ? dayState.iterate.priorityScore
     : 0;
+  const priorityActionClass = dayState.iterate && dayState.iterate.priorityActionClass
+    ? dayState.iterate.priorityActionClass
+    : 'core_experience';
+  const actionGuidanceMap = {
+    billing_recovery: 'Prefer fixes that reduce payment friction, clarify upgrade value, improve billing messaging, and make paid-state recovery obvious.',
+    retention_recovery: 'Prefer fixes that help past-due or at-risk customers succeed again: reduce friction after login, clarify next steps, and stabilize the core paid workflow.',
+    churn_prevention: 'Prefer fixes that address cancellation causes: weak onboarding, poor activation, unclear value, or frustrating repeat pain points.',
+    revenue_protection: 'Prefer fixes that protect existing paying users before growth work: bugs in core workflows, broken premium actions, or confusing upgrade states.',
+    retention_support: 'Prefer fixes that cut support load for existing users: clearer UX, better empty/error states, and answers to repeated customer confusion.',
+    scale_paid_traction: 'Prefer fixes that improve conversion and retention on already-working demand paths before inventing new features.',
+    bug_fixing: 'Prefer production-visible bug fixes over polish or feature expansion.',
+    support_clearance: 'Prefer changes that answer recurring questions in-product and reduce manual support burden.',
+    launch_readiness: 'Prefer deployment, monetization, onboarding, and trust fixes that make the product truly shippable.',
+    distribution_scaling: 'Prefer onboarding, landing-to-product continuity, and activation improvements that help convert incoming traffic better.',
+    feature_delivery: 'Prefer the most repeated customer-requested improvement if it is feasible without destabilizing the product.',
+    finish_launch: 'Prefer the smallest set of changes needed to make real demand monetizable and deployable.',
+    onboarding_conversion: 'Prefer first-run experience, clarity, and activation improvements over backend expansion.',
+    core_experience: 'Prefer the fixes that most improve the core product experience for real users.'
+  };
+  const actionGuidance = actionGuidanceMap[priorityActionClass] || actionGuidanceMap.core_experience;
 
   return [
     '## POST-LAUNCH BUSINESS CONTEXT',
     `- Iteration priority score: ${priorityScore}/100`,
+    `- Iteration theme: ${priorityActionClass.replace(/_/g, ' ')}`,
     `- Recommended action: ${priorityRecommendation}`,
+    `- Theme guidance: ${actionGuidance}`,
     `- Why now: ${priorityReasons.length ? priorityReasons.join('; ') : 'baseline maintenance'}`,
     `- Qualified leads: ${dayState.monitor && dayState.monitor.qualifiedLeads || 0}`,
     `- Pilot interests: ${dayState.monitor && dayState.monitor.pilotInterests || 0}`,
@@ -314,6 +337,78 @@ function buildPostLaunchContext(dayState, slug) {
     '',
     `Priority blockers: ${blockers.length ? blockers.join('; ') : 'none'}`
   ].join('\n');
+}
+
+function collectIterationThemeKpis(dayState, slug) {
+  const feedbackSummary = getFeedbackSummary(slug);
+  const supportRequests = loadSupportRequestsForSlug(slug);
+  const unansweredSupport = supportRequests.filter((entry) => entry.status !== 'answered').length;
+  const actionClass = dayState.iterate && dayState.iterate.priorityActionClass
+    ? dayState.iterate.priorityActionClass
+    : 'core_experience';
+  const signups = dayState.monitor && dayState.monitor.signups || 0;
+  const uniquePageViews = dayState.monitor && (dayState.monitor.uniquePageViews || dayState.monitor.pageViews) || 0;
+  const repliesOrClicks = dayState.monitor && dayState.monitor.repliesOrClicks || 0;
+  const qualifiedLeads = dayState.monitor && dayState.monitor.qualifiedLeads || 0;
+  const pilotInterests = dayState.monitor && dayState.monitor.pilotInterests || 0;
+  const bugCount = (feedbackSummary.byCategory && ((feedbackSummary.byCategory.bug || 0) + (feedbackSummary.byCategory.error || 0))) || 0;
+  const featureCount = (feedbackSummary.byCategory && (feedbackSummary.byCategory.feature_request || 0)) || 0;
+  const billing = dayState.billing || {};
+  const conversionRate = uniquePageViews > 0 ? Number(((signups / uniquePageViews) * 100).toFixed(1)) : 0;
+  const activationRate = signups > 0 ? Number(((repliesOrClicks / signups) * 100).toFixed(1)) : 0;
+
+  return {
+    actionClass,
+    capturedAt: new Date().toISOString(),
+    paymentFailures: Number(billing.paymentFailures || 0),
+    activePaid: Number(billing.activeSubscriptions || 0),
+    activeMrr: Number(billing.activeMrr || 0),
+    lastSubscriptionStatus: String(billing.lastSubscriptionStatus || ''),
+    unansweredSupport,
+    bugCount,
+    featureCount,
+    qualifiedLeads,
+    pilotInterests,
+    signups,
+    uniquePageViews,
+    repliesOrClicks,
+    conversionRate,
+    activationRate
+  };
+}
+
+function summarizeIterationImpact(beforeKpis, afterKpis) {
+  if (!beforeKpis || !afterKpis) return null;
+  const delta = (key) => Number((Number(afterKpis[key] || 0) - Number(beforeKpis[key] || 0)).toFixed(1));
+  const summary = {
+    actionClass: afterKpis.actionClass || beforeKpis.actionClass || 'core_experience',
+    before: beforeKpis,
+    after: afterKpis,
+    deltas: {
+      paymentFailures: delta('paymentFailures'),
+      activePaid: delta('activePaid'),
+      activeMrr: delta('activeMrr'),
+      unansweredSupport: delta('unansweredSupport'),
+      bugCount: delta('bugCount'),
+      qualifiedLeads: delta('qualifiedLeads'),
+      pilotInterests: delta('pilotInterests'),
+      conversionRate: delta('conversionRate'),
+      activationRate: delta('activationRate')
+    }
+  };
+
+  const highlights = [];
+  if (summary.deltas.paymentFailures < 0) highlights.push(`payment failures down ${Math.abs(summary.deltas.paymentFailures)}`);
+  if (summary.deltas.unansweredSupport < 0) highlights.push(`support backlog down ${Math.abs(summary.deltas.unansweredSupport)}`);
+  if (summary.deltas.bugCount < 0) highlights.push(`bug pressure down ${Math.abs(summary.deltas.bugCount)}`);
+  if (summary.deltas.activePaid > 0) highlights.push(`active paid up ${summary.deltas.activePaid}`);
+  if (summary.deltas.activeMrr > 0) highlights.push(`MRR up $${summary.deltas.activeMrr}`);
+  if (summary.deltas.conversionRate > 0) highlights.push(`conversion up ${summary.deltas.conversionRate} pts`);
+  if (summary.deltas.activationRate > 0) highlights.push(`activation up ${summary.deltas.activationRate} pts`);
+  if (summary.deltas.qualifiedLeads > 0) highlights.push(`qualified leads up ${summary.deltas.qualifiedLeads}`);
+  summary.highlights = highlights;
+
+  return summary;
 }
 
 // ============================================================================
@@ -912,7 +1007,15 @@ async function checkAndSpawnDebug(today, state) {
 
   const productName = dayState.spec.productName || slug;
   const iteration = dayState.debug.iteration || 0;
-  const maxIterations = 20;
+
+  // Tiered iteration limits by error type severity
+  const ITER_LIMITS = {
+    syntax_error: 5, missing_dep: 5, db_init: 5,
+    missing_frontend: 8, route_404: 8, factory_compliance: 8, spec_compliance: 8,
+    response_quality: 10, security: 10, error_handling: 10, api_key: 10
+  };
+  const primaryErrorType = dayState.debug.lastErrorType || 'unknown';
+  const maxIterations = ITER_LIMITS[primaryErrorType] || 12;
 
   dayState.debug.status = 'running';
   dayState.debug.iteration = iteration + 1;
@@ -920,6 +1023,60 @@ async function checkAndSpawnDebug(today, state) {
   savePipelineState(state);
 
   console.log(`[pipeline] Debug iteration ${iteration + 1}/${maxIterations} for ${today}: ${productName}`);
+
+  // --- PRE-CHECK: Quick syntax validation on .js files (saves 60-90s vs full test) ---
+  if (iteration > 0) {
+    try {
+      const jsFiles = fs.readdirSync(path.join(buildDir, 'src'), { recursive: true })
+        .map(String)
+        .filter(f => f.endsWith('.js'));
+      for (const f of jsFiles) {
+        try {
+          execSync(`node --check "${path.join(buildDir, 'src', f)}"`, { timeout: 5000 });
+        } catch (syntaxErr) {
+          console.log(`[pipeline] Pre-fix syntax error in src/${f} — skipping full test suite`);
+          // Go straight to fix without running full tests
+          const failureDetails = `Syntax error in src/${f}: ${(syntaxErr.stderr || syntaxErr.message || '').toString().substring(0, 500)}`;
+          dayState.debug.status = 'pending';
+          dayState.debug.lastFailure = failureDetails;
+          dayState.debug.lastErrorType = 'syntax_error';
+          if (!dayState.debug.errorHistory) dayState.debug.errorHistory = [];
+          dayState.debug.errorHistory.push({ iteration: iteration + 1, errorType: 'syntax_error', ts: new Date().toISOString() });
+          savePipelineState(state);
+
+          // Record failed fix
+          try { recordFailedFix('syntax_error', failureDetails, iteration); } catch (e) { /* ignore */ }
+
+          const syntaxFixMatch = matchFixPattern(failureDetails, ['syntax_error']);
+          const syntaxFixHint = syntaxFixMatch
+            ? `\n## KNOWN FIX:\n${syntaxFixMatch.fix}\n`
+            : '';
+
+          const syntaxFixTask = `You are the Fix Agent. There is a JavaScript syntax error preventing the server from starting.
+
+## SYNTAX ERROR:
+${failureDetails}
+${syntaxFixHint}
+## SOURCE FILE:
+Read builds/${today}-${slug}/src/${f} and fix the syntax error.
+
+Common causes: missing comma, unmatched bracket/brace, bad template literal, unclosed string.
+
+DO NOT run shell commands. Only read and edit files.
+Go.`;
+
+          const syntaxRunId = await spawnAgent(`fixer-${today}-${iteration + 1}`, 'claude-sonnet-4-6', 300, syntaxFixTask, 'debugger');
+          if (syntaxRunId) {
+            dayState.debug.status = 'running';
+            dayState.debug.runId = syntaxRunId;
+            dayState.debug.fixAgent = `fixer-${today}-${iteration + 1}`;
+            savePipelineState(state);
+          }
+          return 'fixing';
+        }
+      }
+    } catch (e) { /* src/ dir might not exist, skip pre-check */ }
+  }
 
   // --- PHASE A: Run automated tests ---
   console.log(`[pipeline] Running tests for ${productName}...`);
@@ -976,6 +1133,19 @@ PASS — Required product factory foundations are present.
 All automated tests passed. Product is operational.
 `;
     fs.writeFileSync(debugReport, reportContent);
+    // Record successful fix in fix memory (if this wasn't the first iteration)
+    if (iteration > 0 && dayState.debug.lastFailure) {
+      try {
+        const lastErrorType = dayState.debug.lastErrorType || 'unknown';
+        let fixDesc = 'Fix applied';
+        try {
+          const { stdout } = await execPromise('git diff --stat', { cwd: buildDir, timeout: 5000 });
+          fixDesc = stdout.trim() || 'Fix applied (no diff)';
+        } catch (e) { /* no git */ }
+        recordSuccessfulFix(lastErrorType, dayState.debug.lastFailure, fixDesc, [], iteration);
+      } catch (e) { console.log(`[fix-memory] Record error: ${e.message}`); }
+    }
+
     dayState.debug.status = 'complete';
     dayState.debug.file = `builds/${today}-${slug}/DEBUG-REPORT.md`;
     dayState.debug.testResults = tr.summary;
@@ -1062,9 +1232,71 @@ All automated tests passed. Product is operational.
       errorHints.push('ERROR TYPE: error_handling — Server crashes on malformed input.\n  FIX: Add input validation at the top of each route handler. Check required fields exist before processing. Return 400 with a helpful message for missing/invalid input.');
     }
 
+    // --- Prioritize error hints by severity ---
+    const ERROR_PRIORITY = {
+      syntax_error: 1, missing_dep: 2, db_init: 3, module_import: 3,
+      missing_frontend: 4, port_conflict: 5, route_404: 6,
+      factory_compliance: 7, api_key: 8, spec_compliance: 9,
+      error_handling: 10, security: 11, response_quality: 12
+    };
+    errorHints.sort((a, b) => {
+      const typeA = (a.match(/ERROR TYPE: (\w+)/)?.[1] || 'unknown');
+      const typeB = (b.match(/ERROR TYPE: (\w+)/)?.[1] || 'unknown');
+      return (ERROR_PRIORITY[typeA] || 99) - (ERROR_PRIORITY[typeB] || 99);
+    });
+
     const errorClassification = errorHints.length > 0
-      ? `\n## ERROR CLASSIFICATION:\n${errorHints.join('\n\n')}\n`
+      ? `\n## ERROR CLASSIFICATION (fix in this order — higher priority first):\n${errorHints.join('\n\n')}\n`
       : '';
+
+    // --- Extract classified error types ---
+    const classifiedTypes = errorHints.map(h => h.match(/ERROR TYPE: (\w+)/)?.[1]).filter(Boolean);
+    const dominantErrorType = classifiedTypes[0] || 'unknown';
+
+    // --- Track error type per iteration ---
+    dayState.debug.lastErrorType = dominantErrorType;
+    if (!dayState.debug.errorHistory) dayState.debug.errorHistory = [];
+    dayState.debug.errorHistory.push({ iteration: iteration + 1, errorType: dominantErrorType, ts: new Date().toISOString() });
+
+    // --- Fix memory: check past fixes FIRST ---
+    let knownFixSection = '';
+    const fixMatch = matchFixPattern(failureDetails, classifiedTypes);
+    if (fixMatch) {
+      console.log(`[pipeline] Fix memory HIT: "${fixMatch.title}" (${fixMatch.confidence}%, ${fixMatch.hits} hits)`);
+      knownFixSection = `\n## KNOWN FIX (apply this FIRST — proven solution with ${fixMatch.confidence}% confidence):\n**Pattern:** ${fixMatch.title}\n**Root Cause:** ${fixMatch.rootCause}\n**Proven Fix:**\n${fixMatch.fix}\n${fixMatch.altFixes ? `**Alternatives:** ${fixMatch.altFixes}\n` : ''}This fix has worked ${fixMatch.hits} time(s) before. Apply it directly, then verify.\n`;
+    }
+
+    // --- Fix history context ---
+    let historySection = '';
+    for (const et of [...new Set(classifiedTypes)]) {
+      const history = getFixHistory(et);
+      if (history && history.totalAttempts > 0) {
+        historySection += `\nFIX HISTORY for "${et}": ${history.successRate}% success rate over ${history.totalAttempts} attempts (avg ${history.avgIterationsToFix} iterations).`;
+        if (history.commonFixes.length > 0) {
+          historySection += ` Common fixes: ${history.commonFixes.slice(0, 3).join('; ')}`;
+        }
+        historySection += '\n';
+      }
+    }
+
+    // --- Stuck detection ---
+    let escalationSection = '';
+    if (isFixStuck(dominantErrorType, dayState.debug.errorHistory)) {
+      console.log(`[pipeline] STUCK on "${dominantErrorType}" after ${iteration + 1} iterations`);
+      if (iteration >= maxIterations - 2) {
+        dayState.debug.status = 'failed';
+        dayState.debug.failReason = `Stuck on ${dominantErrorType} after ${iteration + 1} iterations`;
+        savePipelineState(state);
+        console.log(`[pipeline] Debug FAILED for ${today}: stuck on ${dominantErrorType}`);
+        return 'failed';
+      }
+      escalationSection = `\n## ESCALATION: This "${dominantErrorType}" error has recurred ${iteration + 1} times. Previous approaches FAILED.\nTry a fundamentally different strategy:\n- Rewrite the affected module from scratch using the scaffold template\n- Check if the issue is architectural (wrong import pattern, wrong init order)\n- Read the FULL scaffold reference and copy the working pattern exactly\n- If the error is in a generated file, delete it and recreate from templates/mvp-scaffold/\n`;
+    }
+
+    // --- Record failed fix ---
+    if (iteration > 0) {
+      try { recordFailedFix(dominantErrorType, failureDetails, iteration); } catch (e) { /* non-critical */ }
+    }
 
     // Extract UX warnings from test results if available
     let uxWarningSection = '';
@@ -1075,11 +1307,11 @@ All automated tests passed. Product is operational.
       }
     } catch (e) { /* ignore */ }
 
-    const fixTask = `You are the Fix Agent. The ${productName} MVP failed automated testing. Your job: read the failures, read the code, fix the bugs.
+    let fixTask = `You are the Fix Agent. The ${productName} MVP failed automated testing. Your job: read the failures, read the code, fix the bugs.
 
 ## TEST FAILURES (iteration ${iteration + 1}/${maxIterations}):
 ${failureDetails}
-${errorClassification}${uxWarningSection}
+${knownFixSection}${errorClassification}${historySection ? `\n## PAST FIX INTELLIGENCE:\n${historySection}\n` : ''}${escalationSection}${uxWarningSection}
 ${scoreBreakdown ? `## FACTORY BLOCKERS:\n${scoreBreakdown}\n` : ''}
 ## REFERENCE: The correct base patterns are in templates/mvp-scaffold/ — read those files if unsure about the right approach:
 - templates/mvp-scaffold/src/index.js — Server setup, static serving, auth mounting, analytics, admin + waitlist routes
@@ -1630,6 +1862,62 @@ Deployed successfully. Render will auto-build from the GitHub repo.
 // PIPELINE: ITERATE — Review -> Improve -> Test -> Redeploy loop
 // ============================================================================
 
+/**
+ * Check if new signals exist since a given date that warrant re-iteration.
+ */
+function checkForNewSignals(dayState, slug, sinceDate) {
+  const since = sinceDate ? new Date(sinceDate).getTime() : 0;
+
+  // New support tickets
+  const supportDir = path.join(BASE_DIR, 'dashboard', 'support');
+  if (fs.existsSync(supportDir)) {
+    try {
+      const tickets = fs.readdirSync(supportDir).filter(f => f.endsWith('.json'));
+      for (const f of tickets) {
+        const stat = fs.statSync(path.join(supportDir, f));
+        if (stat.mtimeMs > since) {
+          try {
+            const ticket = JSON.parse(fs.readFileSync(path.join(supportDir, f), 'utf8'));
+            if (ticket.slug === slug) return true;
+          } catch (e) { /* skip */ }
+        }
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // New feedback entries
+  const feedbackDir = path.join(BASE_DIR, 'products', 'feedback', slug);
+  if (fs.existsSync(feedbackDir)) {
+    try {
+      const files = fs.readdirSync(feedbackDir).filter(f => f.endsWith('.json'));
+      for (const f of files) {
+        const stat = fs.statSync(path.join(feedbackDir, f));
+        if (stat.mtimeMs > since) return true;
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // Trend brief updated
+  const trendPath = path.join(BASE_DIR, 'products', `${dayState._date || ''}-${slug}`, 'content', 'TREND-BRIEF.md');
+  if (fs.existsSync(trendPath)) {
+    try {
+      const stat = fs.statSync(trendPath);
+      if (stat.mtimeMs > since) return true;
+    } catch (e) { /* ignore */ }
+  }
+
+  // Conversion rate drop > 15%
+  if (dayState.iterate && dayState.iterate.kpiSnapshotBefore) {
+    const snap = dayState.iterate.kpiSnapshotBefore;
+    const current = collectIterationThemeKpis(dayState, slug);
+    if (snap.conversionRate > 0 && current.conversionRate < snap.conversionRate * 0.85) return true;
+    if (current.paymentFailures > snap.paymentFailures) return true;
+    if (current.unansweredSupport > snap.unansweredSupport) return true;
+  }
+
+  return false;
+}
+
 async function checkAndSpawnIterate(today, state) {
   const dayState = getPipelineDayState(state, today);
   const slug = dayState.slug || (dayState.spec ? dayState.spec.slug : null);
@@ -1643,18 +1931,44 @@ async function checkAndSpawnIterate(today, state) {
 
   if (!dayState.iterate) dayState.iterate = { status: 'pending', iteration: 0 };
   const iter = dayState.iterate;
-  const maxIterations = 10;
 
-  if (iter.status === 'complete' || iter.status === 'paused') return iter.status;
+  // Phase system: intensive (1-10), active (11-30), maintenance (31+)
+  const phase = iter.iteration < 10 ? 'intensive'
+              : iter.iteration < 30 ? 'active'
+              : 'maintenance';
+  iter.phase = phase;
+
+  if (iter.status === 'paused') return 'paused';
+
+  // Waiting states: check if new signals exist to re-enter
+  if (iter.status === 'waiting' || iter.status === 'waiting_for_signals') {
+    if (!checkForNewSignals(dayState, slug, iter.waitingSince)) return iter.status;
+    iter.status = 'review_next';
+    console.log(`[iterate] ${today}: New signals detected, re-entering iteration loop`);
+  }
+
+  // Phase-based cooldowns
+  if (iter.status === 'pending' || iter.status === 'review_next') {
+    if (phase === 'maintenance') {
+      const lastDate = iter.lastIterationDate ? new Date(iter.lastIterationDate) : null;
+      const daysSince = lastDate ? (Date.now() - lastDate.getTime()) / (1000 * 60 * 60 * 24) : 999;
+      if (daysSince < 3 && !checkForNewSignals(dayState, slug, iter.lastIterationDate)) {
+        iter.status = 'waiting';
+        return 'waiting';
+      }
+    }
+    if (phase === 'active') {
+      const lastDate = iter.lastIterationDate ? new Date(iter.lastIterationDate) : null;
+      const daysSince = lastDate ? (Date.now() - lastDate.getTime()) / (1000 * 60 * 60 * 24) : 999;
+      if (daysSince < 1) {
+        iter.status = 'waiting';
+        return 'waiting';
+      }
+    }
+  }
 
   // --- STATE: pending / review_next -> spawn review agent ---
   if (iter.status === 'pending' || iter.status === 'review_next') {
-    if (iter.iteration >= maxIterations) {
-      iter.status = 'complete';
-      iter.reason = `Completed ${maxIterations} improvement iterations`;
-      console.log(`[iterate] ${today}: Complete after ${maxIterations} iterations`);
-      return 'complete';
-    }
 
     // Clean up old review report so we get a fresh one
     try { fs.unlinkSync(reviewReport); } catch (e) {}
@@ -1686,10 +2000,54 @@ async function checkAndSpawnIterate(today, state) {
     const feedbackContent = fs.existsSync(feedback) ? fs.readFileSync(feedback, 'utf8') : 'No user feedback yet.';
     const postLaunchContext = buildPostLaunchContext(dayState, slug);
 
+    // Build intelligence brief from all data sources
+    const { buildIntelligenceBrief } = require('./intelligenceBrief');
+    const intelligenceBrief = buildIntelligenceBrief(slug, today, dayState);
+
+    // Refresh trend brief if stale (> 12 hours)
+    try {
+      const trendPath = path.join(BASE_DIR, 'products', `${today}-${slug}`, 'content', 'TREND-BRIEF.md');
+      const trendStale = !fs.existsSync(trendPath) || (Date.now() - fs.statSync(trendPath).mtimeMs) > 12 * 60 * 60 * 1000;
+      if (trendStale && dayState.topProduct) {
+        const { generateTrendBrief } = require('./trendCollector');
+        const keywords = dayState.topProduct.split(/[\s\u2014\u2013-]+/).filter(w => w.length > 3).slice(0, 5);
+        await generateTrendBrief(slug, today, keywords, []);
+      }
+    } catch (e) { /* trend refresh non-critical */ }
+
+    // Capture metrics snapshot for cross-product learning and before/after iteration evaluation
+    try {
+      const { aggregateLandingAnalytics } = require('../analytics/landingAnalytics');
+      const analytics = aggregateLandingAnalytics(slug, today);
+      const { getFeedbackSummary } = require('../feedback/feedbackStore');
+      const fbSummary = getFeedbackSummary(slug);
+      iter.metricsSnapshot = {
+        capturedAt: new Date().toISOString(),
+        conversionRate: analytics.conversionRate || 0,
+        bounceRate: analytics.bounceRate || 0,
+        supportCount: 0,
+        bugCount: (fbSummary.byCategory && (fbSummary.byCategory.bug || 0)) || 0
+      };
+      // Update previous pattern's metrics impact
+      const { updateMetricsImpact } = require('./crossProductLearner');
+      updateMetricsImpact(slug, iter.metricsSnapshot);
+    } catch (e) { /* metrics snapshot non-critical */ }
+
+    try {
+      iter.kpiSnapshotBefore = collectIterationThemeKpis(dayState, slug);
+    } catch (e) { /* KPI snapshot non-critical */ }
+
+    // Phase-specific review instructions
+    const phaseInstructions = phase === 'intensive'
+      ? 'Fix all issues. Prioritize user feedback, then UX, then code quality.'
+      : phase === 'active'
+      ? 'Focus on data-driven improvements only: analytics insights, support ticket themes, trend alignment, conversion optimization. Skip code-quality polish.'
+      : 'Only address: new support ticket themes, significant metric changes, or security issues. Do not make cosmetic changes.';
+
     const reviewTask = `You are the Product Review Agent. Analyze this deployed product and identify concrete improvements.
 
 ## PRODUCT: ${productName}
-## ITERATION: ${iter.iteration + 1}/${maxIterations}
+## ITERATION: ${iter.iteration + 1} (phase: ${phase})
 
 Read these files:
 1. mvp/${today}-spec.md — What the product should do
@@ -1703,6 +2061,8 @@ ${feedbackContent}
 
 ${postLaunchContext}
 
+${intelligenceBrief ? `## INTELLIGENCE BRIEF:\n${intelligenceBrief}\n` : ''}
+
 ## SOURCE FILES (read these):
 ${fileList}
 
@@ -1715,23 +2075,35 @@ DO NOT read image files or binary files. DO NOT run shell commands.
 - Would a real user find this easy and intuitive?
 - Are there UX issues? (confusing flow, missing labels, no feedback on actions)
 - Is the code clean? (duplicated logic, unused code, inconsistent patterns)
+- What do the analytics say? (high bounce? low scroll depth? form drop-off?)
+- What do support tickets reveal? (common confusion, missing docs, broken flows)
+- Are there niche trends the product should capitalize on? (new features, timely hooks)
+- Do winning messages suggest copy or CTA changes in the product?
+- Are there cross-product patterns that should be applied?
+- Has conversion changed? What might explain it?
+
+## PHASE: ${phase.toUpperCase()}
+${phaseInstructions}
 
 ## OUTPUT:
 Write to: builds/${today}-${slug}/REVIEW-REPORT.md
 
-If improvements exist, write:
+Tag each improvement by type:
 ## Improvements
-1. [HIGH] {file}: {what to change} — {why this matters to users}
-2. [MED] {file}: {what to change} — {why}
-...
+1. [HIGH][BUG] {file}: {what to change} — {why this matters to users}
+2. [MED][UX] {file}: {what to change} — {why}
+3. [MED][FEATURE] {file}: {what to change} — {inspired by trend/feedback}
+4. [LOW][CONVERSION] {file}: {what to change} — {analytics insight}
+5. [LOW][COPY] {file}: {what to change} — {based on winning messages}
 
-If the product is solid and user feedback is addressed, write:
+Types: [BUG] [UX] [FEATURE] [CONVERSION] [COPY] [PERF]
+
+If the product is solid, user feedback is addressed, and no data-driven improvements exist:
 ## No Improvements Needed
-Product meets quality standards. All user feedback addressed.
+Product meets quality standards. All signals reviewed.
 
-Prioritize user feedback first, then UX issues, then code quality.
-If post-launch blockers exist, prioritize fixes that reduce support load, resolve bugs, improve conversion, or strengthen the strongest acquisition channel.
-Follow the recommended action unless the evidence in the code or feedback clearly points somewhere else.
+Prioritize: bugs > user feedback > analytics-driven UX > trend-inspired features > copy optimization.
+If post-launch blockers exist, prioritize fixes that reduce support load, resolve bugs, improve conversion.
 Go.`;
 
     const runId = await spawnAgent(`reviewer-${today}-${iter.iteration + 1}`, 'claude-sonnet-4-6', 900, reviewTask, 'debugger');
@@ -1752,11 +2124,13 @@ Go.`;
     const content = fs.readFileSync(reviewReport, 'utf8');
 
     if (content.includes('## No Improvements Needed')) {
-      iter.status = 'complete';
-      iter.reason = 'Review agent found no more improvements needed';
+      iter.status = 'waiting_for_signals';
+      iter.waitingSince = new Date().toISOString();
+      iter.lastIterationDate = today;
+      iter.reason = 'Review agent found no improvements needed — waiting for new signals';
       updateAgentStatus('debugger', null);
-      console.log(`[iterate] ${today}: No more improvements needed. Complete.`);
-      return 'complete';
+      console.log(`[iterate] ${today}: No improvements needed now. Waiting for new signals.`);
+      return 'waiting_for_signals';
     }
 
     // Parse ALL improvements
@@ -1822,6 +2196,7 @@ ${fileList}
 7. Skip improvements about Chrome extension files — this is a web app.
 8. Prefer fixes that reduce support burden, fix production-visible bugs, or improve conversion on high-traction channels.
 9. Use the recommended action in the business context as the tiebreaker when multiple fixes are valid.
+10. If the business context provides an iteration theme, prioritize fixes that match that theme before unrelated feature work.
 
 Go.`;
 
@@ -1862,6 +2237,10 @@ Go.`;
         { cwd: BASE_DIR, timeout: 180000 }
       );
       console.log(`[iterate] ${today}: Tests PASS after improvement`);
+      try {
+        iter.kpiSnapshotAfter = collectIterationThemeKpis(dayState, slug);
+        iter.kpiImpact = summarizeIterationImpact(iter.kpiSnapshotBefore, iter.kpiSnapshotAfter);
+      } catch (e) { /* KPI impact non-critical */ }
       iter.status = 'redeploying';
       savePipelineState(state);
     } catch (e) {
@@ -1951,8 +2330,15 @@ Go.`;
     updateAgentStatus('debugger', null);
     console.log(`[iterate] ${today}: Iteration ${iter.iteration} complete — ${improvement.slice(0, 60)}`);
 
+    // Record iteration outcome for cross-product learning
+    try {
+      const { recordIterationOutcome } = require('./crossProductLearner');
+      recordIterationOutcome(slug, today, iter.iteration, improvement, iter.metricsSnapshot);
+    } catch (e) { /* non-critical */ }
+
     // Next cycle
     iter.status = 'review_next';
+    iter.lastIterationDate = today;
     iter.currentImprovement = null;
     savePipelineState(state);
     return 'review_next';

@@ -8,13 +8,38 @@ class AdForgeAuth {
     this.token = localStorage.getItem('adforge_token');
     this.user = null;
     this.onAuthChange = null;
+    this.billing = null;
 
     // Inject auth modal into page
     this._injectModal();
     this._injectUsageBadge();
+    this.loadBillingConfig();
 
     // If we have a token, validate it
     if (this.token) this.checkAuth();
+  }
+
+  _track(event, properties = {}) {
+    fetch('/api/analytics/track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event,
+        properties: {
+          stage: 'auth',
+          path: window.location.pathname,
+          ...properties
+        }
+      })
+    }).catch(() => {});
+  }
+
+  async loadBillingConfig() {
+    try {
+      const res = await fetch('/billing/config');
+      const data = await res.json();
+      if (res.ok && data && data.billing) this.billing = data.billing;
+    } catch (e) {}
   }
 
   async checkAuth() {
@@ -25,6 +50,7 @@ class AdForgeAuth {
       if (res.ok) {
         const data = await res.json();
         this.user = data.user;
+        this._track('auth_session_restored', { hasPaymentMethod: !!(data.user && data.user.hasPaymentMethod) });
         this._updateUI();
         if (this.onAuthChange) this.onAuthChange(this.user);
         return true;
@@ -49,6 +75,7 @@ class AdForgeAuth {
     this.token = data.token;
     this.user = { id: data.userId, email: data.email, freeCallsRemaining: data.freeCallsRemaining };
     localStorage.setItem('adforge_token', this.token);
+    this._track('auth_signed_up', { hasPaymentMethod: false });
     this._updateUI();
     if (this.onAuthChange) this.onAuthChange(this.user);
     return data;
@@ -66,6 +93,7 @@ class AdForgeAuth {
     this.token = data.token;
     this.user = { id: data.userId, email: data.email, freeCallsRemaining: data.freeCallsRemaining, hasPaymentMethod: data.hasPaymentMethod };
     localStorage.setItem('adforge_token', this.token);
+    this._track('auth_logged_in', { hasPaymentMethod: !!data.hasPaymentMethod });
     this._updateUI();
     if (this.onAuthChange) this.onAuthChange(this.user);
     return data;
@@ -82,6 +110,7 @@ class AdForgeAuth {
   // Wrap fetch to inject auth header and handle 402
   async authFetch(url, options = {}) {
     if (!this.token) {
+      this._track('auth_required_prompted');
       this.showModal();
       throw new Error('Please sign up or log in to use this feature.');
     }
@@ -95,6 +124,7 @@ class AdForgeAuth {
 
     if (res.status === 402) {
       const data = await res.json();
+      this._track('billing_required_prompted', { hasPaymentMethod: !!(this.user && this.user.hasPaymentMethod) });
       this._showPaymentPrompt(data.error?.addPaymentUrl);
       throw new Error('Free calls exhausted. Please add a payment method.');
     }
@@ -112,6 +142,7 @@ class AdForgeAuth {
     const modal = document.getElementById('adforge-auth-modal');
     if (modal) {
       modal.style.display = 'flex';
+      this._track('auth_modal_opened', { tab: tab === 'login' ? 'login' : 'signup' });
       if (tab === 'login') this._switchTab('login');
       else this._switchTab('signup');
     }
@@ -193,6 +224,12 @@ class AdForgeAuth {
   _showPaymentPrompt(checkoutUrl) {
     const existing = document.getElementById('af-payment-prompt');
     if (existing) existing.remove();
+    const pricingText = this.billing && this.billing.monthlyPrice
+      ? `Start a subscription for $${this.billing.monthlyPrice}/${(this.billing.currency || 'usd').toLowerCase() === 'usd' ? 'mo' : this.billing.currency}.`
+      : 'Add a card to keep using AI features.';
+    const subText = this.billing && this.billing.stripePriceId
+      ? 'This checkout is linked to this product plan.'
+      : 'You will first add a payment method so billing can be enabled.';
 
     const prompt = document.createElement('div');
     prompt.id = 'af-payment-prompt';
@@ -212,6 +249,7 @@ class AdForgeAuth {
       </div>
     `;
     document.body.appendChild(prompt);
+    this._track('billing_prompt_opened', { hasProductPrice: !!(this.billing && this.billing.stripePriceId) });
   }
 
   _injectUsageBadge() {
@@ -267,7 +305,14 @@ class AdForgeAuth {
 
   _startCheckout() {
     if (this.user?.id) {
-      window.location.href = `/billing/checkout?userId=${this.user.id}`;
+      const params = new URLSearchParams({ userId: this.user.id });
+      if (this.billing && this.billing.slug) params.set('productSlug', this.billing.slug);
+      this._track('checkout_started', {
+        source: 'auth_client',
+        hasProductPrice: !!(this.billing && this.billing.stripePriceId),
+        productSlug: this.billing && this.billing.slug ? this.billing.slug : null
+      });
+      window.location.href = `/billing/checkout?${params.toString()}`;
     }
   }
 

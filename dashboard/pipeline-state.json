@@ -219,5 +219,59 @@
     "approved": true,
     "approvedAt": "2026-03-27T16:05:52.720Z",
     "skipped": false
+  },
+  "2026-03-28": {
+    "research": {
+      "status": "running",
+      "startTime": "2026-03-28T00:49:01.752Z",
+      "runId": "market-research-2026-03-28",
+      "retries": 2
+    },
+    "marketingPlan": {
+      "status": "pending"
+    },
+    "landingPage": {
+      "status": "pending"
+    },
+    "content": {
+      "status": "pending"
+    },
+    "socialPost": {
+      "status": "pending"
+    },
+    "monitor": {
+      "status": "pending",
+      "signups": 0,
+      "threshold": 50,
+      "demandScore": 0,
+      "scoreThreshold": 60,
+      "pageViews": 0,
+      "repliesOrClicks": 0,
+      "pilotInterests": 0,
+      "bookedCalls": 0,
+      "scoreBreakdown": null,
+      "minSignups": 10,
+      "minConversionRate": 0.05,
+      "minHighIntentResponses": 3,
+      "reviewStatus": null,
+      "reviewReasons": [],
+      "reviewedAt": null
+    },
+    "spec": {
+      "status": "pending"
+    },
+    "build": {
+      "status": "pending"
+    },
+    "debug": {
+      "status": "pending"
+    },
+    "deploy": {
+      "status": "pending"
+    },
+    "iterate": {
+      "status": "pending",
+      "iteration": 0
+    }
   }
 }

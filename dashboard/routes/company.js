@@ -8,10 +8,12 @@ const { normalizeWaitlistData, summarizeWaitlist } = require('../../services/int
 const { getFeedbackSummary } = require('../../services/feedback/feedbackStore');
 const { loadChannelScores } = require('../../services/pipeline/channelScoring');
 const { rankPastIterationCandidates } = require('../../services/pipeline/pipelineService');
+const { aggregateProductUsageBySlug } = require('../../services/analytics/productUsageAnalytics');
 
 const router = express.Router();
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
 const SUPPORT_DIR = path.join(BASE_DIR, 'dashboard', 'support');
+const PROXY_DB_PATH = path.join(BASE_DIR, 'services', 'proxy', 'data', 'proxy.db');
 
 let revenueCache = { fetchedAt: 0, data: { count: 0, mrr: 0 } };
 
@@ -173,6 +175,101 @@ function deployStatus(day) {
   return 'pending';
 }
 
+function buildThemeKpis(actionClass, day, revenueSignal, lifecycle, supportRequests, feedbackSummary) {
+  const unansweredSupport = supportRequests.filter(entry => entry.status !== 'answered').length;
+  const bugCount = (feedbackSummary.byCategory && ((feedbackSummary.byCategory.bug || 0) + (feedbackSummary.byCategory.error || 0))) || 0;
+  const featureCount = (feedbackSummary.byCategory && (feedbackSummary.byCategory.feature_request || 0)) || 0;
+  const qualifiedLeads = day.monitor && day.monitor.qualifiedLeads || 0;
+  const signups = day.monitor && day.monitor.signups || 0;
+  const uniquePageViews = day.monitor && day.monitor.uniquePageViews || 0;
+  const repliesOrClicks = day.monitor && day.monitor.repliesOrClicks || 0;
+  const pilotInterests = day.monitor && day.monitor.pilotInterests || 0;
+  const paymentFailures = day.billing && day.billing.paymentFailures || 0;
+  const activeCustomers = lifecycle && lifecycle.active || revenueSignal.count || 0;
+  const pastDueCustomers = lifecycle && lifecycle.pastDue || 0;
+  const canceledCustomers = lifecycle && lifecycle.canceled || 0;
+  const checkoutCompleted = lifecycle && lifecycle.checkoutCompleted || 0;
+  const conversionRate = uniquePageViews > 0 ? Math.round((signups / uniquePageViews) * 100) : 0;
+  const activationRate = signups > 0 ? Math.round((repliesOrClicks / signups) * 100) : 0;
+
+  const base = [
+    { label: 'Active Paid', value: activeCustomers },
+    { label: 'Support Backlog', value: unansweredSupport },
+    { label: 'Bug Pressure', value: bugCount }
+  ];
+
+  const map = {
+    billing_recovery: [
+      { label: 'Payment Failures', value: paymentFailures },
+      { label: 'Past Due', value: pastDueCustomers },
+      { label: 'Active Paid', value: activeCustomers }
+    ],
+    retention_recovery: [
+      { label: 'Past Due', value: pastDueCustomers },
+      { label: 'Support Backlog', value: unansweredSupport },
+      { label: 'Activation Rate', value: `${activationRate}%` }
+    ],
+    churn_prevention: [
+      { label: 'Canceled', value: canceledCustomers },
+      { label: 'Bug Pressure', value: bugCount },
+      { label: 'Support Backlog', value: unansweredSupport }
+    ],
+    revenue_protection: [
+      { label: 'Active Paid', value: activeCustomers },
+      { label: 'Bug Pressure', value: bugCount },
+      { label: 'Payment Failures', value: paymentFailures }
+    ],
+    retention_support: [
+      { label: 'Support Backlog', value: unansweredSupport },
+      { label: 'Active Paid', value: activeCustomers },
+      { label: 'Just Converted', value: checkoutCompleted }
+    ],
+    scale_paid_traction: [
+      { label: 'Active Paid', value: activeCustomers },
+      { label: 'MRR', value: `$${Math.round(revenueSignal.mrr || 0)}` },
+      { label: 'Conversion Rate', value: `${conversionRate}%` }
+    ],
+    bug_fixing: [
+      { label: 'Bug Pressure', value: bugCount },
+      { label: 'Support Backlog', value: unansweredSupport },
+      { label: 'Feature Pressure', value: featureCount }
+    ],
+    support_clearance: [
+      { label: 'Support Backlog', value: unansweredSupport },
+      { label: 'Bug Pressure', value: bugCount },
+      { label: 'Active Paid', value: activeCustomers }
+    ],
+    launch_readiness: [
+      { label: 'Qualified Leads', value: qualifiedLeads },
+      { label: 'Pilot Interest', value: pilotInterests },
+      { label: 'Conversion Rate', value: `${conversionRate}%` }
+    ],
+    distribution_scaling: [
+      { label: 'Qualified Leads', value: qualifiedLeads },
+      { label: 'Conversion Rate', value: `${conversionRate}%` },
+      { label: 'Activation Rate', value: `${activationRate}%` }
+    ],
+    feature_delivery: [
+      { label: 'Feature Pressure', value: featureCount },
+      { label: 'Qualified Leads', value: qualifiedLeads },
+      { label: 'Active Paid', value: activeCustomers }
+    ],
+    finish_launch: [
+      { label: 'Qualified Leads', value: qualifiedLeads },
+      { label: 'Pilot Interest', value: pilotInterests },
+      { label: 'Unique Views', value: uniquePageViews }
+    ],
+    onboarding_conversion: [
+      { label: 'Signups', value: signups },
+      { label: 'Conversion Rate', value: `${conversionRate}%` },
+      { label: 'Activation Rate', value: `${activationRate}%` }
+    ],
+    core_experience: base
+  };
+
+  return map[actionClass] || base;
+}
+
 async function getRevenueSummary() {
   const now = Date.now();
   if (now - revenueCache.fetchedAt < 60000) {
@@ -200,13 +297,68 @@ async function getRevenueSummary() {
   return revenueCache.data;
 }
 
+async function loadProxyLifecycleBySlug() {
+  if (!fs.existsSync(PROXY_DB_PATH)) return {};
+  let SQL;
+  try {
+    SQL = require('sql.js');
+  } catch (e) {
+    return {};
+  }
+
+  try {
+    const SQLLib = await SQL();
+    const buf = fs.readFileSync(PROXY_DB_PATH);
+    const db = new SQLLib.Database(buf);
+    const result = db.exec(`
+      SELECT
+        COALESCE(subscription_product_slug, 'unknown') as slug,
+        COALESCE(subscription_status, 'none') as status,
+        COUNT(*) as count
+      FROM users
+      WHERE subscription_product_slug IS NOT NULL AND subscription_product_slug != ''
+      GROUP BY subscription_product_slug, subscription_status
+    `);
+
+    const bySlug = {};
+    if (result.length === 0 || !result[0].values) return bySlug;
+
+    for (const [slug, status, count] of result[0].values) {
+      if (!bySlug[slug]) {
+        bySlug[slug] = {
+          total: 0,
+          active: 0,
+          trialing: 0,
+          pastDue: 0,
+          canceled: 0,
+          checkoutCompleted: 0,
+          paymentMethodOnly: 0
+        };
+      }
+      bySlug[slug].total += count;
+      if (status === 'active') bySlug[slug].active += count;
+      else if (status === 'trialing') bySlug[slug].trialing += count;
+      else if (status === 'past_due') bySlug[slug].pastDue += count;
+      else if (status === 'canceled') bySlug[slug].canceled += count;
+      else if (status === 'checkout_completed') bySlug[slug].checkoutCompleted += count;
+      else if (status === 'payment_method_added') bySlug[slug].paymentMethodOnly += count;
+    }
+
+    return bySlug;
+  } catch (e) {
+    return {};
+  }
+}
+
 router.get('/api/company-overview', async (req, res) => {
   try {
     const state = loadPipelineState();
     const subscriptions = await listSubscriptions();
     const revenue = await getRevenueSummary();
     const revenueBySlug = summarizeSubscriptionsByProduct(subscriptions);
+    const lifecycleBySlug = await loadProxyLifecycleBySlug();
     const channelScores = loadChannelScores();
+    const usageBySlug = await aggregateProductUsageBySlug();
 
     const products = Object.entries(state)
       .sort((a, b) => b[0].localeCompare(a[0]))
@@ -219,6 +371,8 @@ router.get('/api/company-overview', async (req, res) => {
         const pilotInterests = day.monitor && day.monitor.pilotInterests || waitlist.filter(w => w.pilotInterest).length;
         const progress = computeProgress(day);
         const revenueSignal = revenueBySlug[slug] || { count: 0, mrr: 0 };
+        const lifecycle = lifecycleBySlug[slug] || null;
+        const usage = usageBySlug[slug] || null;
 
         const factory = computeFactoryScore(day);
         const feedbackSummary = getFeedbackSummary(slug || '');
@@ -248,6 +402,9 @@ router.get('/api/company-overview', async (req, res) => {
           postLaunchBreakdown: postLaunch.breakdown,
           postLaunchBlockers: postLaunch.blockers,
           revenueSignal,
+          billing: day.billing || null,
+          lifecycle,
+          usage,
           feedbackSummary,
           supportRequests: {
             total: supportRequests.length,
@@ -278,18 +435,35 @@ router.get('/api/company-overview', async (req, res) => {
       });
 
     const today = new Date().toISOString().split('T')[0];
-    const iterationPriority = (await rankPastIterationCandidates(state, today)).map(({ date, priority }) => ({
-      date,
-      slug: priority.slug,
-      name: priority.name,
-      score: priority.score,
-      breakdown: priority.breakdown,
-      reasons: priority.reasons,
-      recommendation: priority.recommendation,
-      revenue: priority.revenue,
-      deployStatus: priority.deployStatus,
-      iterateStatus: priority.iterateStatus
-    }));
+    const iterationPriority = (await rankPastIterationCandidates(state, today)).map(({ date, priority }) => {
+      const day = state[date] || {};
+      const slug = priority.slug || day.slug || (day.spec && day.spec.slug) || null;
+      const supportRequests = loadSupportRequests(slug);
+      const feedbackSummary = getFeedbackSummary(slug || '');
+      const lifecycle = lifecycleBySlug[slug] || priority.lifecycle || null;
+      const revenueSignal = revenueBySlug[slug] || priority.revenue || { count: 0, mrr: 0 };
+
+      return {
+        date,
+        slug: priority.slug,
+        name: priority.name,
+        score: priority.score,
+        breakdown: priority.breakdown,
+        reasons: priority.reasons,
+        actionClass: priority.actionClass || 'core_experience',
+        themeSwitchedFrom: priority.themeSwitchedFrom || null,
+        themeHistory: day.iterate && Array.isArray(day.iterate.themeHistory) ? day.iterate.themeHistory.slice(-5) : [],
+        recommendation: priority.recommendation,
+        strategyNote: priority.strategyNote || (day.iterate && day.iterate.priorityStrategyNote) || '',
+        revenue: revenueSignal,
+        lifecycle,
+        usage: priority.usage || usageBySlug[slug] || null,
+        kpis: buildThemeKpis(priority.actionClass || 'core_experience', day, revenueSignal, lifecycle, supportRequests, feedbackSummary),
+        kpiImpact: priority.kpiImpact || (day.iterate && day.iterate.kpiImpact ? day.iterate.kpiImpact : null),
+        deployStatus: priority.deployStatus,
+        iterateStatus: priority.iterateStatus
+      };
+    });
 
     const totals = products.reduce((acc, product) => {
       acc.products += 1;
@@ -297,6 +471,12 @@ router.get('/api/company-overview', async (req, res) => {
       acc.qualifiedLeads += product.qualifiedLeads;
       acc.pilotInterests += product.pilotInterests;
       acc.revenueProducts += product.revenueSignal && product.revenueSignal.count > 0 ? 1 : 0;
+      acc.paymentFailures += product.billing && product.billing.paymentFailures ? product.billing.paymentFailures : 0;
+      acc.activeCustomers += product.lifecycle && product.lifecycle.active ? product.lifecycle.active : 0;
+      acc.pastDueCustomers += product.lifecycle && product.lifecycle.pastDue ? product.lifecycle.pastDue : 0;
+      acc.activatedUsers += product.usage && product.usage.activated ? product.usage.activated : 0;
+      acc.repeatUsers += product.usage && product.usage.repeatUsers ? product.usage.repeatUsers : 0;
+      acc.paidUsers += product.usage && product.usage.paidUsers ? product.usage.paidUsers : 0;
       if (product.deployStatus === 'deployed') acc.deployed += 1;
       if (product.buildStatus === 'building') acc.building += 1;
       if (['waiting', 'needs_review', 'gate_passed'].includes(product.status)) acc.validating += 1;
@@ -310,6 +490,12 @@ router.get('/api/company-overview', async (req, res) => {
       qualifiedLeads: 0,
       pilotInterests: 0,
       revenueProducts: 0,
+      paymentFailures: 0,
+      activeCustomers: 0,
+      pastDueCustomers: 0,
+      activatedUsers: 0,
+      repeatUsers: 0,
+      paidUsers: 0,
       revenue
     });
 

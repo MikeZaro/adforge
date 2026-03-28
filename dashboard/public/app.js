@@ -939,9 +939,22 @@ async function loadProductDetail(date) {
   container.innerHTML = '<p class="muted">Loading...</p>';
 
   try {
-    const dayRes = await fetch(`/api/pipeline/${date}`);
+    const [dayRes, companyRes] = await Promise.all([
+      fetch(`/api/pipeline/${date}`),
+      fetch('/api/company-overview').catch(() => null)
+    ]);
     const day = await dayRes.json();
     if (!day) { container.innerHTML = '<p class="muted">Not found.</p>'; return; }
+    let companyData = null;
+    try {
+      companyData = companyRes && companyRes.ok ? await companyRes.json() : null;
+    } catch (_) {}
+    const companyProduct = companyData && Array.isArray(companyData.products)
+      ? companyData.products.find((product) => product.date === date)
+      : null;
+    const companyPriority = companyData && Array.isArray(companyData.iterationPriority)
+      ? companyData.iterationPriority.find((item) => item.date === date)
+      : null;
 
     const name = day.topProduct || (day.spec ? day.spec.productName : date);
     const slug = day.slug || (day.spec ? day.spec.slug : '');
@@ -960,6 +973,16 @@ async function loadProductDetail(date) {
     const debugDone = day.debug && day.debug.status === 'complete';
     const needsDeployApproval = debugDone && !day.approvedForDeploy;
     const landingDir = day.landingPage && day.landingPage.dir ? day.landingPage.dir : `products/${buildDir}/landing`;
+    const iterationTheme = day.iterate && day.iterate.priorityActionClass ? day.iterate.priorityActionClass : 'core_experience';
+    const iterationRecommendation = day.iterate && day.iterate.priorityRecommendation
+      ? day.iterate.priorityRecommendation
+      : 'Monitor signals and improve the core experience based on real user friction.';
+    const iterationStrategyNote = day.iterate && day.iterate.priorityStrategyNote
+      ? day.iterate.priorityStrategyNote
+      : (companyPriority && companyPriority.strategyNote ? companyPriority.strategyNote : '');
+    const iterationImpact = day.iterate && day.iterate.kpiImpact ? day.iterate.kpiImpact : null;
+    const iterationThemeHistory = day.iterate && Array.isArray(day.iterate.themeHistory) ? day.iterate.themeHistory.slice(-5) : [];
+    const usage = (companyPriority && companyPriority.usage) || (companyProduct && companyProduct.usage) || day.usage || null;
     let actions = '';
     if (hasLanding) actions += `<a href="/${landingDir}/index.html" target="_blank" class="pd-btn secondary">Landing Page</a>`;
     if (hasProduct) actions += `<button class="pd-btn secondary" onclick="launchProduct('${buildDir}','${date}')">Launch Product</button>`;
@@ -988,6 +1011,18 @@ async function loadProductDetail(date) {
           </div>
         </div>
         <div class="pd-actions" id="pd-actions-${date}">${actions}</div>
+      </div>
+      <div class="pd-theme-card">
+        <div class="pd-theme-top">
+          <span class="pd-theme-label">Iteration Theme</span>
+          ${renderCpActionClass(iterationTheme)}
+        </div>
+        <div class="pd-theme-copy">${esc(iterationRecommendation)}</div>
+        ${iterationStrategyNote ? `<div class="pd-theme-note">${esc(iterationStrategyNote)}</div>` : ''}
+        ${renderCpUsageDropoff(usage, iterationTheme)}
+        ${renderCpThemeChecklist(iterationTheme)}
+        ${renderCpKpiImpact(iterationImpact)}
+        ${renderCpThemeHistory(iterationThemeHistory)}
       </div>
       <div class="pd-pipeline">${pips}</div>
       <div class="pd-tabs">
@@ -1485,6 +1520,7 @@ function renderCompanyPanel(el, data) {
       <div class="card">${renderCompanySummary(data)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Pipeline Status</span></div>${renderCpPipeline(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Signups by Source</span></div>${renderCpSignups(products)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Usage Funnel</span></div>${renderCpUsage(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Validation Scoreboard</span></div>${renderCpValidation(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Build Health</span></div>${renderCpBuildHealth(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Post-Launch Loop</span></div>${renderCpPostLaunch(products)}</div>
@@ -1501,10 +1537,10 @@ function renderCompanySummary(data) {
   const items = [
     ['Products', totals.products || 0],
     ['Deployed', totals.deployed || 0],
-    ['Validating', totals.validating || 0],
-    ['Qualified', totals.qualifiedLeads || 0],
+    ['Activated', totals.activatedUsers || 0],
+    ['Repeat Users', totals.repeatUsers || 0],
     ['MRR', fmtMoney(revenue.mrr || 0)],
-    ['Revenue Live', totals.revenueProducts || 0]
+    ['Paid Users', totals.paidUsers || 0]
   ];
 
   return `<div class="company-summary" style="padding:16px">${items.map(([label, value]) => `
@@ -1573,6 +1609,29 @@ function renderCpSignups(products) {
   `;
 }
 
+function renderCpUsage(products) {
+  return `
+    <div class="cp-table-wrap">
+      <table class="cp-table">
+        <thead><tr><th>Product</th><th>Auth Funnel</th><th>Activation</th><th>Repeat</th><th>Paid</th><th>Signals</th></tr></thead>
+        <tbody>${products.map(product => {
+          const usage = product.usage || {};
+          return `
+            <tr>
+              <td><a class="cp-link" onclick="openProduct('${product.date}')">${esc(product.name)}</a></td>
+              <td><div class="cp-signals"><span>${usage.pageviews || 0} views</span><span>${usage.authPromptedUsers || 0} auth prompted</span><span>${usage.signedUp || 0} signed up</span><span>${usage.loggedInUsers || 0} logins</span></div></td>
+              <td>${renderCpScoreBar(usage.activationRate || 0, 100)}</td>
+              <td>${renderCpScoreBar(usage.repeatRate || 0, 100)}</td>
+              <td>${renderCpScoreBar(usage.paidRate || 0, 100)}</td>
+              <td><div class="cp-signals"><span>${usage.activated || 0} activated</span><span>${usage.repeatUsers || 0} repeat</span><span>${usage.checkoutStarts || 0} checkout</span><span>${usage.paidUsers || 0} paid</span></div></td>
+            </tr>
+          `;
+        }).join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
 function renderCpValidation(products) {
   const ranked = [...products].sort((a, b) => (b.topScore || 0) - (a.topScore || 0));
   return `
@@ -1635,19 +1694,43 @@ function renderCpPostLaunch(products) {
   return `
     <div class="cp-table-wrap">
       <table class="cp-table">
-        <thead><tr><th>Product</th><th>Post-Launch</th><th>Support</th><th>Feedback</th><th>Blockers</th></tr></thead>
+        <thead><tr><th>Product</th><th>Post-Launch</th><th>Support</th><th>Feedback</th><th>Billing</th><th>Lifecycle</th><th>Blockers</th></tr></thead>
         <tbody>${ranked.map(product => `
           <tr>
             <td><a class="cp-link" onclick="openProduct('${product.date}')">${esc(product.name)}</a></td>
             <td class="cp-score-cell">${renderCpScoreBar(product.postLaunchScore || 0, 100)}</td>
             <td><div class="cp-signals"><span>${product.supportRequests ? product.supportRequests.total : 0} total</span><span>${product.supportRequests ? product.supportRequests.unanswered : 0} unanswered</span></div></td>
             <td><div class="cp-signals"><span>${product.feedbackSummary && product.feedbackSummary.total || 0} feedback</span><span>${product.feedbackSummary && product.feedbackSummary.byCategory && (product.feedbackSummary.byCategory.bug || 0) || 0} bugs</span></div></td>
+            <td>${renderCpBillingState(product.billing, product.revenueSignal)}</td>
+            <td>${renderCpLifecycleState(product.lifecycle)}</td>
             <td>${(product.postLaunchBlockers || []).length ? `<div class="cp-signals">${product.postLaunchBlockers.slice(0, 2).map(item => `<span>${esc(item)}</span>`).join('')}</div>` : '<span class="cp-badge complete">None</span>'}</td>
           </tr>
         `).join('')}</tbody>
       </table>
     </div>
   `;
+}
+
+function renderCpBillingState(billing, revenue) {
+  const signals = [];
+  if (revenue && revenue.count) signals.push(`${revenue.count} subs`);
+  if (revenue && revenue.mrr) signals.push(`${fmtMoney(revenue.mrr)} MRR`);
+  if (billing && billing.lastSubscriptionStatus) signals.push(billing.lastSubscriptionStatus);
+  if (billing && billing.paymentFailures) signals.push(`${billing.paymentFailures} failed payment${billing.paymentFailures === 1 ? '' : 's'}`);
+  if (!signals.length) return '<span class="cp-badge pending">No billing events</span>';
+  return `<div class="cp-signals">${signals.map(item => `<span>${esc(item)}</span>`).join('')}</div>`;
+}
+
+function renderCpLifecycleState(lifecycle) {
+  if (!lifecycle) return '<span class="cp-badge pending">No customer lifecycle data</span>';
+  const signals = [];
+  if (lifecycle.active) signals.push(`${lifecycle.active} active`);
+  if (lifecycle.trialing) signals.push(`${lifecycle.trialing} trialing`);
+  if (lifecycle.checkoutCompleted) signals.push(`${lifecycle.checkoutCompleted} just converted`);
+  if (lifecycle.pastDue) signals.push(`${lifecycle.pastDue} past due`);
+  if (lifecycle.canceled) signals.push(`${lifecycle.canceled} canceled`);
+  if (!signals.length) return '<span class="cp-badge pending">No lifecycle events</span>';
+  return `<div class="cp-signals">${signals.map(item => `<span>${esc(item)}</span>`).join('')}</div>`;
 }
 
 function renderCpIterationPriority(items) {
@@ -1658,21 +1741,140 @@ function renderCpIterationPriority(items) {
   return `
     <div class="cp-table-wrap">
       <table class="cp-table">
-        <thead><tr><th>Product</th><th>Priority</th><th>Status</th><th>Drivers</th><th>Revenue</th><th>Recommendation</th><th>Breakdown</th></tr></thead>
+        <thead><tr><th>Product</th><th>Priority</th><th>Status</th><th>Drivers</th><th>Revenue Risk</th><th>Recommendation</th><th>Breakdown</th></tr></thead>
         <tbody>${items.map(item => `
           <tr>
             <td><a class="cp-link" onclick="openProduct('${item.date}')">${esc(item.name)}</a></td>
             <td class="cp-score-cell">${renderCpScoreBar(item.score || 0, 100)}</td>
-            <td><div class="cp-signals"><span>${esc(item.deployStatus || 'pending')}</span><span>${esc(item.iterateStatus || 'pending')}</span></div></td>
+            <td>
+              <div class="cp-signals">
+                <span>${esc(item.deployStatus || 'pending')}</span>
+                <span>${esc(item.iterateStatus || 'pending')}</span>
+              </div>
+              <div class="cp-iteration-theme-row">${renderCpActionClass(item.actionClass)}</div>
+              ${renderCpThemeSwitch(item.themeSwitchedFrom, item.actionClass)}
+              ${renderCpThemeHistory(item.themeHistory, true)}
+            </td>
             <td>${item.reasons && item.reasons.length ? `<div class="cp-signals">${item.reasons.slice(0, 3).map(reason => `<span>${esc(reason)}</span>`).join('')}</div>` : '<span class="cp-badge complete">Baseline</span>'}</td>
-            <td>${renderCpRevenueSignal(item.revenue)}</td>
-            <td><div class="cp-recommendation">${esc(item.recommendation || 'Monitor and improve based on new signal.')}</div></td>
+            <td>${renderCpIterationLifecycle(item.revenue, item.lifecycle)}</td>
+            <td>
+              <div class="cp-recommendation"><strong class="cp-recommendation-lead">Next move</strong>${esc(item.recommendation || 'Monitor and improve based on new signal.')}</div>
+              ${item.strategyNote ? `<div class="cp-strategy-note">${esc(item.strategyNote)}</div>` : ''}
+              ${renderCpUsageDropoff(item.usage, item.actionClass)}
+              ${renderCpThemeChecklist(item.actionClass, true)}
+              ${renderCpThemeKpis(item.kpis)}
+              ${renderCpKpiImpact(item.kpiImpact, true)}
+            </td>
             <td>${renderCpPriorityBreakdown(item.breakdown)}</td>
           </tr>
         `).join('')}</tbody>
       </table>
     </div>
   `;
+}
+
+function renderCpActionClass(actionClass) {
+  const label = String(actionClass || 'core_experience').replace(/_/g, ' ');
+  const cls = ['billing_recovery', 'retention_recovery', 'churn_prevention', 'revenue_protection'].includes(actionClass)
+    ? 'failed'
+    : (['support_clearance', 'launch_readiness', 'distribution_scaling', 'scale_paid_traction', 'onboarding_conversion'].includes(actionClass)
+      ? 'running'
+      : 'pending');
+  return `<span class="cp-badge ${cls}">${esc(label)}</span>`;
+}
+
+function renderCpThemeSwitch(themeSwitchedFrom, actionClass) {
+  if (!themeSwitchedFrom || themeSwitchedFrom === actionClass) return '';
+  const fromLabel = String(themeSwitchedFrom).replace(/_/g, ' ');
+  const toLabel = String(actionClass || 'core_experience').replace(/_/g, ' ');
+  return `<div class="cp-theme-switch"><span class="cp-badge waiting">theme switched</span><span>${esc(fromLabel)} -> ${esc(toLabel)}</span></div>`;
+}
+
+function renderCpUsageDropoff(usage, actionClass) {
+  if (!usage) return '';
+  const signals = [];
+  if (actionClass === 'onboarding_conversion' && Number(usage.signedUp || 0) > 0) {
+    signals.push(`${usage.signedUp || 0} signed up -> ${usage.activated || 0} activated (${usage.activationRate || 0}% activation)`);
+  }
+  if (actionClass === 'core_experience' && Number(usage.activated || 0) > 0) {
+    signals.push(`${usage.activated || 0} activated -> ${usage.repeatUsers || 0} repeat (${usage.repeatRate || 0}% repeat)`);
+  }
+  if (!signals.length && Number(usage.authPromptedUsers || 0) > 0 && Number(usage.signedUp || 0) === 0) {
+    signals.push(`${usage.authPromptedUsers || 0} auth prompted -> 0 signed up`);
+  }
+  if (!signals.length) return '';
+  return `<div class="cp-usage-dropoff">${signals.map(item => `<span>${esc(item)}</span>`).join('')}</div>`;
+}
+
+function renderCpThemeHistory(history, compact = false) {
+  if (!Array.isArray(history) || !history.length) return '';
+  const cls = compact ? 'cp-theme-history compact' : 'cp-theme-history';
+  return `
+    <div class="${cls}">
+      ${history.map((entry) => {
+        const label = String(entry.actionClass || 'core_experience').replace(/_/g, ' ');
+        const switchText = entry.switchedFrom ? ` from ${String(entry.switchedFrom).replace(/_/g, ' ')}` : '';
+        return `<span title="${esc(label + switchText)}">${esc(label)}</span>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function getThemeChecklist(actionClass) {
+  const checklistMap = {
+    billing_recovery: ['Reduce payment friction', 'Clarify upgrade value', 'Make recovery paths obvious'],
+    retention_recovery: ['Help past-due users succeed again', 'Reduce core workflow friction', 'Clarify next steps after login'],
+    churn_prevention: ['Address cancellation causes', 'Improve onboarding/activation', 'Remove repeat frustrations'],
+    revenue_protection: ['Fix paid-user bugs first', 'Protect premium workflows', 'Avoid unrelated feature expansion'],
+    retention_support: ['Reduce repeated support questions', 'Improve empty/error states', 'Smooth customer experience'],
+    scale_paid_traction: ['Improve paid conversion', 'Strengthen retention', 'Scale the best channel carefully'],
+    bug_fixing: ['Fix visible bugs first', 'Stabilize core workflows', 'Defer polish-only work'],
+    support_clearance: ['Answer recurring confusion in-product', 'Add clearer guidance', 'Reduce manual support load'],
+    launch_readiness: ['Finish deploy blockers', 'Verify monetization path', 'Improve trust/onboarding basics'],
+    distribution_scaling: ['Improve activation from incoming traffic', 'Tighten landing-to-product continuity', 'Increase conversion on strong channels'],
+    feature_delivery: ['Ship the most-requested improvement', 'Keep scope tight', 'Avoid destabilizing the product'],
+    finish_launch: ['Complete shippability work', 'Connect demand to monetization', 'Avoid extra marketing before launch'],
+    onboarding_conversion: ['Improve first-run clarity', 'Make activation easier', 'Reduce early drop-off'],
+    core_experience: ['Improve the core workflow', 'Reduce user friction', 'Favor real-user value over extras']
+  };
+  return checklistMap[actionClass] || checklistMap.core_experience;
+}
+
+function renderCpThemeChecklist(actionClass, compact = false) {
+  const items = getThemeChecklist(actionClass);
+  const cls = compact ? 'cp-theme-checklist compact' : 'cp-theme-checklist';
+  return `<div class="${cls}">${items.map(item => `<span>${esc(item)}</span>`).join('')}</div>`;
+}
+
+function renderCpThemeKpis(kpis) {
+  if (!Array.isArray(kpis) || !kpis.length) return '';
+  return `<div class="cp-theme-kpis">${kpis.map((kpi) => `<span><strong>${esc(String(kpi.value))}</strong> ${esc(kpi.label)}</span>`).join('')}</div>`;
+}
+
+function renderCpKpiImpact(kpiImpact, compact = false) {
+  if (!kpiImpact) return '';
+  const highlights = Array.isArray(kpiImpact.highlights) ? kpiImpact.highlights : [];
+  const deltas = kpiImpact.deltas || {};
+  const deltaEntries = Object.entries(deltas).filter(([, value]) => value !== 0).slice(0, compact ? 3 : 6);
+  if (!highlights.length && !deltaEntries.length) {
+    return `<div class="cp-kpi-impact ${compact ? 'compact' : ''}"><span class="cp-badge pending">No KPI movement yet</span></div>`;
+  }
+  return `
+    <div class="cp-kpi-impact ${compact ? 'compact' : ''}">
+      <div class="cp-recommendation-lead">Measured Impact</div>
+      ${highlights.length ? `<div class="cp-theme-kpis">${highlights.map(item => `<span><strong>+</strong> ${esc(item)}</span>`).join('')}</div>` : ''}
+      ${deltaEntries.length ? `<div class="cp-signals">${deltaEntries.map(([key, value]) => `<span>${esc(formatImpactKey(key))}: ${esc(formatImpactDelta(value))}</span>`).join('')}</div>` : ''}
+    </div>
+  `;
+}
+
+function formatImpactKey(key) {
+  return String(key).replace(/([A-Z])/g, ' $1').toLowerCase();
+}
+
+function formatImpactDelta(value) {
+  const num = Number(value || 0);
+  return `${num > 0 ? '+' : ''}${num}`;
 }
 
 function renderCpPriorityBreakdown(breakdown) {
@@ -1687,6 +1889,29 @@ function renderCpRevenueSignal(revenue) {
     return '<span class="cp-badge pending">No direct revenue</span>';
   }
   return `<div class="cp-signals"><span>${revenue.count || 0} subs</span><span>${fmtMoney(revenue.mrr || 0)} MRR</span></div>`;
+}
+
+function renderCpIterationLifecycle(revenue, lifecycle) {
+  const activeSubs = revenue && revenue.count ? revenue.count : 0;
+  const mrr = revenue && revenue.mrr ? revenue.mrr : 0;
+  const paymentFailures = lifecycle && lifecycle.paymentFailures ? lifecycle.paymentFailures : 0;
+  const status = lifecycle && lifecycle.lastSubscriptionStatus ? lifecycle.lastSubscriptionStatus : '';
+  const riskClass = paymentFailures > 0 || status === 'past_due' || status === 'unpaid'
+    ? 'failed'
+    : (status === 'canceled' ? 'running' : (activeSubs > 0 ? 'complete' : 'pending'));
+  const riskLabel = paymentFailures > 0
+    ? `${paymentFailures} payment failure${paymentFailures === 1 ? '' : 's'}`
+    : (status ? status.replace(/_/g, ' ') : (activeSubs > 0 ? 'paying customers' : 'no direct revenue'));
+
+  return `
+    <div class="cp-iteration-risk">
+      <span class="cp-badge ${riskClass}">${esc(riskLabel)}</span>
+      <div class="cp-signals">
+        <span>${activeSubs} subs</span>
+        <span>${fmtMoney(mrr)} MRR</span>
+      </div>
+    </div>
+  `;
 }
 
 function renderCpDeploy(products) {

@@ -1,7 +1,14 @@
 {
   "debugger": null,
   "coder": null,
-  "researcher": null,
+  "researcher": {
+    "runId": "market-research-2026-03-28",
+    "status": "running",
+    "startTime": "2026-03-28T00:49:01.747Z",
+    "label": "market-research-2026-03-28",
+    "task": "Pipeline: market-research-2026-03-28",
+    "context": null
+  },
   "writer": null,
   "marketing": null,
   "content": null

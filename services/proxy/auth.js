@@ -21,6 +21,14 @@ function initAuth(database) {
     created_at TEXT DEFAULT (datetime('now')),
     last_login TEXT
   )`);
+  const safeAlter = (sql) => {
+    try { db.run(sql); } catch (e) {}
+  };
+  safeAlter(`ALTER TABLE users ADD COLUMN subscription_status TEXT`);
+  safeAlter(`ALTER TABLE users ADD COLUMN subscription_product_slug TEXT`);
+  safeAlter(`ALTER TABLE users ADD COLUMN subscription_id TEXT`);
+  safeAlter(`ALTER TABLE users ADD COLUMN subscription_current_period_end TEXT`);
+  safeAlter(`ALTER TABLE users ADD COLUMN last_payment_failed_at TEXT`);
 }
 
 async function register(email, password) {
@@ -44,19 +52,27 @@ async function register(email, password) {
 async function login(email, password) {
   if (!email || !password) throw new Error('Email and password required');
 
-  const result = db.exec(`SELECT id, email, password_hash, free_calls_remaining, has_payment_method FROM users WHERE email = '${email.replace(/'/g, "''")}'`);
+  const result = db.exec(`SELECT id, email, password_hash, free_calls_remaining, has_payment_method, subscription_status, subscription_product_slug FROM users WHERE email = '${email.replace(/'/g, "''")}'`);
   if (result.length === 0 || result[0].values.length === 0) {
     throw new Error('Invalid email or password');
   }
 
-  const [id, userEmail, hash, freeCalls, hasPayment] = result[0].values[0];
+  const [id, userEmail, hash, freeCalls, hasPayment, subscriptionStatus, subscriptionProductSlug] = result[0].values[0];
   const valid = await bcrypt.compare(password, hash);
   if (!valid) throw new Error('Invalid email or password');
 
   db.run(`UPDATE users SET last_login = datetime('now') WHERE id = ?`, [id]);
 
   const token = jwt.sign({ userId: id, email: userEmail }, JWT_SECRET, { expiresIn: TOKEN_EXPIRY });
-  return { userId: id, email: userEmail, token, freeCallsRemaining: freeCalls, hasPaymentMethod: !!hasPayment };
+  return {
+    userId: id,
+    email: userEmail,
+    token,
+    freeCallsRemaining: freeCalls,
+    hasPaymentMethod: !!hasPayment,
+    subscriptionStatus: subscriptionStatus || null,
+    subscriptionProductSlug: subscriptionProductSlug || null
+  };
 }
 
 function verifyToken(token) {
@@ -68,10 +84,22 @@ function verifyToken(token) {
 }
 
 function getUser(userId) {
-  const result = db.exec(`SELECT id, email, free_calls_remaining, has_payment_method, stripe_customer_id, created_at FROM users WHERE id = '${userId}'`);
+  const result = db.exec(`SELECT id, email, free_calls_remaining, has_payment_method, stripe_customer_id, created_at, subscription_status, subscription_product_slug, subscription_id, subscription_current_period_end, last_payment_failed_at FROM users WHERE id = '${userId}'`);
   if (result.length === 0 || result[0].values.length === 0) return null;
-  const [id, email, freeCalls, hasPayment, stripeId, createdAt] = result[0].values[0];
-  return { id, email, freeCallsRemaining: freeCalls, hasPaymentMethod: !!hasPayment, stripeCustomerId: stripeId, createdAt };
+  const [id, email, freeCalls, hasPayment, stripeId, createdAt, subscriptionStatus, subscriptionProductSlug, subscriptionId, subscriptionCurrentPeriodEnd, lastPaymentFailedAt] = result[0].values[0];
+  return {
+    id,
+    email,
+    freeCallsRemaining: freeCalls,
+    hasPaymentMethod: !!hasPayment,
+    stripeCustomerId: stripeId,
+    createdAt,
+    subscriptionStatus: subscriptionStatus || null,
+    subscriptionProductSlug: subscriptionProductSlug || null,
+    subscriptionId: subscriptionId || null,
+    subscriptionCurrentPeriodEnd: subscriptionCurrentPeriodEnd || null,
+    lastPaymentFailedAt: lastPaymentFailedAt || null
+  };
 }
 
 function updateUser(userId, data) {

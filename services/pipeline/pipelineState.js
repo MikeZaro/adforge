@@ -59,8 +59,8 @@ function getPipelineDayState(state, date) {
       debug: { status: 'pending' },
       // Phase 4: Ship
       deploy: { status: 'pending' },
-      // Phase 5: Iterate
-      iterate: { status: 'pending', iteration: 0 },
+      // Phase 5: Iterate (continuous — phases: intensive/active/maintenance)
+      iterate: { status: 'pending', iteration: 0, phase: 'intensive', lastIterationDate: null, waitingSince: null, metricsSnapshot: null },
       // Content iteration tracking
       contentIteration: { status: 'pending', iteration: 0, lastIteratedAt: null },
       // Outcome tracking (feeds back into research quality)

@@ -175,8 +175,14 @@ function checkResponseQuality(body, route, isAiEndpoint) {
   }
 
   // AI-powered endpoint: response should be substantial
-  if (isAiEndpoint && text.length < 100) {
-    issues.push(`AI endpoint response is only ${text.length} chars — likely not functional`);
+  // Check the data/result field if present, otherwise the full text
+  if (isAiEndpoint) {
+    const dataContent = (body && typeof body === 'object')
+      ? JSON.stringify(body.data || body.result || body.response || body.output || body)
+      : text;
+    if (dataContent.length < 100) {
+      issues.push(`AI endpoint response content is only ${dataContent.length} chars — likely not functional`);
+    }
   }
 
   return { ok: issues.length === 0, issues };

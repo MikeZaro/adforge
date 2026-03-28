@@ -162,7 +162,20 @@ function startScheduler(services) {
     } catch (e) { console.error('[landing-opt] Optimization failed:', e.message); }
   }, 12 * 60 * 60 * 1000);
 
-  console.log('  Scheduler: pipeline (3min), skills (1hr), promoter (6hr), patch-monitor (5min), feedback (15min), email-replies (5min), distribution+A/B (2hr), trends (6hr), landing-opt (12hr), log watcher (live)');
+  // Daily iteration sweep — ensure at least 1 iteration per deployed product per day
+  let lastDailySweepHour = -1;
+  setInterval(async () => {
+    const hour = new Date().getHours();
+    if (hour !== 9 || lastDailySweepHour === hour) return; // Only at 9 AM, once
+    lastDailySweepHour = hour;
+    try {
+      console.log('[daily-iterate] Running daily iteration sweep...');
+      const { ensureDailyIterations } = require('../services/pipeline/pipelineService');
+      await ensureDailyIterations();
+    } catch (e) { console.error('[daily-iterate] Sweep failed:', e.message); }
+  }, 60 * 60 * 1000);
+
+  console.log('  Scheduler: pipeline (3min), skills (1hr), promoter (6hr), patch-monitor (5min), feedback (15min), email-replies (5min), distribution+A/B (2hr), trends (6hr), landing-opt (12hr), daily-iterate (9AM), log watcher (live)');
 }
 
 module.exports = { startScheduler };

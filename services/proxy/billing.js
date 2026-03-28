@@ -24,17 +24,33 @@ async function createCustomer(email, userId) {
   }
 }
 
-async function createCheckoutSession(customerId, userId, returnUrl) {
+async function createCheckoutSession(customerId, userId, returnUrl, options = {}) {
   if (!stripe) return null;
   try {
-    const session = await stripe.checkout.sessions.create({
-      customer: customerId,
-      mode: 'setup',
-      payment_method_types: ['card'],
-      success_url: `${returnUrl}?setup=success`,
-      cancel_url: `${returnUrl}?setup=cancelled`,
-      metadata: { userId }
-    });
+    const priceId = options.priceId || null;
+    const productSlug = options.productSlug || 'unknown';
+    const baseMetadata = { userId, productSlug };
+    const session = priceId
+      ? await stripe.checkout.sessions.create({
+          customer: customerId,
+          mode: 'subscription',
+          payment_method_types: ['card'],
+          line_items: [{ price: priceId, quantity: 1 }],
+          success_url: `${returnUrl}?checkout=success`,
+          cancel_url: `${returnUrl}?checkout=cancelled`,
+          metadata: baseMetadata,
+          subscription_data: {
+            metadata: baseMetadata
+          }
+        })
+      : await stripe.checkout.sessions.create({
+          customer: customerId,
+          mode: 'setup',
+          payment_method_types: ['card'],
+          success_url: `${returnUrl}?setup=success`,
+          cancel_url: `${returnUrl}?setup=cancelled`,
+          metadata: baseMetadata
+        });
     return session.url;
   } catch (e) {
     console.error('[billing] Checkout session failed:', e.message);

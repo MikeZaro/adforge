@@ -102,14 +102,17 @@ app.get('/v1/auth/me', authMiddleware, (req, res) => {
 
 // --- Billing routes ---
 app.get('/v1/billing/checkout', async (req, res) => {
-  const { userId } = req.query;
+  const { userId, priceId, productSlug } = req.query;
   if (!userId) return res.status(400).json({ error: 'userId required' });
 
   const user = getUser(userId);
   if (!user || !user.stripeCustomerId) return res.status(404).json({ error: 'User not found' });
 
   const returnUrl = req.headers.referer || req.headers.origin || 'http://localhost:3000';
-  const url = await createCheckoutSession(user.stripeCustomerId, userId, returnUrl);
+  const url = await createCheckoutSession(user.stripeCustomerId, userId, returnUrl, {
+    priceId: priceId || null,
+    productSlug: productSlug || 'unknown'
+  });
   if (url) {
     res.redirect(url);
   } else {
@@ -118,19 +121,63 @@ app.get('/v1/billing/checkout', async (req, res) => {
 });
 
 app.post('/v1/billing/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
-  // Handle Stripe webhook for setup_intent.succeeded
   try {
     const event = JSON.parse(req.body);
-    if (event.type === 'setup_intent.succeeded') {
-      const customerId = event.data.object.customer;
-      // Find user by stripe customer ID and mark as having payment
-      const result = db.exec(`SELECT id FROM users WHERE stripe_customer_id = '${customerId}'`);
+    const type = event.type;
+    const object = event.data && event.data.object ? event.data.object : {};
+    const customerId = object.customer || null;
+
+    let userId = null;
+    if (customerId) {
+      const result = db.exec(`SELECT id FROM users WHERE stripe_customer_id = '${String(customerId).replace(/'/g, "''")}'`);
       if (result.length > 0 && result[0].values.length > 0) {
-        const userId = result[0].values[0][0];
-        updateUser(userId, { hasPaymentMethod: 1 });
-        saveDB();
-        console.log(`[billing] Payment method added for user ${userId}`);
+        userId = result[0].values[0][0];
       }
+    }
+
+    if (type === 'setup_intent.succeeded' && userId) {
+      updateUser(userId, { hasPaymentMethod: 1 });
+      saveDB();
+      console.log(`[billing] Payment method added for user ${userId}`);
+    }
+
+    if (type === 'checkout.session.completed' && userId) {
+      const metadata = object.metadata || {};
+      updateUser(userId, {
+        hasPaymentMethod: 1,
+        subscriptionStatus: object.mode === 'subscription' ? 'checkout_completed' : 'payment_method_added',
+        subscriptionProductSlug: metadata.productSlug || null
+      });
+      saveDB();
+    }
+
+    if ((type === 'customer.subscription.created' || type === 'customer.subscription.updated') && userId) {
+      const metadata = object.metadata || {};
+      updateUser(userId, {
+        hasPaymentMethod: 1,
+        subscriptionStatus: object.status || 'active',
+        subscriptionProductSlug: metadata.productSlug || null,
+        subscriptionId: object.id || null,
+        subscriptionCurrentPeriodEnd: object.current_period_end ? new Date(object.current_period_end * 1000).toISOString() : null
+      });
+      saveDB();
+    }
+
+    if (type === 'customer.subscription.deleted' && userId) {
+      updateUser(userId, {
+        subscriptionStatus: 'canceled',
+        subscriptionId: object.id || null,
+        subscriptionCurrentPeriodEnd: null
+      });
+      saveDB();
+    }
+
+    if (type === 'invoice.payment_failed' && userId) {
+      updateUser(userId, {
+        subscriptionStatus: 'past_due',
+        lastPaymentFailedAt: new Date().toISOString()
+      });
+      saveDB();
     }
     res.json({ received: true });
   } catch (e) {

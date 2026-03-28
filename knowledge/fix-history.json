@@ -1,0 +1,55 @@
+{
+  "fixes": [
+    {
+      "id": "fix-seed-20260324-002",
+      "errorType": "db_init",
+      "patternSignature": "SqliteError: no such table: invoices\n    at Database.prepare (node_modules/better-sqlite3/lib/method",
+      "fixSummary": "Moved prepared statement creation inside `initializeSchema()` function. Added lazy getters for exports so statements are only accessed after initialization.",
+      "iteration": 1,
+      "success": true,
+      "date": "2026-03-24T00:00:00.000Z",
+      "source": "ERRORS.md"
+    },
+    {
+      "id": "fix-seed-20260324-003",
+      "errorType": "db_init",
+      "patternSignature": "Error: Database not initialized. Call initializeSchema() first.\n    at getEmailLogStatements (src/mo",
+      "fixSummary": "Changed all service/route files to import full module (`const db = require('../models/db')`) and access statements inside functions (`db.emailLogStatements.create.run(...)`).",
+      "iteration": 1,
+      "success": true,
+      "date": "2026-03-24T00:00:00.000Z",
+      "source": "ERRORS.md"
+    },
+    {
+      "id": "fix-seed-20260324-004",
+      "errorType": "missing_frontend",
+      "patternSignature": "ENOENT: no such file or directory, access 'public/index.html'",
+      "fixSummary": "Created complete frontend:\n- public/index.html — Dashboard with invoice forms and lists\n- public/style.css — Modern CSS styling\n- public/app.js — Frontend JavaScript for API calls and UI updates",
+      "iteration": 1,
+      "success": true,
+      "date": "2026-03-24T00:00:00.000Z",
+      "source": "ERRORS.md"
+    }
+  ],
+  "stats": {
+    "byErrorType": {
+      "db_init": {
+        "total": 2,
+        "successes": 2,
+        "failures": 0,
+        "totalIterations": 2,
+        "successRate": 100,
+        "avgIterations": 1
+      },
+      "missing_frontend": {
+        "total": 1,
+        "successes": 1,
+        "failures": 0,
+        "totalIterations": 1,
+        "successRate": 100,
+        "avgIterations": 1
+      }
+    }
+  },
+  "updatedAt": "2026-03-28T00:42:50.193Z"
+}
