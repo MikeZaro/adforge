@@ -1,9 +1,6 @@
 const fs = require('fs');
-const { exec } = require('child_process');
-const util = require('util');
+const { spawn } = require('child_process');
 const { AGENT_STATE_FILE } = require('../../shared/paths');
-
-const execPromise = util.promisify(exec);
 
 const activeAgents = {
   debugger: null,
@@ -38,13 +35,41 @@ function updateAgentStatus(type, agentData) {
   saveAgentState();
 }
 
-async function executeOpenClaw(command) {
-  try {
-    const { stdout, stderr } = await execPromise(`openclaw ${command}`);
-    return { success: true, output: stdout, stderr };
-  } catch (error) {
-    return { success: false, error: error.message, stderr: error.stderr };
-  }
+async function executeOpenClaw(args = []) {
+  return new Promise((resolve) => {
+    const child = spawn('openclaw', args, {
+      shell: false,
+      windowsHide: true
+    });
+
+    let stdout = '';
+    let stderr = '';
+
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString();
+    });
+
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+
+    child.on('error', (error) => {
+      resolve({ success: false, error: error.message, stderr });
+    });
+
+    child.on('close', (code) => {
+      if (code === 0) {
+        resolve({ success: true, output: stdout, stderr });
+      } else {
+        resolve({
+          success: false,
+          error: stderr || `openclaw exited with code ${code}`,
+          output: stdout,
+          stderr
+        });
+      }
+    });
+  });
 }
 
 module.exports = { activeAgents, loadAgentState, saveAgentState, updateAgentStatus, executeOpenClaw };

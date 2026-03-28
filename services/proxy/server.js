@@ -5,15 +5,44 @@ const OpenAI = require('openai');
 const initSqlJs = require('sql.js');
 const fs = require('fs');
 const path = require('path');
+const { validateProxySecurityConfig, reportSecurityConfig } = require('../../shared/securityConfig');
 
 const { initAuth, register, login, getUser, updateUser, decrementFreeCalls, authMiddleware } = require('./auth');
 const { initUsage, recordUsage, getUserUsage, getRecentCalls } = require('./usage');
-const { initBilling, createCustomer, createCheckoutSession, recordUsageToStripe, hasPaymentMethod } = require('./billing');
+const { initBilling, createCustomer, createCheckoutSession, recordUsageToStripe, verifyWebhookEvent } = require('./billing');
 const { estimateCost, isAllowedModel } = require('./models');
 
 const app = express();
-app.use(cors());
-app.use(express.json({ limit: '1mb' }));
+
+function parseAllowedOrigins() {
+  const configured = String(process.env.PROXY_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  const defaults = [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:4000',
+    'http://127.0.0.1:4000'
+  ];
+
+  return Array.from(new Set([...defaults, ...configured]));
+}
+
+const allowedOrigins = parseAllowedOrigins();
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Origin not allowed by proxy CORS policy'));
+  }
+}));
+app.use((req, res, next) => {
+  if (req.path === '/v1/billing/webhook') return next();
+  return express.json({ limit: '1mb' })(req, res, next);
+});
 
 const PORT = process.env.PORT || 4000;
 const MARKUP = parseFloat(process.env.MARKUP_MULTIPLIER || 5);
@@ -101,15 +130,18 @@ app.get('/v1/auth/me', authMiddleware, (req, res) => {
 });
 
 // --- Billing routes ---
-app.get('/v1/billing/checkout', async (req, res) => {
+app.get('/v1/billing/checkout', authMiddleware, async (req, res) => {
   const { userId, priceId, productSlug } = req.query;
-  if (!userId) return res.status(400).json({ error: 'userId required' });
+  const resolvedUserId = userId || req.user.id;
+  if (resolvedUserId !== req.user.id) {
+    return res.status(403).json({ error: 'Cannot create checkout for another user' });
+  }
 
-  const user = getUser(userId);
+  const user = getUser(resolvedUserId);
   if (!user || !user.stripeCustomerId) return res.status(404).json({ error: 'User not found' });
 
   const returnUrl = req.headers.referer || req.headers.origin || 'http://localhost:3000';
-  const url = await createCheckoutSession(user.stripeCustomerId, userId, returnUrl, {
+  const url = await createCheckoutSession(user.stripeCustomerId, resolvedUserId, returnUrl, {
     priceId: priceId || null,
     productSlug: productSlug || 'unknown'
   });
@@ -122,7 +154,8 @@ app.get('/v1/billing/checkout', async (req, res) => {
 
 app.post('/v1/billing/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
   try {
-    const event = JSON.parse(req.body);
+    const signature = req.headers['stripe-signature'];
+    const event = verifyWebhookEvent(req.body, signature);
     const type = event.type;
     const object = event.data && event.data.object ? event.data.object : {};
     const customerId = object.customer || null;
@@ -307,6 +340,7 @@ app.get('/health', (req, res) => {
 
 // --- Start ---
 async function start() {
+  reportSecurityConfig('proxy', validateProxySecurityConfig(), console);
   await initDB();
   initOpenAI();
   initBilling();

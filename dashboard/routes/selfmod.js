@@ -7,6 +7,7 @@
 const express = require('express');
 const router = express.Router();
 const path = require('path');
+const { requireDashboardAdmin } = require('../middleware/adminAuth');
 
 const { getPatchStats, loadPatchLog } = require('../../services/selfmod/patchValidator');
 const { getPatchHealth } = require('../../services/selfmod/patchMonitor');
@@ -78,7 +79,7 @@ router.get('/api/selfmod/errors', (req, res) => {
 });
 
 // POST /api/selfmod/promote — Force a promotion cycle
-router.post('/api/selfmod/promote', async (req, res) => {
+router.post('/api/selfmod/promote', requireDashboardAdmin, async (req, res) => {
   try {
     const result = await runPromotionCycle();
     res.json(result);
@@ -88,7 +89,7 @@ router.post('/api/selfmod/promote', async (req, res) => {
 });
 
 // POST /api/selfmod/patch — Force a self-patch cycle
-router.post('/api/selfmod/patch', async (req, res) => {
+router.post('/api/selfmod/patch', requireDashboardAdmin, async (req, res) => {
   try {
     const result = await runSelfPatchCycle();
     res.json(result);
@@ -98,7 +99,7 @@ router.post('/api/selfmod/patch', async (req, res) => {
 });
 
 // POST /api/selfmod/rollback/:patchId — Manual rollback
-router.post('/api/selfmod/rollback/:patchId', (req, res) => {
+router.post('/api/selfmod/rollback/:patchId', requireDashboardAdmin, (req, res) => {
   try {
     const { rollback } = require('../../services/selfmod/patchValidator');
     const log = loadPatchLog();

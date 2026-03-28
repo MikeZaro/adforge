@@ -1,6 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const { requireDashboardAdmin } = require('../middleware/adminAuth');
 
 const BASE_DIR = path.join(__dirname, '..', '..');
 
@@ -31,7 +32,7 @@ router.get('/api/skills/queue', (req, res) => {
 });
 
 // POST /api/skills/:id/approve
-router.post('/api/skills/:id/approve', express.json(), async (req, res) => {
+router.post('/api/skills/:id/approve', requireDashboardAdmin, express.json(), async (req, res) => {
   try {
     const queuePath = path.join(BASE_DIR, 'knowledge', 'skill-queue.json');
     const queue = JSON.parse(fs.readFileSync(queuePath, 'utf8'));
@@ -86,7 +87,7 @@ Go.`;
 });
 
 // POST /api/skills/:id/dismiss
-router.post('/api/skills/:id/dismiss', express.json(), (req, res) => {
+router.post('/api/skills/:id/dismiss', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const queuePath = path.join(BASE_DIR, 'knowledge', 'skill-queue.json');
     const queue = JSON.parse(fs.readFileSync(queuePath, 'utf8'));
@@ -247,7 +248,7 @@ router.get('/api/self-improve', (req, res) => {
 });
 
 // POST /api/self-improve/run
-router.post('/api/self-improve/run', express.json(), async (req, res) => {
+router.post('/api/self-improve/run', requireDashboardAdmin, express.json(), async (req, res) => {
   try {
     lastSelfImproveDate = null; // Reset so it runs
     if (runSelfImprovement) {

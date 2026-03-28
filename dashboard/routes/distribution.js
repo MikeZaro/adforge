@@ -1,8 +1,9 @@
 const express = require('express');
 const router = express.Router();
+const { requireDashboardAdmin } = require('../middleware/adminAuth');
 const { loadChannelScores, scoreChannels } = require('../../services/pipeline/channelScoring');
 const { loadMessageBank, extractWinningMessages } = require('../../services/pipeline/messageBank');
-const { collectAllEngagement, loadEngagementData } = require('../../services/pipeline/engagementTracker');
+const { collectAllEngagement, loadEngagementData, computeAttributionData } = require('../../services/pipeline/engagementTracker');
 const { loadPipelineState } = require('../../services/pipeline/pipelineState');
 
 // GET /api/distribution — full distribution analytics
@@ -51,7 +52,7 @@ router.get('/api/distribution', (req, res) => {
 });
 
 // POST /api/distribution/refresh — manually trigger engagement collection + scoring
-router.post('/api/distribution/refresh', async (req, res) => {
+router.post('/api/distribution/refresh', requireDashboardAdmin, async (req, res) => {
   try {
     await collectAllEngagement();
     const channels = scoreChannels();
@@ -63,6 +64,26 @@ router.post('/api/distribution/refresh', async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /api/distribution/attribution — Per-post signup attribution
+router.get('/api/distribution/attribution', (req, res) => {
+  try {
+    const state = loadPipelineState();
+    const allAttribution = [];
+
+    for (const [date, ds] of Object.entries(state)) {
+      if (!ds || !ds.slug) continue;
+      const attribution = computeAttributionData(ds.slug, date);
+      if (attribution.length > 0) {
+        allAttribution.push({ date, slug: ds.slug, name: ds.topProduct || ds.slug, posts: attribution });
+      }
+    }
+
+    res.json({ products: allAttribution });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
   }
 });
 

@@ -6,6 +6,7 @@
 const express = require('express');
 const path = require('path');
 const { PORT, BASE_DIR } = require('../shared/config');
+const { validateDashboardSecurityConfig, reportSecurityConfig } = require('../shared/securityConfig');
 
 // --- Services ---
 const { initEmail } = require('../services/integrations/emailService');
@@ -27,7 +28,10 @@ console.error = (...args) => {
 
 // --- Express app ---
 const app = express();
-app.use(express.json());
+app.use((req, res, next) => {
+  if (req.path === '/api/stripe/webhook') return next();
+  return express.json()(req, res, next);
+});
 app.use(express.urlencoded({ extended: true }));
 
 // --- Static files ---
@@ -84,6 +88,16 @@ app.use(supportRoutes);
 app.use(abtestRoutes);
 app.use(socialRoutes);
 
+// Blog route — serves SEO-optimized blog posts per product
+app.get('/blog/:slug', (req, res) => {
+  try {
+    const { serveBlogPost } = require('../services/pipeline/blogGenerator');
+    const html = serveBlogPost(req.params.slug);
+    if (!html) return res.status(404).send('Blog post not found');
+    res.type('html').send(html);
+  } catch (e) { res.status(500).send('Error loading blog post'); }
+});
+
 // Serve widget/telemetry scripts for cross-origin loading by deployed products
 app.use('/static', (req, res, next) => {
   res.set('Access-Control-Allow-Origin', '*');
@@ -93,6 +107,8 @@ app.use('/static', (req, res, next) => {
 // --- Startup ---
 async function start() {
   const automationEnabled = process.env.MAMBA_AUTOMATION === '1';
+
+  reportSecurityConfig('dashboard', validateDashboardSecurityConfig(), console);
 
   // Initialize integrations (graceful fallback)
   initEmail();

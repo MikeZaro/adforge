@@ -1,6 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const { requireDashboardAdmin } = require('../middleware/adminAuth');
 const { BASE_DIR } = require('../../shared/config');
 const { loadPipelineState } = require('../../services/pipeline/pipelineState');
 const { listSubscriptions, summarizeSubscriptionsByProduct } = require('../../services/integrations/stripeService');
@@ -691,7 +692,7 @@ router.get('/api/company-overview', async (req, res) => {
   }
 });
 
-router.post('/api/company/customer-ops/queue', express.json(), (req, res) => {
+router.post('/api/company/customer-ops/queue', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const action = req.body || {};
     const status = setCustomerOpsStatus(action, {
@@ -708,7 +709,7 @@ router.post('/api/company/customer-ops/queue', express.json(), (req, res) => {
   }
 });
 
-router.post('/api/company/customer-ops/complete', express.json(), (req, res) => {
+router.post('/api/company/customer-ops/complete', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const action = req.body || {};
     const status = setCustomerOpsStatus(action, {
@@ -725,7 +726,7 @@ router.post('/api/company/customer-ops/complete', express.json(), (req, res) => 
   }
 });
 
-router.post('/api/company/customer-ops/mark-public-posted', express.json(), (req, res) => {
+router.post('/api/company/customer-ops/mark-public-posted', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const action = req.body || {};
     const status = markCustomerOpsPublicPosted(action, {
@@ -738,7 +739,7 @@ router.post('/api/company/customer-ops/mark-public-posted', express.json(), (req
   }
 });
 
-router.post('/api/company/growth/queue', express.json(), (req, res) => {
+router.post('/api/company/growth/queue', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const action = req.body || {};
     const status = setGrowthActionStatus(action, {
@@ -755,7 +756,7 @@ router.post('/api/company/growth/queue', express.json(), (req, res) => {
   }
 });
 
-router.post('/api/company/growth/complete', express.json(), (req, res) => {
+router.post('/api/company/growth/complete', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const action = req.body || {};
     const status = setGrowthActionStatus(action, {
@@ -772,7 +773,7 @@ router.post('/api/company/growth/complete', express.json(), (req, res) => {
   }
 });
 
-router.post('/api/company/pricing/queue', express.json(), (req, res) => {
+router.post('/api/company/pricing/queue', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const action = req.body || {};
     const status = setPricingActionStatus(action, {
@@ -790,7 +791,7 @@ router.post('/api/company/pricing/queue', express.json(), (req, res) => {
   }
 });
 
-router.post('/api/company/pricing/complete', express.json(), (req, res) => {
+router.post('/api/company/pricing/complete', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const action = req.body || {};
     const status = setPricingActionStatus(action, {
@@ -808,7 +809,7 @@ router.post('/api/company/pricing/complete', express.json(), (req, res) => {
   }
 });
 
-router.post('/api/company/pricing/approve-live', express.json(), (req, res) => {
+router.post('/api/company/pricing/approve-live', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const action = req.body || {};
     const status = setPricingActionStatus(action, {

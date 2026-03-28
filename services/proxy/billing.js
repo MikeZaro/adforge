@@ -100,4 +100,24 @@ async function hasPaymentMethod(customerId) {
   } catch (e) { return false; }
 }
 
-module.exports = { initBilling, createCustomer, createCheckoutSession, recordUsageToStripe, hasPaymentMethod };
+function verifyWebhookEvent(payload, signature) {
+  if (!stripe) throw new Error('Stripe not configured');
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!webhookSecret) throw new Error('STRIPE_WEBHOOK_SECRET is not configured');
+  if (!signature) throw new Error('Missing Stripe signature');
+  return stripe.webhooks.constructEvent(payload, signature, webhookSecret);
+}
+
+function getStripeClient() {
+  return stripe;
+}
+
+module.exports = {
+  initBilling,
+  createCustomer,
+  createCheckoutSession,
+  recordUsageToStripe,
+  hasPaymentMethod,
+  verifyWebhookEvent,
+  getStripeClient
+};

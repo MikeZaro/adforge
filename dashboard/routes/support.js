@@ -4,6 +4,13 @@ const path = require('path');
 const { BASE_DIR } = require('../../shared/config');
 const { ensureDir, readJsonSafe, writeJson } = require('../../shared/fsUtils');
 const { buildCompanySupportContext } = require('../../services/support/supportContext');
+const {
+  isValidSlug,
+  isValidEmail,
+  sanitizeText,
+  createMemoryRateLimiter,
+  buildPublicCors
+} = require('../../shared/publicRouteSecurity');
 
 const router = express.Router();
 const SUPPORT_DIR = path.join(BASE_DIR, 'dashboard', 'support');
@@ -14,13 +21,8 @@ function init(services) {
   spawnAgent = services.spawnAgent;
 }
 
-function cors(req, res, next) {
-  res.set('Access-Control-Allow-Origin', '*');
-  res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.set('Access-Control-Allow-Headers', 'Content-Type');
-  if (req.method === 'OPTIONS') return res.status(204).end();
-  next();
-}
+const cors = buildPublicCors('MAMBA_PUBLIC_SUPPORT_ORIGINS');
+const supportRateLimit = createMemoryRateLimiter({ windowMs: 60 * 1000, maxHits: 10 });
 
 router.use('/api/support', cors);
 
@@ -44,11 +46,17 @@ function detectStatus(meta, logPath, answerPath) {
   return 'running';
 }
 
-router.post('/api/support/ask', express.json(), async (req, res) => {
+router.post('/api/support/ask', express.json({ limit: '25kb' }), supportRateLimit, async (req, res) => {
   try {
     const { question, slug, customerEmail, page, customerName } = req.body || {};
     if (!question || typeof question !== 'string' || !question.trim()) {
       return res.status(400).json({ error: 'question is required' });
+    }
+    if (slug && !isValidSlug(slug)) {
+      return res.status(400).json({ error: 'invalid slug' });
+    }
+    if (customerEmail && !isValidEmail(customerEmail)) {
+      return res.status(400).json({ error: 'invalid customer email' });
     }
     if (!spawnAgent) {
       return res.status(500).json({ error: 'support agent service unavailable' });
@@ -62,10 +70,10 @@ router.post('/api/support/ask', express.json(), async (req, res) => {
       id,
       slug: context.slug,
       productName: context.productName,
-      question: question.trim(),
-      customerEmail: customerEmail || null,
-      customerName: customerName || null,
-      page: page || null,
+      question: sanitizeText(question, 4000),
+      customerEmail: customerEmail ? sanitizeText(customerEmail, 254) : null,
+      customerName: customerName ? sanitizeText(customerName, 120) : null,
+      page: page ? sanitizeText(page, 500) : null,
       createdAt: new Date().toISOString(),
       status: 'queued',
       label: `support-${id}`
@@ -85,12 +93,12 @@ Your job is to answer a real customer question using the company and product con
 - End with a helpful next step.
 
 ## Customer
-- Name: ${customerName || 'unknown'}
-- Email: ${customerEmail || 'unknown'}
-- Page: ${page || 'unknown'}
+- Name: ${sanitizeText(customerName || 'unknown', 120)}
+- Email: ${sanitizeText(customerEmail || 'unknown', 254)}
+- Page: ${sanitizeText(page || 'unknown', 500)}
 
 ## Customer Question
-${question.trim()}
+${sanitizeText(question.trim(), 4000)}
 
 ## Company Context
 ${context.companyContext}

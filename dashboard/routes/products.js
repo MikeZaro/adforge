@@ -1,6 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const { requireDashboardAdmin } = require('../middleware/adminAuth');
 
 const BASE_DIR = path.join(__dirname, '..', '..');
 
@@ -11,7 +12,7 @@ const runningBuilds = {};
 let nextPort = 3001;
 
 // POST /api/builds/:dir/start
-router.post('/api/builds/:dir/start', express.json(), (req, res) => {
+router.post('/api/builds/:dir/start', requireDashboardAdmin, express.json(), (req, res) => {
   const dir = req.params.dir;
   const buildDir = path.join(BASE_DIR, 'builds', dir);
 
@@ -74,7 +75,7 @@ router.post('/api/builds/:dir/start', express.json(), (req, res) => {
 });
 
 // POST /api/builds/:dir/stop
-router.post('/api/builds/:dir/stop', express.json(), (req, res) => {
+router.post('/api/builds/:dir/stop', requireDashboardAdmin, express.json(), (req, res) => {
   const dir = req.params.dir;
   const entry = runningBuilds[dir];
 

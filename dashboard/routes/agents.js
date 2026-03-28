@@ -1,6 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const { requireDashboardAdmin } = require('../middleware/adminAuth');
 
 const BASE_DIR = path.join(__dirname, '..', '..');
 const TASKS_DIR = path.join(__dirname, '..', 'tasks');
@@ -18,6 +19,31 @@ function init(services) {
   updateAgentStatus = services.updateAgentStatus;
 }
 
+function assertSafeSpawnInput(value, fieldName) {
+  const normalized = String(value || '');
+  if (!normalized.trim()) {
+    throw new Error(`${fieldName} is required`);
+  }
+  if (normalized.length > 4000) {
+    throw new Error(`${fieldName} is too long`);
+  }
+  if (/[\r\n`;$&|<>]/.test(normalized) || /\$\(/.test(normalized)) {
+    throw new Error(`${fieldName} contains unsupported characters`);
+  }
+  return normalized;
+}
+
+function assertSafeIdentifier(value, fieldName) {
+  const normalized = String(value || '').trim();
+  if (!normalized) {
+    throw new Error(`${fieldName} is required`);
+  }
+  if (!/^[a-zA-Z0-9._:-]+$/.test(normalized)) {
+    throw new Error(`${fieldName} contains unsupported characters`);
+  }
+  return normalized;
+}
+
 // GET /api/agents
 router.get('/api/agents', (req, res) => {
   try {
@@ -31,7 +57,7 @@ router.get('/api/agents', (req, res) => {
 });
 
 // POST /api/spawn/:type
-router.post('/api/spawn/:type', express.json(), async (req, res) => {
+router.post('/api/spawn/:type', requireDashboardAdmin, express.json(), async (req, res) => {
   const { type } = req.params;
   const { task, context } = req.body;
 
@@ -49,24 +75,25 @@ router.post('/api/spawn/:type', express.json(), async (req, res) => {
   }
 
   // Validate task description
-  if (!task || task.trim().length === 0) {
-    return res.status(400).json({ error: 'Task description is required' });
-  }
-
   try {
-    let spawnCommand = `sessions_spawn --task "${task.replace(/"/g, '\\"')}" --type ${type}`;
-    if (context && context.trim().length > 0) {
-      spawnCommand += ` --context "${context.replace(/"/g, '\\"')}"`;
+    const safeTask = assertSafeSpawnInput(task, 'Task description');
+    const safeContext = context && context.trim().length > 0
+      ? assertSafeSpawnInput(context, 'Context')
+      : '';
+
+    const spawnArgs = ['sessions_spawn', '--task', safeTask, '--type', type];
+    if (safeContext) {
+      spawnArgs.push('--context', safeContext);
     }
 
-    console.log(`Spawning ${type} agent with command:`, spawnCommand);
+    console.log(`Spawning ${type} agent with args:`, spawnArgs);
 
-    const result = await executeOpenClaw(spawnCommand);
+    const result = await executeOpenClaw(spawnArgs);
 
     if (!result.success) {
       console.warn(`sessions_spawn failed, trying alternative spawn method`);
-      const altCommand = `spawn_task --type ${type} --description "${task.replace(/"/g, '\\"')}"`;
-      const altResult = await executeOpenClaw(altCommand);
+      const altArgs = ['spawn_task', '--type', type, '--description', safeTask];
+      const altResult = await executeOpenClaw(altArgs);
 
       if (!altResult.success) {
         throw new Error(`Failed to spawn agent: ${result.error || altResult.error}`);
@@ -87,8 +114,8 @@ router.post('/api/spawn/:type', express.json(), async (req, res) => {
       status: 'running',
       startTime: new Date().toISOString(),
       label: type,
-      task: task.substring(0, 100),
-      context: context ? context.substring(0, 50) : null
+      task: safeTask.substring(0, 100),
+      context: safeContext ? safeContext.substring(0, 50) : null
     };
 
     updateAgentStatus(type, agentData);
@@ -118,7 +145,8 @@ router.get('/api/agents/:type/transcript', async (req, res) => {
   }
 
   try {
-    const result = await executeOpenClaw(`sessions_history ${agent.runId}`);
+    const runId = assertSafeIdentifier(agent.runId, 'runId');
+    const result = await executeOpenClaw(['sessions_history', runId]);
 
     if (!result.success) {
       throw new Error(result.error);
@@ -136,7 +164,7 @@ router.get('/api/agents/:type/transcript', async (req, res) => {
 });
 
 // POST /api/agents/:type/stop
-router.post('/api/agents/:type/stop', express.json(), async (req, res) => {
+router.post('/api/agents/:type/stop', requireDashboardAdmin, express.json(), async (req, res) => {
   const { type } = req.params;
   const agent = activeAgents[type];
 
@@ -145,7 +173,8 @@ router.post('/api/agents/:type/stop', express.json(), async (req, res) => {
   }
 
   try {
-    const result = await executeOpenClaw(`sessions_stop ${agent.runId}`);
+    const runId = assertSafeIdentifier(agent.runId, 'runId');
+    const result = await executeOpenClaw(['sessions_stop', runId]);
 
     if (!result.success) {
       throw new Error(result.error);

@@ -1,6 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const { requireDashboardAdmin } = require('../middleware/adminAuth');
 const { loadPipelineState, savePipelineState, getPipelineDayState, getLastPipelineCheck } = require('../../services/pipeline/pipelineState');
 const {
   normalizeWaitlistData,
@@ -47,7 +48,7 @@ router.get('/api/pipeline/:date', (req, res) => {
 });
 
 // POST /api/pipeline/:date/approve
-router.post('/api/pipeline/:date/approve', express.json(), (req, res) => {
+router.post('/api/pipeline/:date/approve', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const state = loadPipelineState();
     const date = req.params.date;
@@ -66,7 +67,7 @@ router.post('/api/pipeline/:date/approve', express.json(), (req, res) => {
 });
 
 // POST /api/pipeline/:date/skip
-router.post('/api/pipeline/:date/skip', express.json(), (req, res) => {
+router.post('/api/pipeline/:date/skip', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const state = loadPipelineState();
     const date = req.params.date;
@@ -84,7 +85,7 @@ router.post('/api/pipeline/:date/skip', express.json(), (req, res) => {
 });
 
 // POST /api/pipeline/:date/approve-deploy
-router.post('/api/pipeline/:date/approve-deploy', express.json(), (req, res) => {
+router.post('/api/pipeline/:date/approve-deploy', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const state = loadPipelineState();
     const date = req.params.date;
@@ -100,7 +101,7 @@ router.post('/api/pipeline/:date/approve-deploy', express.json(), (req, res) => 
 });
 
 // POST /api/pipeline/:date/force-build
-router.post('/api/pipeline/:date/force-build', express.json(), (req, res) => {
+router.post('/api/pipeline/:date/force-build', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const state = loadPipelineState();
     const date = req.params.date;
@@ -116,7 +117,7 @@ router.post('/api/pipeline/:date/force-build', express.json(), (req, res) => {
 });
 
 // POST /api/pipeline/:date/review-approve — approve an edge-case review
-router.post('/api/pipeline/:date/review-approve', express.json(), (req, res) => {
+router.post('/api/pipeline/:date/review-approve', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const state = loadPipelineState();
     const date = req.params.date;
@@ -136,7 +137,7 @@ router.post('/api/pipeline/:date/review-approve', express.json(), (req, res) => 
 });
 
 // POST /api/pipeline/:date/review-reject — reject an edge-case review
-router.post('/api/pipeline/:date/review-reject', express.json(), (req, res) => {
+router.post('/api/pipeline/:date/review-reject', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const state = loadPipelineState();
     const date = req.params.date;
@@ -155,7 +156,7 @@ router.post('/api/pipeline/:date/review-reject', express.json(), (req, res) => {
 });
 
 // POST /api/pipeline/:date/feedback
-router.post('/api/pipeline/:date/feedback', express.json(), (req, res) => {
+router.post('/api/pipeline/:date/feedback', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const state = loadPipelineState();
     const date = req.params.date;
@@ -179,7 +180,7 @@ router.post('/api/pipeline/:date/feedback', express.json(), (req, res) => {
 });
 
 // POST /api/pipeline/:date/iterate-pause
-router.post('/api/pipeline/:date/iterate-pause', express.json(), (req, res) => {
+router.post('/api/pipeline/:date/iterate-pause', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const state = loadPipelineState();
     const date = req.params.date;
@@ -195,7 +196,7 @@ router.post('/api/pipeline/:date/iterate-pause', express.json(), (req, res) => {
 });
 
 // POST /api/pipeline/:date/iterate-resume
-router.post('/api/pipeline/:date/iterate-resume', express.json(), (req, res) => {
+router.post('/api/pipeline/:date/iterate-resume', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const state = loadPipelineState();
     const date = req.params.date;
@@ -211,7 +212,7 @@ router.post('/api/pipeline/:date/iterate-resume', express.json(), (req, res) => 
 });
 
 // POST /api/pipeline/:date/post-now
-router.post('/api/pipeline/:date/post-now', express.json(), async (req, res) => {
+router.post('/api/pipeline/:date/post-now', requireDashboardAdmin, express.json(), async (req, res) => {
   try {
     const state = loadPipelineState();
     const date = req.params.date;
@@ -423,7 +424,7 @@ router.get('/api/funnel/summary', (req, res) => {
 });
 
 // POST /api/pipeline/:date/promote — manually promote validate → build
-router.post('/api/pipeline/:date/promote', express.json(), (req, res) => {
+router.post('/api/pipeline/:date/promote', requireDashboardAdmin, express.json(), (req, res) => {
   try {
     const state = loadPipelineState();
     const date = req.params.date;
@@ -442,7 +443,7 @@ router.post('/api/pipeline/:date/promote', express.json(), (req, res) => {
 });
 
 // POST /api/pipeline/:date/cull — manually cull any product
-router.post('/api/pipeline/:date/cull', express.json(), async (req, res) => {
+router.post('/api/pipeline/:date/cull', requireDashboardAdmin, express.json(), async (req, res) => {
   try {
     const state = loadPipelineState();
     const date = req.params.date;

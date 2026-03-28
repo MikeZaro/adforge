@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
+const { requireDashboardAdmin } = require('../middleware/adminAuth');
 const router = express.Router();
 const { BASE_DIR } = require('../../shared/config');
 const { getAllPendingDrafts, postApprovedDraft, editDraft, dismissDraft, loadDrafts } = require('../../services/pipeline/social');
@@ -28,7 +29,7 @@ router.get('/api/social/drafts/:date/:slug', (req, res) => {
 });
 
 // POST /api/social/drafts/:id/approve — Post a single draft
-router.post('/api/social/drafts/:id/approve', async (req, res) => {
+router.post('/api/social/drafts/:id/approve', requireDashboardAdmin, async (req, res) => {
   try {
     const { productDir } = req.body;
     if (!productDir) {
@@ -48,7 +49,7 @@ router.post('/api/social/drafts/:id/approve', async (req, res) => {
 });
 
 // POST /api/social/drafts/:id/edit — Edit draft content
-router.post('/api/social/drafts/:id/edit', (req, res) => {
+router.post('/api/social/drafts/:id/edit', requireDashboardAdmin, (req, res) => {
   try {
     const { content } = req.body;
     const allDrafts = getAllPendingDrafts();
@@ -63,7 +64,7 @@ router.post('/api/social/drafts/:id/edit', (req, res) => {
 });
 
 // POST /api/social/drafts/:id/dismiss — Skip a draft
-router.post('/api/social/drafts/:id/dismiss', (req, res) => {
+router.post('/api/social/drafts/:id/dismiss', requireDashboardAdmin, (req, res) => {
   try {
     const allDrafts = getAllPendingDrafts();
     const draft = allDrafts.find(d => d.id === req.params.id);
@@ -77,7 +78,7 @@ router.post('/api/social/drafts/:id/dismiss', (req, res) => {
 });
 
 // POST /api/social/drafts/approve-all — Post all pending drafts
-router.post('/api/social/drafts/approve-all', async (req, res) => {
+router.post('/api/social/drafts/approve-all', requireDashboardAdmin, async (req, res) => {
   try {
     const allDrafts = getAllPendingDrafts();
     const results = [];

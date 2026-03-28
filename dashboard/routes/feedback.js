@@ -1,52 +1,32 @@
 const express = require('express');
 const { appendFeedback, getFeedbackEntries, getFeedbackSummary } = require('../../services/feedback/feedbackStore');
+const {
+  isValidSlug,
+  isValidEmail,
+  sanitizeText,
+  createMemoryRateLimiter,
+  buildPublicCors
+} = require('../../shared/publicRouteSecurity');
 
 const router = express.Router();
 
 // --- CORS middleware for all feedback routes (deployed products call cross-origin) ---
-function cors(req, res, next) {
-  res.set('Access-Control-Allow-Origin', '*');
-  res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.set('Access-Control-Allow-Headers', 'Content-Type');
-  if (req.method === 'OPTIONS') return res.status(204).end();
-  next();
-}
+const cors = buildPublicCors('MAMBA_PUBLIC_FEEDBACK_ORIGINS');
 router.use('/api/feedback', cors);
 
 // --- Simple rate limiter (10 req/min per IP, in-memory) ---
-const rateLimits = new Map();
-function rateLimit(req, res, next) {
-  const ip = req.ip || req.connection.remoteAddress || 'unknown';
-  const now = Date.now();
-  const window = 60 * 1000;
-
-  if (!rateLimits.has(ip)) rateLimits.set(ip, []);
-  const hits = rateLimits.get(ip).filter(t => t > now - window);
-  hits.push(now);
-  rateLimits.set(ip, hits);
-
-  if (hits.length > 10) {
-    return res.status(429).json({ error: 'Too many requests. Try again in a minute.' });
-  }
-  next();
-}
-
-// Clean rate limit map every 5 minutes
-setInterval(() => {
-  const cutoff = Date.now() - 60 * 1000;
-  for (const [ip, hits] of rateLimits) {
-    const valid = hits.filter(t => t > cutoff);
-    if (valid.length === 0) rateLimits.delete(ip);
-    else rateLimits.set(ip, valid);
-  }
-}, 5 * 60 * 1000);
+const rateLimit = createMemoryRateLimiter({ windowMs: 60 * 1000, maxHits: 10 });
+const telemetryRateLimit = createMemoryRateLimiter({ windowMs: 60 * 1000, maxHits: 20 });
 
 // ============================================================================
 // POST /api/feedback/:slug — Form / general feedback submission
 // ============================================================================
-router.post('/api/feedback/:slug', express.json(), rateLimit, (req, res) => {
+router.post('/api/feedback/:slug', express.json({ limit: '25kb' }), rateLimit, (req, res) => {
   try {
     const { slug } = req.params;
+    if (!isValidSlug(slug)) {
+      return res.status(400).json({ error: 'Invalid product slug' });
+    }
     const { type, category, message, rating, email, page, userAgent } = req.body;
 
     if (!message || typeof message !== 'string' || message.trim().length === 0) {
@@ -61,9 +41,9 @@ router.post('/api/feedback/:slug', express.json(), rateLimit, (req, res) => {
         rating: rating ? Math.max(1, Math.min(5, parseInt(rating))) : null
       },
       source: {
-        page: page || req.headers.referer || null,
-        email: email || null,
-        userAgent: userAgent || req.headers['user-agent'] || null
+        page: sanitizeText(page || req.headers.referer || '', 500) || null,
+        email: email && isValidEmail(email) ? sanitizeText(email, 254) : null,
+        userAgent: sanitizeText(userAgent || req.headers['user-agent'] || '', 500) || null
       }
     });
 
@@ -78,9 +58,12 @@ router.post('/api/feedback/:slug', express.json(), rateLimit, (req, res) => {
 // ============================================================================
 // POST /api/feedback/:slug/telemetry — Batched usage events
 // ============================================================================
-router.post('/api/feedback/:slug/telemetry', express.json({ limit: '100kb' }), (req, res) => {
+router.post('/api/feedback/:slug/telemetry', express.json({ limit: '50kb' }), telemetryRateLimit, (req, res) => {
   try {
     const { slug } = req.params;
+    if (!isValidSlug(slug)) {
+      return res.status(400).json({ error: 'Invalid product slug' });
+    }
     const { sessionId, events } = req.body;
 
     if (!Array.isArray(events) || events.length === 0) {
@@ -97,12 +80,12 @@ router.post('/api/feedback/:slug/telemetry', express.json({ limit: '100kb' }), (
         category: evt.event === 'error' ? 'error' : 'usage',
         content: {
           event: evt.event,
-          details: evt.message || evt.target || evt.feature || null,
-          page: evt.page || null,
-          stack: evt.stack || null,
+          details: sanitizeText(evt.message || evt.target || evt.feature || '', 1000) || null,
+          page: sanitizeText(evt.page || '', 500) || null,
+          stack: sanitizeText(evt.stack || '', 3000) || null,
           duration: evt.duration || null
         },
-        source: { sessionId: sessionId || null },
+        source: { sessionId: sanitizeText(sessionId || '', 120) || null },
         metadata: { processed: false }
       });
       saved++;
@@ -118,9 +101,12 @@ router.post('/api/feedback/:slug/telemetry', express.json({ limit: '100kb' }), (
 // ============================================================================
 // POST /api/feedback/:slug/bug — Structured bug report
 // ============================================================================
-router.post('/api/feedback/:slug/bug', express.json(), rateLimit, (req, res) => {
+router.post('/api/feedback/:slug/bug', express.json({ limit: '25kb' }), rateLimit, (req, res) => {
   try {
     const { slug } = req.params;
+    if (!isValidSlug(slug)) {
+      return res.status(400).json({ error: 'Invalid product slug' });
+    }
     const { error: errorMsg, stack, page, userAgent, userDescription, steps } = req.body;
 
     if (!errorMsg) {
@@ -132,13 +118,13 @@ router.post('/api/feedback/:slug/bug', express.json(), rateLimit, (req, res) => 
       category: 'bug',
       content: {
         message: userDescription || errorMsg,
-        error: errorMsg,
-        stack: stack ? stack.slice(0, 3000) : null,
-        steps: steps || null
+        error: sanitizeText(errorMsg, 1000),
+        stack: stack ? sanitizeText(stack, 3000) : null,
+        steps: steps ? sanitizeText(steps, 2000) : null
       },
       source: {
-        page: page || null,
-        userAgent: userAgent || req.headers['user-agent'] || null
+        page: sanitizeText(page || '', 500) || null,
+        userAgent: sanitizeText(userAgent || req.headers['user-agent'] || '', 500) || null
       }
     });
 
@@ -155,6 +141,9 @@ router.post('/api/feedback/:slug/bug', express.json(), rateLimit, (req, res) => 
 // ============================================================================
 router.get('/api/feedback/:slug', (req, res) => {
   try {
+    if (!isValidSlug(req.params.slug)) {
+      return res.status(400).json({ error: 'Invalid product slug' });
+    }
     const summary = getFeedbackSummary(req.params.slug);
     res.json(summary);
   } catch (error) {
@@ -167,6 +156,9 @@ router.get('/api/feedback/:slug', (req, res) => {
 // ============================================================================
 router.get('/api/feedback/:slug/raw', (req, res) => {
   try {
+    if (!isValidSlug(req.params.slug)) {
+      return res.status(400).json({ error: 'Invalid product slug' });
+    }
     const { type, category, limit, offset } = req.query;
     const entries = getFeedbackEntries(req.params.slug, {
       type: type || undefined,

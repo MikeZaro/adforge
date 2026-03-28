@@ -1,6 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const { requireDashboardAdmin } = require('../middleware/adminAuth');
 const { BASE_DIR } = require('../../shared/config');
 const { loadPipelineState, savePipelineState } = require('../../services/pipeline/pipelineState');
 const { appendPricingHistory } = require('../../services/pricing/pricingIntelligence');
@@ -127,7 +128,7 @@ router.get('/api/stripe/config', (req, res) => {
 });
 
 // POST /api/stripe/create-product — create a subscription product + price
-router.post('/api/stripe/create-product', express.json(), async (req, res) => {
+router.post('/api/stripe/create-product', requireDashboardAdmin, express.json(), async (req, res) => {
   try {
     const { name, description, monthly_price, slug } = req.body;
     if (!name || !monthly_price) {
@@ -158,7 +159,7 @@ router.post('/api/stripe/create-product', express.json(), async (req, res) => {
 });
 
 // POST /api/stripe/checkout — create a checkout session for subscription
-router.post('/api/stripe/checkout', express.json(), async (req, res) => {
+router.post('/api/stripe/checkout', requireDashboardAdmin, express.json(), async (req, res) => {
   try {
     const { price_id, success_url, cancel_url, email } = req.body;
     if (!price_id || !success_url || !cancel_url) {
@@ -174,7 +175,7 @@ router.post('/api/stripe/checkout', express.json(), async (req, res) => {
 });
 
 // POST /api/stripe/portal — create a customer portal session
-router.post('/api/stripe/portal', express.json(), async (req, res) => {
+router.post('/api/stripe/portal', requireDashboardAdmin, express.json(), async (req, res) => {
   try {
     const { customer_id, return_url } = req.body;
     if (!customer_id || !return_url) {
@@ -216,12 +217,17 @@ router.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), as
   const stripe = getStripeClient();
   if (!stripe) return res.status(503).json({ error: 'Stripe not configured' });
 
-  const event = req.body;
+  const signature = req.headers['stripe-signature'];
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!webhookSecret) {
+    return res.status(503).json({ error: 'STRIPE_WEBHOOK_SECRET not configured' });
+  }
+
   let parsed;
   try {
-    parsed = JSON.parse(typeof event === 'string' ? event : event.toString());
+    parsed = stripe.webhooks.constructEvent(req.body, signature, webhookSecret);
   } catch (e) {
-    return res.status(400).json({ error: 'Invalid payload' });
+    return res.status(400).json({ error: 'Invalid Stripe webhook signature' });
   }
 
   const type = parsed.type;
