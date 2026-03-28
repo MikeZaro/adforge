@@ -1,1 +1,68 @@
-{ "promotions": [], "lastUpdated": null }
+{
+  "promotions": [
+    {
+      "id": "LRN-20260325-001",
+      "promotedTo": "agents\\researcher\\AGENT.md",
+      "promotedAt": "2026-03-28T01:31:00.233Z",
+      "reason": "5 entries in area \"research\" with shared themes: search, points, yield, higher-quality, generic",
+      "snippet": "### Auto-Promoted Learning (2026-03-28)\n> Promoted from: LRN-20260325-001, LRN-20260325-002, LRN-20260327-002, LRN-20260327-001, LRN-20260326-001\n> Reason: 5 entries in area \"research\" with shared the"
+    },
+    {
+      "id": "LRN-20260325-002",
+      "promotedTo": "agents\\researcher\\AGENT.md",
+      "promotedAt": "2026-03-28T01:31:00.233Z",
+      "reason": "5 entries in area \"research\" with shared themes: search, points, yield, higher-quality, generic",
+      "snippet": "### Auto-Promoted Learning (2026-03-28)\n> Promoted from: LRN-20260325-001, LRN-20260325-002, LRN-20260327-002, LRN-20260327-001, LRN-20260326-001\n> Reason: 5 entries in area \"research\" with shared the"
+    },
+    {
+      "id": "LRN-20260327-002",
+      "promotedTo": "agents\\researcher\\AGENT.md",
+      "promotedAt": "2026-03-28T01:31:00.233Z",
+      "reason": "5 entries in area \"research\" with shared themes: search, points, yield, higher-quality, generic",
+      "snippet": "### Auto-Promoted Learning (2026-03-28)\n> Promoted from: LRN-20260325-001, LRN-20260325-002, LRN-20260327-002, LRN-20260327-001, LRN-20260326-001\n> Reason: 5 entries in area \"research\" with shared the"
+    },
+    {
+      "id": "LRN-20260327-001",
+      "promotedTo": "agents\\researcher\\AGENT.md",
+      "promotedAt": "2026-03-28T01:31:00.233Z",
+      "reason": "5 entries in area \"research\" with shared themes: search, points, yield, higher-quality, generic",
+      "snippet": "### Auto-Promoted Learning (2026-03-28)\n> Promoted from: LRN-20260325-001, LRN-20260325-002, LRN-20260327-002, LRN-20260327-001, LRN-20260326-001\n> Reason: 5 entries in area \"research\" with shared the"
+    },
+    {
+      "id": "LRN-20260326-001",
+      "promotedTo": "agents\\researcher\\AGENT.md",
+      "promotedAt": "2026-03-28T01:31:00.233Z",
+      "reason": "5 entries in area \"research\" with shared themes: search, points, yield, higher-quality, generic",
+      "snippet": "### Auto-Promoted Learning (2026-03-28)\n> Promoted from: LRN-20260325-001, LRN-20260325-002, LRN-20260327-002, LRN-20260327-001, LRN-20260326-001\n> Reason: 5 entries in area \"research\" with shared the"
+    },
+    {
+      "id": "LRN-20260325-003",
+      "promotedTo": "agents\\writer\\AGENT.md",
+      "promotedAt": "2026-03-28T01:31:00.273Z",
+      "reason": "4 entries in area \"coding\" with shared themes: before, database",
+      "snippet": "### Auto-Promoted Learning (2026-03-28)\n> Promoted from: LRN-20260325-003, ERR-20260324-002, ERR-20260324-003, ERR-20260324-004\n> Reason: 4 entries in area \"coding\" with shared themes: before, databas"
+    },
+    {
+      "id": "ERR-20260324-002",
+      "promotedTo": "agents\\writer\\AGENT.md",
+      "promotedAt": "2026-03-28T01:31:00.273Z",
+      "reason": "4 entries in area \"coding\" with shared themes: before, database",
+      "snippet": "### Auto-Promoted Learning (2026-03-28)\n> Promoted from: LRN-20260325-003, ERR-20260324-002, ERR-20260324-003, ERR-20260324-004\n> Reason: 4 entries in area \"coding\" with shared themes: before, databas"
+    },
+    {
+      "id": "ERR-20260324-003",
+      "promotedTo": "agents\\writer\\AGENT.md",
+      "promotedAt": "2026-03-28T01:31:00.273Z",
+      "reason": "4 entries in area \"coding\" with shared themes: before, database",
+      "snippet": "### Auto-Promoted Learning (2026-03-28)\n> Promoted from: LRN-20260325-003, ERR-20260324-002, ERR-20260324-003, ERR-20260324-004\n> Reason: 4 entries in area \"coding\" with shared themes: before, databas"
+    },
+    {
+      "id": "ERR-20260324-004",
+      "promotedTo": "agents\\writer\\AGENT.md",
+      "promotedAt": "2026-03-28T01:31:00.273Z",
+      "reason": "4 entries in area \"coding\" with shared themes: before, database",
+      "snippet": "### Auto-Promoted Learning (2026-03-28)\n> Promoted from: LRN-20260325-003, ERR-20260324-002, ERR-20260324-003, ERR-20260324-004\n> Reason: 4 entries in area \"coding\" with shared themes: before, databas"
+    }
+  ],
+  "lastUpdated": "2026-03-28T01:31:00.274Z"
+}

@@ -164,3 +164,17 @@ Source or information about X is outdated/broken
 Check the **AVAILABLE SKILLS** section at the end of your task prompt. If a skill is relevant to your current task, read its SKILL.md for the full protocol before proceeding. Skills extend your capabilities — use them.
 
 ---
+
+
+### Auto-Promoted Learning (2026-03-28)
+> Promoted from: LRN-20260325-001, LRN-20260325-002, LRN-20260327-002, LRN-20260327-001, LRN-20260326-001
+> Reason: 5 entries in area "research" with shared themes: search, points, yield, higher-quality, generic
+
+**Pattern detected across 5 learnings:**
+- Effective search patterns for discovering B2B pain points yield higher-quality results than generic queries.
+- Rate limiting on free Brave Search API requires sequential queries with delays, not parallel bursts.
+- Back-office automation (internal workflows) has less competition than customer-facing automation, but requires deeper industry knowledge to sell.
+- Quantifiable time costs (hours per week) make B2B pain points significantly easier to validate and sell than qualitative frustrations.
+- Vertical-specific subreddits yield higher-quality pain points than generic business/startup subreddits.
+
+**Action:** Update agents/market-researcher/AGENT.md with these high-yield search patterns.

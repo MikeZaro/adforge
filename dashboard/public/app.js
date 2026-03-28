@@ -1514,6 +1514,9 @@ async function loadCompanyPanel(forceRender) {
 function renderCompanyPanel(el, data) {
   const products = data.products || [];
   const iterationPriority = data.iterationPriority || [];
+  const growthQueue = data.growthQueue || [];
+  const growthExecution = data.growthExecution || {};
+  const customerOpsQueue = data.customerOpsQueue || [];
   el.innerHTML = `
     <div class="cp-page">
       <div class="cp-title">Company Control Panel</div>
@@ -1521,14 +1524,157 @@ function renderCompanyPanel(el, data) {
       <div class="card"><div class="card-header"><span class="card-title">Pipeline Status</span></div>${renderCpPipeline(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Signups by Source</span></div>${renderCpSignups(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Usage Funnel</span></div>${renderCpUsage(products)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Retention & Churn</span></div>${renderCpRetention(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Validation Scoreboard</span></div>${renderCpValidation(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Build Health</span></div>${renderCpBuildHealth(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Post-Launch Loop</span></div>${renderCpPostLaunch(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Iteration Priority</span></div>${renderCpIterationPriority(iterationPriority)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Growth Queue</span></div>${renderCpGrowthQueue(growthQueue, growthExecution)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Customer Ops Queue</span></div>${renderCpCustomerOps(customerOpsQueue)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Deployments</span></div>${renderCpDeploy(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Revenue & Pilots</span></div>${renderCpRevenue(data)}</div>
     </div>
   `;
+}
+
+function renderCpGrowthQueue(items, execution) {
+  if (!items.length) {
+    return '<div style="padding:16px"><div class="cp-empty">No growth actions queued yet.</div></div>';
+  }
+
+  return `
+    <div style="padding:16px 16px 0 16px">
+      <div class="cp-growth-mode">Mode: <strong>${esc(String(execution.mode || 'brief_only'))}</strong>${execution.autopublishEnabled ? ' | autopublish enabled' : ' | autopublish off'}</div>
+    </div>
+    <div class="cp-table-wrap">
+      <table class="cp-table">
+        <thead><tr><th>Product</th><th>Action</th><th>Top Channel</th><th>Signals</th><th>Status</th><th>Recommendation</th></tr></thead>
+        <tbody>${items.map(item => `
+          <tr>
+            <td><a class="cp-link" onclick="openProduct('${item.date}')">${esc(item.productName)}</a></td>
+            <td>
+              <div class="cp-growth-cell">
+                <span class="cp-badge ${renderCpGrowthActionClass(item.action)}">${esc(String(item.action || 'test').replace(/_/g, ' '))}</span>
+                <div class="cp-strategy-note">priority ${esc(String(item.priority || 0))}</div>
+              </div>
+            </td>
+            <td>${renderCpGrowthChannel(item)}</td>
+            <td>${renderCpGrowthSignals(item)}</td>
+            <td>${renderCpGrowthStatus(item)}</td>
+            <td>${renderCpGrowthRecommendation(item)}</td>
+          </tr>
+        `).join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderCpGrowthActionClass(action) {
+  if (action === 'scale') return 'complete';
+  if (action === 'fix_funnel_first') return 'failed';
+  if (action === 'pause') return 'pending';
+  return 'waiting';
+}
+
+function renderCpGrowthChannel(item) {
+  if (!item.topChannel) return '<span class="cp-badge pending">No winner yet</span>';
+  return `
+    <div class="cp-signals">
+      <span>${esc(item.topChannel.platform)} ${esc(item.topChannel.contentType)}</span>
+      <span>${esc(String(item.topChannel.score || 0))} score</span>
+      <span>${esc(String(item.topChannel.conversionRate || 0))}% conv</span>
+    </div>
+  `;
+}
+
+function renderCpGrowthSignals(item) {
+  const metrics = item.metrics || {};
+  return `
+    <div class="cp-signals">
+      <span>${esc(String(metrics.qualifiedLeads || 0))} qualified</span>
+      <span>${esc(String(metrics.activationRate || 0))}% activation</span>
+      <span>${esc(String(metrics.repeatRate || 0))}% repeat</span>
+      <span>${esc(String(metrics.visitToSignup || 0))}% v->signup</span>
+    </div>
+  `;
+}
+
+function renderCpGrowthRecommendation(item) {
+  const hooks = item.suggestedHooks || [];
+  const angles = item.suggestedAngles || [];
+  return `
+    <div class="cp-recommendation">
+      <strong class="cp-recommendation-lead">${esc(item.recommendation || '')}</strong>
+      <div class="cp-strategy-note">${esc((item.reasons || []).join(' | '))}</div>
+      ${renderCpGrowthOutcome(item)}
+      ${hooks.length ? `<div class="cp-growth-notes"><strong>Hooks:</strong> ${esc(hooks.join(' | '))}</div>` : ''}
+      ${angles.length ? `<div class="cp-growth-notes"><strong>Angles:</strong> ${esc(angles.join(' | '))}</div>` : ''}
+    </div>
+  `;
+}
+
+function renderCpGrowthStatus(item) {
+  const task = item && item.task ? item.task : { status: 'ready' };
+  const status = task.status || 'ready';
+  const cls = status === 'completed'
+    ? 'complete'
+    : ((status === 'queued' || status === 'processing') ? 'running' : 'pending');
+  const actionPayload = encodeURIComponent(JSON.stringify({
+    date: item.date,
+    slug: item.slug,
+    productName: item.productName,
+    action: item.action,
+    priority: item.priority,
+    recommendation: item.recommendation,
+    reasons: item.reasons || [],
+    topChannel: item.topChannel || null,
+    suggestedHooks: item.suggestedHooks || [],
+    suggestedAngles: item.suggestedAngles || [],
+    metrics: item.metrics || {}
+  }));
+
+  return `
+    <div class="cp-customer-ops-status">
+      <span class="cp-badge ${cls}">${esc(status)}</span>
+      <div class="cp-signals">
+        ${status === 'ready' ? `<button class="cp-inline-btn" onclick="queueGrowthAction('${actionPayload}')">Queue</button>` : ''}
+        ${status === 'queued' ? `<button class="cp-inline-btn" onclick="completeGrowthAction('${actionPayload}')">Complete</button>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function renderCpGrowthOutcome(item) {
+  const task = item && item.task ? item.task : null;
+  if (!task) return '';
+  const parts = [];
+  if (task.executionResult && task.executionResult.mode) parts.push(`mode: ${task.executionResult.mode}`);
+  if (task.resultSummary) parts.push(task.resultSummary);
+  if (task.nextStep) parts.push(`next: ${task.nextStep}`);
+  if (!parts.length && task.status === 'completed') parts.push('worker finished this growth task');
+  if (!parts.length) return '';
+  return `<div class="cp-customer-ops-outcome">${parts.map((part) => `<div>${esc(part)}</div>`).join('')}</div>`;
+}
+
+async function queueGrowthAction(payload) {
+  await postGrowthAction('/api/company/growth/queue', payload);
+}
+
+async function completeGrowthAction(payload) {
+  await postGrowthAction('/api/company/growth/complete', payload);
+}
+
+async function postGrowthAction(url, payload) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: decodeURIComponent(payload)
+  });
+  if (!res.ok) {
+    throw new Error(`Growth action failed: ${res.status}`);
+  }
+  companyHash = '';
+  await loadCompanyPanel(true);
 }
 
 function renderCompanySummary(data) {
@@ -1537,10 +1683,10 @@ function renderCompanySummary(data) {
   const items = [
     ['Products', totals.products || 0],
     ['Deployed', totals.deployed || 0],
-    ['Activated', totals.activatedUsers || 0],
-    ['Repeat Users', totals.repeatUsers || 0],
+    ['Retained', totals.retainedUsers || 0],
+    ['Churn Risk', totals.churnRiskUsers || 0],
     ['MRR', fmtMoney(revenue.mrr || 0)],
-    ['Paid Users', totals.paidUsers || 0]
+    ['Dormant', totals.dormantUsers || 0]
   ];
 
   return `<div class="company-summary" style="padding:16px">${items.map(([label, value]) => `
@@ -1630,6 +1776,164 @@ function renderCpUsage(products) {
       </table>
     </div>
   `;
+}
+
+function renderCpRetention(products) {
+  return `
+    <div class="cp-table-wrap">
+      <table class="cp-table">
+        <thead><tr><th>Product</th><th>7d Active</th><th>Retention</th><th>Dormant</th><th>Churn Risk</th><th>Signals</th></tr></thead>
+        <tbody>${products.map(product => {
+          const retention = product.retention || {};
+          return `
+            <tr>
+              <td><a class="cp-link" onclick="openProduct('${product.date}')">${esc(product.name)}</a></td>
+              <td>${renderCpScoreBar(retention.activeRate7d || 0, 100)}</td>
+              <td>${renderCpScoreBar(retention.retentionRate || 0, 100)}</td>
+              <td><div class="cp-signals"><span>${retention.dormantUsers || 0} dormant</span></div></td>
+              <td><div class="cp-signals"><span>${retention.churnRiskUsers || 0} at risk</span></div></td>
+              <td><div class="cp-signals"><span>${retention.active7d || 0} active 7d</span><span>${retention.active30d || 0} active 30d</span><span>${retention.retainedUsers || 0} retained</span></div></td>
+            </tr>
+          `;
+        }).join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderCpCustomerOps(items) {
+  if (!items.length) {
+    return '<div style="padding:16px"><div class="cp-empty">No lifecycle actions due right now.</div></div>';
+  }
+
+  return `
+    <div class="cp-table-wrap">
+      <table class="cp-table">
+        <thead><tr><th>Product</th><th>Priority</th><th>Action</th><th>Audience</th><th>Status</th><th>Reason</th><th>Draft</th></tr></thead>
+        <tbody>${items.map(item => `
+          <tr>
+            <td><a class="cp-link" onclick="openProduct('${item.date}')">${esc(item.productName)}</a></td>
+            <td><span class="cp-badge ${item.priority === 'critical' ? 'failed' : item.priority === 'high' ? 'running' : 'pending'}">${esc(item.priority)}</span></td>
+            <td><div class="cp-signals"><span>${esc(item.title)}</span><span>${item.count || 0} affected</span><span>${renderCpRecipientHint(item)}</span></div></td>
+            <td><span class="cp-badge waiting">${esc(String(item.audience || '').replace(/_/g, ' '))}</span></td>
+            <td>${renderCpCustomerOpsStatus(item)}</td>
+            <td><div class="cp-strategy-note">${esc(item.reason)}</div>${renderCpCustomerOpsOutcome(item)}</td>
+            <td>${renderCpLifecycleDraft(item)}</td>
+          </tr>
+        `).join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderCpRecipientHint(item) {
+  if (item.recipientCount > 0) {
+    return `${item.recipientCount} recipients`;
+  }
+  if (item.recipientResolution === 'no_recipients') {
+    return 'no direct recipients yet';
+  }
+  if (item.recipientResolution === 'missing_slug') {
+    return 'missing product context';
+  }
+  return 'recipient resolution pending';
+}
+
+function renderCpLifecycleDraft(item) {
+  const draft = item && item.draft ? item.draft : null;
+  if (!draft) return `<div class="cp-recommendation">${esc(item.recommendation || '')}</div>`;
+  return `
+    <div class="cp-recommendation">
+      <strong class="cp-recommendation-lead">${esc((draft.channel || 'email').toUpperCase())} Draft</strong>
+      <div class="cp-strategy-note"><strong>Subject:</strong> ${esc(draft.subject || '')}</div>
+      <div class="cp-strategy-note"><strong>Preview:</strong> ${esc(draft.preview || '')}</div>
+      <details class="cp-draft-body">
+        <summary>View draft body</summary>
+        <pre>${esc(draft.body || '')}</pre>
+      </details>
+    </div>
+  `;
+}
+
+function renderCpCustomerOpsStatus(item) {
+  const task = item && item.task ? item.task : { status: 'ready' };
+  const status = task.status || 'ready';
+  const cls = status === 'completed'
+    ? 'complete'
+    : ((status === 'queued' || status === 'processing') ? 'running' : 'pending');
+  const actionPayload = encodeURIComponent(JSON.stringify({
+    date: item.date,
+    slug: item.slug,
+    type: item.type,
+    audience: item.audience,
+    title: item.title,
+    productName: item.productName,
+    priority: item.priority,
+    count: item.count,
+    reason: item.reason,
+    recommendation: item.recommendation,
+    draft: item.draft || null,
+    recipients: item.recipients || [],
+    recipientCount: item.recipientCount || 0,
+    recipientSource: item.recipientSource || null,
+    recipientResolution: item.recipientResolution || null
+  }));
+
+  return `
+    <div class="cp-customer-ops-status">
+      <span class="cp-badge ${cls}">${esc(status)}</span>
+      <div class="cp-signals">
+        ${status === 'ready' ? `<button class="cp-inline-btn" onclick="queueCustomerOpsAction('${actionPayload}')">Queue</button>` : ''}
+        ${status === 'queued' ? `<button class="cp-inline-btn" onclick="completeCustomerOpsAction('${actionPayload}')">Complete</button>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function renderCpCustomerOpsOutcome(item) {
+  const task = item && item.task ? item.task : null;
+  if (!task) return '';
+
+  const parts = [];
+  if (task.delivery && task.delivery.mode) {
+    parts.push(`delivery: ${task.delivery.mode}`);
+  }
+  if (task.delivery && task.delivery.reason) {
+    parts.push(`state: ${task.delivery.reason.replace(/_/g, ' ')}`);
+  }
+  if (task.resultSummary) {
+    parts.push(task.resultSummary);
+  }
+  if (task.nextStep) {
+    parts.push(`next: ${task.nextStep}`);
+  }
+  if (!parts.length && task.status === 'completed') {
+    parts.push('worker finished this lifecycle task');
+  }
+  if (!parts.length) return '';
+
+  return `<div class="cp-customer-ops-outcome">${parts.map((part) => `<div>${esc(part)}</div>`).join('')}</div>`;
+}
+
+async function queueCustomerOpsAction(payload) {
+  await postCustomerOpsAction('/api/company/customer-ops/queue', payload);
+}
+
+async function completeCustomerOpsAction(payload) {
+  await postCustomerOpsAction('/api/company/customer-ops/complete', payload);
+}
+
+async function postCustomerOpsAction(url, payload) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: decodeURIComponent(payload)
+  });
+  if (!res.ok) {
+    throw new Error(`Customer ops action failed: ${res.status}`);
+  }
+  companyHash = '';
+  await loadCompanyPanel(true);
 }
 
 function renderCpValidation(products) {

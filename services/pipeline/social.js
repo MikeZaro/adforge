@@ -289,103 +289,122 @@ async function checkAndPostSocial(date, state) {
   const now = new Date();
   const productName = dayState.topProduct || slug;
   let newPosts = [];
+  const landingUrl = dayState.landingPage && dayState.landingPage.liveUrl;
 
-  for (const item of schedule) {
-    if (dayState.socialPost.posted.includes(item.section)) continue;
-
+  // Prepare all ready items (scheduled time has passed, not already posted)
+  const readyItems = schedule.filter(item => {
+    if (dayState.socialPost.posted.includes(item.section)) return false;
     const scheduledDate = new Date(`${item.date}T${item.time}:00`);
-    if (isNaN(scheduledDate.getTime()) || scheduledDate > now) continue;
-
-    let postContent = getPostContent(contentDir, item.file, item.section, item.contentRef);
-    if (!postContent) {
+    if (isNaN(scheduledDate.getTime()) || scheduledDate > now) return false;
+    const content = getPostContent(contentDir, item.file, item.section, item.contentRef);
+    if (!content) {
       console.log(`[social] No content found for ${item.section} in ${item.file} (ref: ${item.contentRef || 'none'})`);
-      continue;
+      return false;
     }
+    item._content = content;
+    return true;
+  });
 
-    // Inject UTM-tagged links for attribution tracking
-    const landingUrl = dayState.landingPage && dayState.landingPage.liveUrl;
+  // Inject UTM links into all ready items
+  for (const item of readyItems) {
     if (landingUrl) {
-      postContent = injectUtmLinks(postContent, landingUrl, item.platform, item.type, slug, item.section);
+      item._content = injectUtmLinks(item._content, landingUrl, item.platform, item.type, slug, item.section);
     }
+  }
 
-    console.log(`[social] Posting ${item.platform}/${item.section} for ${productName}`);
+  // Group by platform for concurrent posting
+  const byPlatform = {};
+  for (const item of readyItems) {
+    if (!byPlatform[item.platform]) byPlatform[item.platform] = [];
+    byPlatform[item.platform].push(item);
+  }
 
-    if (item.platform === 'twitter' && socialConfig.twitter && socialConfig.twitter.api_key) {
-      try {
-        if (item.type === 'thread') {
-          const tweets = postContent
-            .split(/\n+(?=\*{0,2}Tweet\s*\d|\d+[.)]\s)/)
-            .map(t => t.replace(/^\*{0,2}Tweet\s*\d+\s*(?:\([^)]*\))?:?\*{0,2}\s*/i, '').replace(/^---\s*$/gm, '').trim())
-            .filter(t => t.length > 10 && !t.startsWith('|') && !t.startsWith('#'));
-          const results = await postToTwitter(tweets.length > 0 ? tweets : [postContent.substring(0, 280)]);
-          newPosts.push({ platform: 'twitter', section: item.section, contentRef: item.contentRef, type: 'thread', urls: results.filter(r => r.url).map(r => r.url) });
-        } else {
-          const results = await postToTwitter([postContent.substring(0, 280)]);
-          newPosts.push({ platform: 'twitter', section: item.section, contentRef: item.contentRef, type: 'tweet', urls: results.filter(r => r.url).map(r => r.url) });
+  // Post to all platforms concurrently (sequential within each platform for rate limits)
+  const platformTasks = Object.entries(byPlatform).map(async ([platform, items]) => {
+    const platformPosts = [];
+
+    for (const item of items) {
+      const postContent = item._content;
+      console.log(`[social] Posting ${platform}/${item.section} for ${productName}`);
+
+      if (platform === 'twitter' && socialConfig.twitter && socialConfig.twitter.api_key) {
+        try {
+          if (item.type === 'thread') {
+            const tweets = postContent
+              .split(/\n+(?=\*{0,2}Tweet\s*\d|\d+[.)]\s)/)
+              .map(t => t.replace(/^\*{0,2}Tweet\s*\d+\s*(?:\([^)]*\))?:?\*{0,2}\s*/i, '').replace(/^---\s*$/gm, '').trim())
+              .filter(t => t.length > 10 && !t.startsWith('|') && !t.startsWith('#'));
+            const results = await postToTwitter(tweets.length > 0 ? tweets : [postContent.substring(0, 280)]);
+            platformPosts.push({ platform: 'twitter', section: item.section, contentRef: item.contentRef, type: 'thread', urls: results.filter(r => r.url).map(r => r.url), postedAt: new Date().toISOString() });
+          } else {
+            const results = await postToTwitter([postContent.substring(0, 280)]);
+            platformPosts.push({ platform: 'twitter', section: item.section, contentRef: item.contentRef, type: 'tweet', urls: results.filter(r => r.url).map(r => r.url), postedAt: new Date().toISOString() });
+          }
+          dayState.socialPost.posted.push(item.section);
+        } catch (e) {
+          console.error(`[social] Twitter ${item.section} failed:`, e.message);
+          platformPosts.push({ platform: 'twitter', section: item.section, error: e.message });
         }
-        dayState.socialPost.posted.push(item.section);
-      } catch (e) {
-        console.error(`[social] Twitter ${item.section} failed:`, e.message);
-        newPosts.push({ platform: 'twitter', section: item.section, error: e.message });
       }
-    }
 
-    // Reddit posting
-    if (item.platform === 'reddit' && socialConfig.reddit && socialConfig.reddit.client_id) {
-      try {
-        const redditPost = parseRedditContent(contentDir, item.contentRef || item.section);
-        if (redditPost && redditPost.subreddit) {
-          // Rate limit: max 1 post per subreddit per 48 hours
-          const postedIdsFile = path.join(contentDir, 'POSTED-IDS.json');
-          const postedIds = fs.existsSync(postedIdsFile) ? JSON.parse(fs.readFileSync(postedIdsFile, 'utf8')) : [];
-          if (canPostToSubreddit(postedIds, redditPost.subreddit)) {
-            const result = await postToReddit(redditPost.subreddit, redditPost.title, redditPost.body);
+      if (platform === 'reddit' && socialConfig.reddit && socialConfig.reddit.client_id) {
+        try {
+          const redditPost = parseRedditContent(contentDir, item.contentRef || item.section);
+          if (redditPost && redditPost.subreddit) {
+            const postedIdsFile = path.join(contentDir, 'POSTED-IDS.json');
+            const postedIds = fs.existsSync(postedIdsFile) ? JSON.parse(fs.readFileSync(postedIdsFile, 'utf8')) : [];
+            if (canPostToSubreddit(postedIds, redditPost.subreddit)) {
+              const result = await postToReddit(redditPost.subreddit, redditPost.title, redditPost.body);
+              if (result.url) {
+                platformPosts.push({ platform: 'reddit', section: item.section, contentRef: item.contentRef, type: 'post', urls: [result.url], subreddit: result.subreddit, postId: result.id, postedAt: new Date().toISOString() });
+                dayState.socialPost.posted.push(item.section);
+              } else {
+                platformPosts.push({ platform: 'reddit', section: item.section, error: result.error });
+              }
+            }
+          }
+        } catch (e) {
+          console.error(`[social] Reddit ${item.section} failed:`, e.message);
+          platformPosts.push({ platform: 'reddit', section: item.section, error: e.message });
+        }
+      }
+
+      if (platform === 'linkedin' && socialConfig.linkedin && socialConfig.linkedin.access_token) {
+        try {
+          const linkedInText = parseLinkedInContent(contentDir) || postContent;
+          if (linkedInText) {
+            const articleUrl = landingUrl ? buildUtmUrl(landingUrl, 'linkedin', 'post', slug, item.section) : null;
+            const result = await postToLinkedIn(linkedInText, articleUrl);
             if (result.url) {
-              newPosts.push({ platform: 'reddit', section: item.section, contentRef: item.contentRef, type: 'post', urls: [result.url], subreddit: result.subreddit, postId: result.id, postedAt: new Date().toISOString() });
+              platformPosts.push({ platform: 'linkedin', section: item.section, contentRef: item.contentRef, type: 'post', urls: [result.url], postId: result.id, postedAt: new Date().toISOString() });
               dayState.socialPost.posted.push(item.section);
             } else {
-              newPosts.push({ platform: 'reddit', section: item.section, error: result.error });
+              platformPosts.push({ platform: 'linkedin', section: item.section, error: result.error });
             }
-          } else {
-            console.log(`[social] Skipping r/${redditPost.subreddit} — rate limited (48h cooldown)`);
           }
-        } else {
-          console.log(`[social] Could not parse Reddit content for ${item.section}`);
+        } catch (e) {
+          console.error(`[social] LinkedIn ${item.section} failed:`, e.message);
+          platformPosts.push({ platform: 'linkedin', section: item.section, error: e.message });
         }
-      } catch (e) {
-        console.error(`[social] Reddit ${item.section} failed:`, e.message);
-        newPosts.push({ platform: 'reddit', section: item.section, error: e.message });
       }
-    }
 
-    // LinkedIn posting
-    if (item.platform === 'linkedin' && socialConfig.linkedin && socialConfig.linkedin.access_token) {
-      try {
-        const linkedInText = parseLinkedInContent(contentDir) || postContent;
-        if (linkedInText) {
-          const articleUrl = landingUrl ? buildUtmUrl(landingUrl, 'linkedin', 'post', slug, item.section) : null;
-          const result = await postToLinkedIn(linkedInText, articleUrl);
-          if (result.url) {
-            newPosts.push({ platform: 'linkedin', section: item.section, contentRef: item.contentRef, type: 'post', urls: [result.url], postId: result.id, postedAt: new Date().toISOString() });
-            dayState.socialPost.posted.push(item.section);
-          } else {
-            newPosts.push({ platform: 'linkedin', section: item.section, error: result.error });
-          }
-        }
-      } catch (e) {
-        console.error(`[social] LinkedIn ${item.section} failed:`, e.message);
-        newPosts.push({ platform: 'linkedin', section: item.section, error: e.message });
+      if (platform === 'hackernews') {
+        dayState.socialPost.hn_needs_manual_post = true;
+        platformPosts.push({ platform: 'hackernews', section: item.section, type: 'manual', note: 'HN posting requires manual submission. Content ready in hacker-news.md' });
+        dayState.socialPost.posted.push(item.section);
       }
+
+      // Short delay between posts on the same platform (rate limit respect)
+      await new Promise(r => setTimeout(r, 2000));
     }
 
-    // Hacker News — manual posting, surface in report
-    if (item.platform === 'hackernews') {
-      dayState.socialPost.hn_needs_manual_post = true;
-      newPosts.push({ platform: 'hackernews', section: item.section, type: 'manual', note: 'HN posting requires manual submission. Content ready in hacker-news.md' });
-      dayState.socialPost.posted.push(item.section);
-    }
+    return platformPosts;
+  });
 
-    await new Promise(r => setTimeout(r, 5000));
+  // Await all platforms concurrently
+  const platformResults = await Promise.all(platformTasks);
+  for (const posts of platformResults) {
+    newPosts.push(...posts);
   }
 
   if (newPosts.length > 0 || !fs.existsSync(socialReport)) {

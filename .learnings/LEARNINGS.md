@@ -55,7 +55,7 @@ Specific fix or improvement to make
 
 **Logged**: 2026-03-25T01:15:00-04:00
 **Priority**: medium
-**Status**: resolved
+**Status**: promoted
 **Area**: research
 **Agent**: Researcher (Market Research)
 
@@ -144,7 +144,7 @@ This is already promoted to agents/marketing/AGENT.md. All agents that create la
 
 **Logged**: 2026-03-25T01:15:00-04:00
 **Priority**: medium
-**Status**: resolved
+**Status**: promoted
 **Area**: research
 **Agent**: Researcher (Market Research)
 
@@ -172,7 +172,7 @@ When using web_search in research tasks, limit to 1 search at a time unless on a
 
 **Logged**: 2026-03-25T09:30:00-04:00
 **Priority**: medium
-**Status**: pending
+**Status**: promoted
 **Area**: coding
 **Agent**: Writer
 
@@ -217,7 +217,7 @@ Use Chrome Extension + Express + SQLite as default architecture for browser-base
 
 **Logged**: 2026-03-27T12:00:00-04:00
 **Priority**: medium
-**Status**: resolved
+**Status**: promoted
 **Area**: research
 **Agent**: Researcher (Market Research)
 
@@ -263,7 +263,7 @@ When researching pain points:
 
 **Logged**: 2026-03-27T11:45:00-04:00
 **Priority**: medium
-**Status**: resolved
+**Status**: promoted
 **Area**: research
 **Agent**: Researcher (Market Research)
 
@@ -311,7 +311,7 @@ Add to AGENT.md search queries: "hours per week," "minutes per," "time spent on,
 
 **Logged**: 2026-03-26T09:30:00-04:00
 **Priority**: medium
-**Status**: resolved
+**Status**: promoted
 **Area**: research
 **Agent**: Researcher (Market Research)
 

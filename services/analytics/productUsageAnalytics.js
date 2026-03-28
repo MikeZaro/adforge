@@ -12,6 +12,13 @@ function parseJson(raw, fallback = {}) {
   }
 }
 
+function daysBetween(dateA, dateB) {
+  const a = new Date(dateA).getTime();
+  const b = new Date(dateB).getTime();
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return Infinity;
+  return Math.abs(a - b) / (1000 * 60 * 60 * 24);
+}
+
 async function aggregateProductUsageBySlug() {
   let SQL;
   try {
@@ -38,15 +45,16 @@ async function aggregateProductUsageBySlug() {
 
     try {
       const db = new SQLLib.Database(fs.readFileSync(dbPath));
-      const analyticsRows = db.exec('SELECT event, user_id, properties FROM analytics_events');
+      const analyticsRows = db.exec('SELECT event, user_id, properties, created_at FROM analytics_events');
       const userRows = db.exec('SELECT id, has_payment_method FROM users_local');
       const waitlistRows = db.exec('SELECT email, converted FROM waitlist');
 
       const events = analyticsRows[0] && analyticsRows[0].values
-        ? analyticsRows[0].values.map(([event, userId, properties]) => ({
+        ? analyticsRows[0].values.map(([event, userId, properties, createdAt]) => ({
             event,
             userId,
-            properties: parseJson(properties, {})
+            properties: parseJson(properties, {}),
+            createdAt
           }))
         : [];
 
@@ -70,6 +78,18 @@ async function aggregateProductUsageBySlug() {
           .map((entry) => entry.userId)
       ).size;
 
+      const uniqueUsersByEventSince = (name, maxDays) => new Set(
+        events
+          .filter((entry) => entry.event === name && entry.userId && daysBetween(entry.createdAt, new Date().toISOString()) <= maxDays)
+          .map((entry) => entry.userId)
+      ).size;
+
+      const activeWithinDays = (maxDays) => new Set(
+        events
+          .filter((entry) => entry.userId && daysBetween(entry.createdAt, new Date().toISOString()) <= maxDays)
+          .map((entry) => entry.userId)
+      ).size;
+
       const totalPageviews = events.filter((entry) => entry.event === 'pageview').length;
       const activatedUsers = anyOfEvents(['activation_started', 'core_action_submitted', 'core_action_completed']);
       const repeatUsers = anyOfEvents(['repeat_usage', 'core_action_completed_repeat']);
@@ -83,6 +103,12 @@ async function aggregateProductUsageBySlug() {
       const signedUpUsers = users.length;
       const waitlistTotal = waitlist.length;
       const waitlistConverted = waitlist.filter((entry) => entry.converted).length;
+      const active7d = activeWithinDays(7);
+      const active30d = activeWithinDays(30);
+      const repeat7d = uniqueUsersByEventSince('repeat_usage', 7) + uniqueUsersByEventSince('core_action_completed_repeat', 7);
+      const retainedUsers = Math.min(repeatUsers, active30d);
+      const dormantUsers = Math.max(0, signedUpUsers - active30d);
+      const churnRiskUsers = Math.max(0, paidUsers - repeat7d);
 
       result[slug] = {
         slug,
@@ -96,12 +122,19 @@ async function aggregateProductUsageBySlug() {
         activated: activatedUsers,
         repeatUsers,
         paidUsers,
+        active7d,
+        active30d,
+        retainedUsers,
+        dormantUsers,
+        churnRiskUsers,
         upgradeClicks,
         checkoutStarts,
         waitlistConverted,
         activationRate: signedUpUsers > 0 ? Math.round((activatedUsers / signedUpUsers) * 100) : 0,
         repeatRate: activatedUsers > 0 ? Math.round((repeatUsers / activatedUsers) * 100) : 0,
         paidRate: signedUpUsers > 0 ? Math.round((paidUsers / signedUpUsers) * 100) : 0,
+        retentionRate: signedUpUsers > 0 ? Math.round((retainedUsers / signedUpUsers) * 100) : 0,
+        activeRate7d: signedUpUsers > 0 ? Math.round((active7d / signedUpUsers) * 100) : 0,
         eventCounts: {
           pageview: totalPageviews,
           auth_modal_opened: events.filter((entry) => entry.event === 'auth_modal_opened').length,

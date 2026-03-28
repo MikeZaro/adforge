@@ -463,22 +463,44 @@ async function runPipelineForDate(date, state) {
     return;
   }
 
+  // =========================================================================
+  // PARALLEL BRANCHES: Marketing+Spec spawn simultaneously after research
+  // Distribution branch: Marketing → Landing + Content → Social
+  // Build branch:        Spec → Build+TechResearch → Debug
+  // Both run concurrently. Demand gate blocks DEPLOY, not build.
+  // =========================================================================
+
+  // === BRANCH 1 + 2: Spawn Marketing and Spec in parallel ===
+  // Both only need research output. Different agent types, no conflict.
   await checkAndSpawnMarketing(date, state);
-  if (dayState.marketingPlan.status !== 'complete') return;
+  await checkAndSpawnSpec(date, state);
 
-  await checkAndSpawnLandingPage(date, state);
-  if (dayState.landingPage.status !== 'complete') return;
+  // === DISTRIBUTION BRANCH (progresses when marketing completes) ===
+  if (dayState.marketingPlan.status === 'complete') {
+    // Landing Page + Content can run in parallel (both need marketing plan)
+    await checkAndSpawnLandingPage(date, state);
+    await checkAndSpawnContent(date, state);
 
-  await checkAndSpawnContent(date, state);
-  if (dayState.content.status !== 'complete') return;
+    // Social posting needs content complete
+    if (dayState.content.status === 'complete') {
+      await checkAndPostSocial(date, state);
 
-  await checkAndPostSocial(date, state);
-
-  // Content iteration: check if underperforming content should be regenerated
-  if (dayState.socialPost && (dayState.socialPost.status === 'active' || dayState.socialPost.status === 'complete') && dayState.content.status === 'complete') {
-    await checkAndIterateContent(date, state);
+      // Content iteration: check if underperforming content should be regenerated
+      if (dayState.socialPost && (dayState.socialPost.status === 'active' || dayState.socialPost.status === 'complete')) {
+        await checkAndIterateContent(date, state);
+      }
+    }
   }
 
+  // === BUILD BRANCH (progresses when spec completes) ===
+  if (dayState.spec.status === 'complete') {
+    await checkAndSpawnBuildAndResearch(date, state);
+    if (dayState.build.status === 'complete') {
+      await checkAndSpawnDebug(date, state);
+    }
+  }
+
+  // === DEMAND GATE (evaluates distribution signals, blocks deploy not build) ===
   if (dayState.monitor.status !== 'gate_passed') {
     if (dayState.monitor.reviewStatus === 'approved') {
       dayState.monitor.status = 'gate_passed';
@@ -487,7 +509,7 @@ async function runPipelineForDate(date, state) {
       dayState.monitor.status = 'gate_passed';
       console.log(`[pipeline] ${date}: GATE FORCED by user`);
     } else if (dayState.monitor.status === 'needs_review') {
-      return;
+      // Don't return — let build branch continue while gate is pending
     } else {
       // Recompute demand score from current signals
       const waitlistEntries = loadWaitlistForSlug(dayState.slug);
@@ -497,54 +519,44 @@ async function runPipelineForDate(date, state) {
       dayState.monitor.demandScore = total;
       dayState.monitor.scoreBreakdown = breakdown;
 
-      // Check hard minimums FIRST
       const { result, reasons } = evaluateHardMinimums(dayState.monitor);
       dayState.monitor.reviewReasons = reasons;
 
       if (result === 'fail') {
         dayState.monitor.status = 'waiting';
-        return;
-      }
-
-      if (result === 'review') {
+      } else if (result === 'review') {
         dayState.monitor.status = 'needs_review';
         console.log(`[pipeline] ${date}: NEEDS REVIEW — some hard minimums not met`);
-        return;
-      }
-
-      // All hard minimums passed — now check composite score
-      const scoreThreshold = dayState.monitor.scoreThreshold || 60;
-      if (total >= scoreThreshold) {
-        dayState.monitor.status = 'gate_passed';
-        console.log(`[pipeline] ${date}: GATE PASSED — demand score ${total}/100 (threshold: ${scoreThreshold})`);
       } else {
-        dayState.monitor.status = 'needs_review';
-        dayState.monitor.reviewReasons = [
-          ...reasons,
-          `Composite demand score: ${total}/100 (threshold: ${scoreThreshold}) — FAIL`
-        ];
-        console.log(`[pipeline] ${date}: NEEDS REVIEW — hard minimums OK but demand score ${total} < ${scoreThreshold}`);
+        const scoreThreshold = dayState.monitor.scoreThreshold || 60;
+        if (total >= scoreThreshold) {
+          dayState.monitor.status = 'gate_passed';
+          console.log(`[pipeline] ${date}: GATE PASSED — demand score ${total}/100 (threshold: ${scoreThreshold})`);
+        } else {
+          dayState.monitor.status = 'needs_review';
+          dayState.monitor.reviewReasons = [
+            ...reasons,
+            `Composite demand score: ${total}/100 (threshold: ${scoreThreshold}) — FAIL`
+          ];
+          console.log(`[pipeline] ${date}: NEEDS REVIEW — hard minimums OK but demand score ${total} < ${scoreThreshold}`);
+        }
       }
     }
   }
 
-  // Track demand validation outcome
-  if (!dayState.outcomes) dayState.outcomes = { demandValidated: null, buildSucceeded: null, deployed: null, signupCount: 0, failureReason: null };
-  dayState.outcomes.demandValidated = true;
-  dayState.outcomes.signupCount = dayState.monitor.signups || 0;
-
-  await checkAndSpawnSpec(date, state);
-  if (dayState.spec.status !== 'complete') return;
-
-  await checkAndSpawnBuildAndResearch(date, state);
-  if (dayState.build.status !== 'complete') return;
-
-  await checkAndSpawnDebug(date, state);
+  // === CONVERGENCE: Both branches must complete for deploy ===
   if (dayState.debug.status !== 'complete') return;
 
-  // Track build outcome
+  // Track outcomes
+  if (!dayState.outcomes) dayState.outcomes = { demandValidated: null, buildSucceeded: null, deployed: null, signupCount: 0, failureReason: null };
   dayState.outcomes.buildSucceeded = true;
+  dayState.outcomes.signupCount = dayState.monitor.signups || 0;
+  if (dayState.monitor.status === 'gate_passed') {
+    dayState.outcomes.demandValidated = true;
+  }
 
+  // Deploy requires BOTH debug complete AND demand gate passed
+  if (dayState.monitor.status !== 'gate_passed') return;
   if (!dayState.approvedForDeploy) return;
 
   await checkAndSpawnDeploy(date, state);

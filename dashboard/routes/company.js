@@ -9,6 +9,12 @@ const { getFeedbackSummary } = require('../../services/feedback/feedbackStore');
 const { loadChannelScores } = require('../../services/pipeline/channelScoring');
 const { rankPastIterationCandidates } = require('../../services/pipeline/pipelineService');
 const { aggregateProductUsageBySlug } = require('../../services/analytics/productUsageAnalytics');
+const { buildLifecycleActions, attachLifecycleDrafts } = require('../../services/automation/lifecycleAutomation');
+const { buildActionId, enrichCustomerOpsActions, setCustomerOpsStatus } = require('../../services/automation/customerOpsQueue');
+const { enrichCustomerOpsRecipients } = require('../../services/automation/customerOpsRecipients');
+const { buildGrowthQueue } = require('../../services/automation/growthDecisionEngine');
+const { buildGrowthActionId, enrichGrowthQueueActions, setGrowthActionStatus } = require('../../services/automation/growthQueue');
+const { loadGrowthExecutionConfig } = require('../../services/automation/growthExecution');
 
 const router = express.Router();
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
@@ -373,6 +379,15 @@ router.get('/api/company-overview', async (req, res) => {
         const revenueSignal = revenueBySlug[slug] || { count: 0, mrr: 0 };
         const lifecycle = lifecycleBySlug[slug] || null;
         const usage = usageBySlug[slug] || null;
+        const retention = usage ? {
+          active7d: usage.active7d || 0,
+          active30d: usage.active30d || 0,
+          retainedUsers: usage.retainedUsers || 0,
+          dormantUsers: usage.dormantUsers || 0,
+          churnRiskUsers: usage.churnRiskUsers || 0,
+          retentionRate: usage.retentionRate || 0,
+          activeRate7d: usage.activeRate7d || 0
+        } : null;
 
         const factory = computeFactoryScore(day);
         const feedbackSummary = getFeedbackSummary(slug || '');
@@ -405,6 +420,7 @@ router.get('/api/company-overview', async (req, res) => {
           billing: day.billing || null,
           lifecycle,
           usage,
+          retention,
           feedbackSummary,
           supportRequests: {
             total: supportRequests.length,
@@ -477,6 +493,9 @@ router.get('/api/company-overview', async (req, res) => {
       acc.activatedUsers += product.usage && product.usage.activated ? product.usage.activated : 0;
       acc.repeatUsers += product.usage && product.usage.repeatUsers ? product.usage.repeatUsers : 0;
       acc.paidUsers += product.usage && product.usage.paidUsers ? product.usage.paidUsers : 0;
+      acc.retainedUsers += product.retention && product.retention.retainedUsers ? product.retention.retainedUsers : 0;
+      acc.churnRiskUsers += product.retention && product.retention.churnRiskUsers ? product.retention.churnRiskUsers : 0;
+      acc.dormantUsers += product.retention && product.retention.dormantUsers ? product.retention.dormantUsers : 0;
       if (product.deployStatus === 'deployed') acc.deployed += 1;
       if (product.buildStatus === 'building') acc.building += 1;
       if (['waiting', 'needs_review', 'gate_passed'].includes(product.status)) acc.validating += 1;
@@ -496,10 +515,95 @@ router.get('/api/company-overview', async (req, res) => {
       activatedUsers: 0,
       repeatUsers: 0,
       paidUsers: 0,
+      retainedUsers: 0,
+      churnRiskUsers: 0,
+      dormantUsers: 0,
       revenue
     });
+    const growthQueue = enrichGrowthQueueActions(buildGrowthQueue(products));
+    const customerOpsQueue = enrichCustomerOpsActions(
+      await enrichCustomerOpsRecipients(
+        attachLifecycleDrafts(buildLifecycleActions(products))
+      )
+    );
 
-    res.json({ products, totals, iterationPriority, fetchedAt: new Date().toISOString() });
+    res.json({
+      products,
+      totals,
+      iterationPriority,
+      growthQueue,
+      growthExecution: loadGrowthExecutionConfig(),
+      customerOpsQueue,
+      fetchedAt: new Date().toISOString()
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/customer-ops/queue', express.json(), (req, res) => {
+  try {
+    const action = req.body || {};
+    const status = setCustomerOpsStatus(action, {
+      status: 'queued',
+      queuedAt: new Date().toISOString(),
+      title: action.title || null,
+      type: action.type || null,
+      slug: action.slug || null,
+      action
+    });
+    res.json({ success: true, id: buildActionId(action), task: status });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/customer-ops/complete', express.json(), (req, res) => {
+  try {
+    const action = req.body || {};
+    const status = setCustomerOpsStatus(action, {
+      status: 'completed',
+      completedAt: new Date().toISOString(),
+      title: action.title || null,
+      type: action.type || null,
+      slug: action.slug || null,
+      action
+    });
+    res.json({ success: true, id: buildActionId(action), task: status });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/growth/queue', express.json(), (req, res) => {
+  try {
+    const action = req.body || {};
+    const status = setGrowthActionStatus(action, {
+      status: 'queued',
+      queuedAt: new Date().toISOString(),
+      slug: action.slug || null,
+      actionType: action.action || null,
+      title: action.recommendation || null,
+      action
+    });
+    res.json({ success: true, id: buildGrowthActionId(action), task: status });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/growth/complete', express.json(), (req, res) => {
+  try {
+    const action = req.body || {};
+    const status = setGrowthActionStatus(action, {
+      status: 'completed',
+      completedAt: new Date().toISOString(),
+      slug: action.slug || null,
+      actionType: action.action || null,
+      title: action.recommendation || null,
+      action
+    });
+    res.json({ success: true, id: buildGrowthActionId(action), task: status });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

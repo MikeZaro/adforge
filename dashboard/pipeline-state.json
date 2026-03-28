@@ -222,10 +222,10 @@
   },
   "2026-03-28": {
     "research": {
-      "status": "running",
+      "status": "failed",
       "startTime": "2026-03-28T00:49:01.752Z",
       "runId": "market-research-2026-03-28",
-      "retries": 2
+      "retries": 3
     },
     "marketingPlan": {
       "status": "pending"

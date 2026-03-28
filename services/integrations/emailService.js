@@ -66,6 +66,37 @@ async function sendConfirmationEmail(email, productName) {
   }
 }
 
+function canSendEmail() {
+  return !!emailTransport;
+}
+
+async function sendLifecycleEmail({ to, subject, body, productName, replyTag }) {
+  if (!emailTransport || !to) return false;
+  try {
+    const safeProduct = productName || 'Mamba';
+    const fromName = safeProduct;
+    const replySuffix = replyTag ? `+${replyTag}` : '';
+    const html = String(body || '')
+      .split('\n')
+      .map(line => `<p>${line}</p>`)
+      .join('');
+
+    await emailTransport.sendMail({
+      from: `"${fromName}" <${emailConfig.defaults.smtp_user}>`,
+      replyTo: `"${fromName} Support" <${emailConfig.defaults.smtp_user.replace('@', `${replySuffix}@`)}>`,
+      to,
+      subject: subject || `Update from ${safeProduct}`,
+      text: body || '',
+      html
+    });
+    console.log(`[email] Lifecycle email sent to ${to} for ${safeProduct}`);
+    return true;
+  } catch (e) {
+    console.error('[email] Lifecycle send failed:', e.message);
+    return false;
+  }
+}
+
 function getEmailConfig() { return emailConfig; }
 
-module.exports = { initEmail, sendConfirmationEmail, getEmailConfig };
+module.exports = { initEmail, sendConfirmationEmail, sendLifecycleEmail, canSendEmail, getEmailConfig };

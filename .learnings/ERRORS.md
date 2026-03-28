@@ -83,7 +83,7 @@ Recommend Option A — the script is unnecessary. Mamba already has the logic in
 
 **Logged**: 2026-03-24T22:50:00-04:00
 **Priority**: high
-**Status**: resolved
+**Status**: promoted
 **Area**: coding
 **Agent**: Debugger
 
@@ -118,7 +118,7 @@ Moved prepared statement creation inside `initializeSchema()` function. Added la
 
 **Logged**: 2026-03-24T22:51:00-04:00
 **Priority**: high
-**Status**: resolved
+**Status**: promoted
 **Area**: coding
 **Agent**: Debugger
 
@@ -156,7 +156,7 @@ Changed all service/route files to import full module (`const db = require('../m
 
 **Logged**: 2026-03-24T22:48:00-04:00
 **Priority**: high
-**Status**: resolved
+**Status**: promoted
 **Area**: coding
 **Agent**: Debugger
 

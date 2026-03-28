@@ -12,6 +12,8 @@ const { checkPostRestart } = require('../services/selfmod/selfPatcher');
 const { loadPipelineState, savePipelineState } = require('../services/pipeline/pipelineState');
 const { logRuntimeDiagnostics } = require('../services/integrations/runtimeDiagnostics');
 const { WORKER_STATUS_FILE } = require('../shared/paths');
+const { processQueuedCustomerOpsTasks } = require('../services/automation/customerOpsProcessor');
+const { processQueuedGrowthTasks } = require('../services/automation/growthQueueProcessor');
 
 const _origError = console.error;
 console.error = (...args) => {
@@ -61,10 +63,46 @@ async function startWorker() {
     console.error('[worker] Initial pipeline check failed:', err.message);
   }
 
+  try {
+    const processed = await processQueuedCustomerOpsTasks();
+    if (processed.length) {
+      console.log(`[worker] Processed ${processed.length} customer ops task(s)`);
+    }
+  } catch (err) {
+    console.error('[worker] Initial customer ops processing failed:', err.message);
+  }
+
+  try {
+    const processed = await processQueuedGrowthTasks();
+    if (processed.length) {
+      console.log(`[worker] Processed ${processed.length} growth task(s)`);
+    }
+  } catch (err) {
+    console.error('[worker] Initial growth processing failed:', err.message);
+  }
+
   const { startScheduler } = require('../scheduler/index');
   startScheduler(services);
   writeWorkerStatus('running', { mode: 'automation-only' });
   setInterval(() => writeWorkerStatus('running', { mode: 'automation-only' }), 30000);
+  setInterval(() => {
+    processQueuedCustomerOpsTasks().then((processed) => {
+      if (processed.length) {
+        console.log(`[worker] Processed ${processed.length} customer ops task(s)`);
+      }
+    }).catch((err) => {
+      console.error('[worker] Customer ops processing failed:', err.message);
+    });
+  }, 60000);
+  setInterval(() => {
+    processQueuedGrowthTasks().then((processed) => {
+      if (processed.length) {
+        console.log(`[worker] Processed ${processed.length} growth task(s)`);
+      }
+    }).catch((err) => {
+      console.error('[worker] Growth processing failed:', err.message);
+    });
+  }, 90000);
 }
 
 async function gracefulShutdown(signal) {

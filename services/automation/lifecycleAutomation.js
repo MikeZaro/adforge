@@ -1,0 +1,187 @@
+function buildLifecycleActions(products = []) {
+  const actions = [];
+
+  for (const product of products) {
+    const usage = product.usage || {};
+    const retention = product.retention || {};
+    const support = product.supportRequests || {};
+    const lifecycle = product.lifecycle || {};
+
+    if ((usage.authPromptedUsers || 0) >= 5 && (usage.signedUp || 0) === 0) {
+      actions.push({
+        slug: product.slug,
+        date: product.date,
+        productName: product.name,
+        type: 'signup_nudge',
+        priority: 'high',
+        audience: 'auth_prompted_not_signed_up',
+        count: usage.authPromptedUsers || 0,
+        title: 'Nudge prompted visitors to finish signup',
+        reason: `${usage.authPromptedUsers} users reached auth prompts but none converted to signup.`,
+        recommendation: 'Draft a short signup nudge focused on trust, friction removal, and time-to-value.'
+      });
+    }
+
+    if ((usage.signedUp || 0) >= 3 && (usage.activationRate || 0) < 40) {
+      actions.push({
+        slug: product.slug,
+        date: product.date,
+        productName: product.name,
+        type: 'activation_nudge',
+        priority: 'high',
+        audience: 'signed_up_not_activated',
+        count: usage.signedUp || 0,
+        title: 'Activate newly signed-up users',
+        reason: `${usage.signedUp} users signed up but activation is only ${usage.activationRate || 0}%.`,
+        recommendation: 'Send an activation-focused follow-up with a single concrete first success path.'
+      });
+    }
+
+    if ((usage.activated || 0) >= 2 && (usage.repeatRate || 0) < 35) {
+      actions.push({
+        slug: product.slug,
+        date: product.date,
+        productName: product.name,
+        type: 'repeat_use_nudge',
+        priority: 'medium',
+        audience: 'activated_not_repeated',
+        count: usage.activated || 0,
+        title: 'Drive second-session usage',
+        reason: `${usage.activated} users activated, but repeat usage is only ${usage.repeatRate || 0}%.`,
+        recommendation: 'Create a repeat-use follow-up showing the next best use case or workflow habit.'
+      });
+    }
+
+    if ((retention.dormantUsers || 0) > 0) {
+      actions.push({
+        slug: product.slug,
+        date: product.date,
+        productName: product.name,
+        type: 'dormant_reengagement',
+        priority: retention.dormantUsers >= 5 ? 'high' : 'medium',
+        audience: 'dormant_users',
+        count: retention.dormantUsers || 0,
+        title: 'Re-engage dormant users',
+        reason: `${retention.dormantUsers} users are dormant based on the last 30 days of activity.`,
+        recommendation: 'Prepare a concise win-back message with one strong reason to come back now.'
+      });
+    }
+
+    if ((retention.churnRiskUsers || 0) > 0 || (lifecycle.pastDue || 0) > 0) {
+      actions.push({
+        slug: product.slug,
+        date: product.date,
+        productName: product.name,
+        type: 'churn_rescue',
+        priority: 'critical',
+        audience: 'paid_at_risk',
+        count: Math.max(retention.churnRiskUsers || 0, lifecycle.pastDue || 0),
+        title: 'Rescue at-risk paid users',
+        reason: `${Math.max(retention.churnRiskUsers || 0, lifecycle.pastDue || 0)} paid users look at risk from inactivity or billing friction.`,
+        recommendation: 'Queue a churn-rescue sequence focused on recovery, confidence, and fast support.'
+      });
+    }
+
+    if ((product.pilotInterests || 0) > 0 && (!product.revenueSignal || (product.revenueSignal.count || 0) === 0)) {
+      actions.push({
+        slug: product.slug,
+        date: product.date,
+        productName: product.name,
+        type: 'pilot_followup',
+        priority: 'high',
+        audience: 'pilot_interest',
+        count: product.pilotInterests || 0,
+        title: 'Follow up with pilot-interest leads',
+        reason: `${product.pilotInterests} leads expressed pilot interest but no paid conversion is attributed yet.`,
+        recommendation: 'Prepare a pilot follow-up with clear next steps, timeline, and offer framing.'
+      });
+    }
+
+    if ((support.unanswered || 0) >= 3) {
+      actions.push({
+        slug: product.slug,
+        date: product.date,
+        productName: product.name,
+        type: 'support_followup',
+        priority: 'high',
+        audience: 'open_support_threads',
+        count: support.unanswered || 0,
+        title: 'Resolve open support demand',
+        reason: `${support.unanswered} support requests are still unanswered.`,
+        recommendation: 'Queue fast support follow-up and convert repeated support patterns into onboarding/help content.'
+      });
+    }
+  }
+
+  const priorityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
+  return actions.sort((a, b) => {
+    const diff = (priorityOrder[a.priority] ?? 9) - (priorityOrder[b.priority] ?? 9);
+    if (diff !== 0) return diff;
+    return (b.count || 0) - (a.count || 0);
+  });
+}
+
+function buildLifecycleDraft(action) {
+  const product = action.productName || 'this product';
+  const base = {
+    channel: 'email',
+    subject: '',
+    preview: '',
+    body: ''
+  };
+
+  const drafts = {
+    signup_nudge: {
+      subject: `Still interested in ${product}?`,
+      preview: `Finish signing up to see the fastest path to value.`,
+      body: `You were close to signing up for ${product}, but did not finish.\n\nIf the hesitation was around setup time, complexity, or trust, the fastest next step is to create your account and try the core workflow once.\n\nWhat you should expect:\n- a short setup path\n- one clear first outcome\n- no need to learn the whole product up front\n\nIf you want, we can also clarify pricing, rollout timing, or whether ${product} fits your workflow.`
+    },
+    activation_nudge: {
+      subject: `Get your first win with ${product}`,
+      preview: `One short step to reach the first useful outcome.`,
+      body: `You already signed up for ${product}. The next goal is simple: get to your first successful result as quickly as possible.\n\nSuggested first step:\n- open the product\n- run the main workflow once with a real example from your work\n- note what feels unclear or slow\n\nIf onboarding is the blocker, we should tighten that path. If value is unclear, we should make the first success more obvious.`
+    },
+    repeat_use_nudge: {
+      subject: `A second use case for ${product}`,
+      preview: `Turn the first successful session into a repeat habit.`,
+      body: `You tried ${product} once. The next milestone is making it useful enough to come back on purpose.\n\nA good follow-up should:\n- show the next best use case\n- reduce the effort needed for a second session\n- help the user build a repeatable workflow, not just a one-time test\n\nWe should frame the message around momentum: “you already got one result, here is how to make it part of your routine.”`
+    },
+    dormant_reengagement: {
+      subject: `Worth another look: ${product}`,
+      preview: `A simple reason to come back now.`,
+      body: `${product} has dormant users who have not returned recently.\n\nA re-engagement draft should:\n- remind them of the outcome they originally wanted\n- offer one concrete reason to come back now\n- keep the CTA narrow and easy\n\nAvoid generic “we miss you” messaging. Lead with value, speed, and one specific next action.`
+    },
+    churn_rescue: {
+      subject: `Let’s get ${product} working for you again`,
+      preview: `Fast help for billing friction, inactivity, or confidence loss.`,
+      body: `${product} has paid users who look at risk due to inactivity or billing friction.\n\nA churn-rescue draft should:\n- acknowledge the friction clearly\n- reduce anxiety about the next step\n- offer a fast recovery path\n- make support feel immediate and human\n\nIf the issue is billing, lead with recovery. If the issue is value, lead with a stronger outcome and a simpler path back in.`
+    },
+    pilot_followup: {
+      subject: `Next steps on the ${product} pilot`,
+      preview: `Turn pilot interest into a clear yes/no decision.`,
+      body: `${product} has leads who expressed pilot interest but have not converted.\n\nA strong pilot follow-up should:\n- restate the pilot outcome clearly\n- set expectations on timing and effort\n- make the next step binary and easy to answer\n\nThe goal is to move from passive interest to a concrete commitment.`
+    },
+    support_followup: {
+      subject: `Following up on your ${product} question`,
+      preview: `Close the loop quickly and turn confusion into clarity.`,
+      body: `${product} has open support demand.\n\nA support follow-up should:\n- answer the question directly\n- reduce back-and-forth\n- link the answer to the product workflow\n- note repeated confusion that should become onboarding or help content\n\nThe aim is not just to resolve one ticket, but to reduce repeat confusion across users.`
+    }
+  };
+
+  const chosen = drafts[action.type] || {
+    subject: `Update from ${product}`,
+    preview: `A practical next step based on current customer signals.`,
+    body: `This lifecycle action is tied to ${product}.\n\nUse the reason and recommendation below to shape the message:\n- Reason: ${action.reason}\n- Recommendation: ${action.recommendation}`
+  };
+
+  return { ...base, ...chosen };
+}
+
+function attachLifecycleDrafts(actions = []) {
+  return actions.map((action) => ({
+    ...action,
+    draft: buildLifecycleDraft(action)
+  }));
+}
+
+module.exports = { buildLifecycleActions, attachLifecycleDrafts, buildLifecycleDraft };

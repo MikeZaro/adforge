@@ -300,3 +300,16 @@ Could not determine <what was unclear>
 Check the **AVAILABLE SKILLS** section at the end of your task prompt. If a skill is relevant to your current task, read its SKILL.md for the full protocol before proceeding. Skills extend your capabilities — use them.
 
 ---
+
+
+### Auto-Promoted Learning (2026-03-28)
+> Promoted from: LRN-20260325-003, ERR-20260324-002, ERR-20260324-003, ERR-20260324-004
+> Reason: 4 entries in area "coding" with shared themes: before, database
+
+**Pattern detected across 4 learnings:**
+- Chrome extension + lightweight backend is the ideal MVP architecture for browser-based AI tools.
+- SQLite prepared statements created before database schema exists, causing "no such table" error on startup.
+- Service modules destructuring database exports at import time, triggering lazy getters before initialization.
+- Coder agent did not create frontend files (public/ directory) despite spec requiring them.
+
+**Action:** Use Chrome Extension + Express + SQLite as default architecture for browser-based AI tools.

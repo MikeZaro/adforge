@@ -9,9 +9,11 @@ class AdForgeAuth {
     this.user = null;
     this.onAuthChange = null;
     this.billing = null;
+    this.anonymousLeadId = this._getAnonymousLeadId();
 
     // Inject auth modal into page
     this._injectModal();
+    this._bindLeadCapture();
     this.loadBillingConfig();
 
     // If we have a token, validate it
@@ -27,10 +29,49 @@ class AdForgeAuth {
         properties: {
           stage: 'auth',
           path: window.location.pathname,
+          anonymousLeadId: this.anonymousLeadId,
           ...properties
         }
       })
     }).catch(() => {});
+  }
+
+  _getAnonymousLeadId() {
+    const existing = localStorage.getItem('adforge_anonymous_lead_id');
+    if (existing) return existing;
+    const next = `lead_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+    localStorage.setItem('adforge_anonymous_lead_id', next);
+    return next;
+  }
+
+  _captureLead(data = {}) {
+    fetch('/api/leads/capture', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        anonymousLeadId: this.anonymousLeadId,
+        source: 'auth_modal',
+        ...data
+      })
+    }).catch(() => {});
+  }
+
+  _bindLeadCapture() {
+    const bindEmailField = (id, stage) => {
+      const el = document.getElementById(id);
+      if (!el || el.dataset.leadBound === '1') return;
+      el.dataset.leadBound = '1';
+      const pushLead = () => {
+        const email = String(el.value || '').trim().toLowerCase();
+        if (!email || !email.includes('@')) return;
+        this._captureLead({ email, stage });
+      };
+      el.addEventListener('blur', pushLead);
+      el.addEventListener('change', pushLead);
+    };
+
+    bindEmailField('af-signup-email', 'email_entered_signup');
+    bindEmailField('af-login-email', 'email_entered_login');
   }
 
   async loadBillingConfig() {
@@ -74,6 +115,7 @@ class AdForgeAuth {
     this.token = data.token;
     this.user = { id: data.userId, email: data.email, freeCallsRemaining: data.freeCallsRemaining };
     localStorage.setItem('adforge_token', this.token);
+    this._captureLead({ email: data.email, stage: 'signed_up', converted: true, convertedAt: new Date().toISOString() });
     this._track('auth_signed_up', { hasPaymentMethod: false });
     this._updateUI();
     if (this.onAuthChange) this.onAuthChange(this.user);
@@ -92,6 +134,7 @@ class AdForgeAuth {
     this.token = data.token;
     this.user = { id: data.userId, email: data.email, freeCallsRemaining: data.freeCallsRemaining, hasPaymentMethod: data.hasPaymentMethod };
     localStorage.setItem('adforge_token', this.token);
+    this._captureLead({ email: data.email, stage: 'logged_in' });
     this._track('auth_logged_in', { hasPaymentMethod: !!data.hasPaymentMethod });
     this._updateUI();
     if (this.onAuthChange) this.onAuthChange(this.user);
@@ -141,6 +184,7 @@ class AdForgeAuth {
     const modal = document.getElementById('adforge-auth-modal');
     if (modal) {
       modal.style.display = 'flex';
+      this._captureLead({ stage: 'prompted', promptedAt: new Date().toISOString() });
       this._track('auth_modal_opened', { tab: tab === 'login' ? 'login' : 'signup' });
       if (tab === 'login') this._switchTab('login');
       else this._switchTab('signup');
@@ -192,6 +236,7 @@ class AdForgeAuth {
       </div>
     `;
     document.body.appendChild(modal);
+    this._bindLeadCapture();
   }
 
   async _handleSignup() {
