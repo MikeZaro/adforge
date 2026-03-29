@@ -22,6 +22,7 @@ const { buildPricingActionId, enrichPricingActions, loadPricingQueueState, setPr
 const { loadGrowthExecutionConfig } = require('../../services/automation/growthExecution');
 const { processQueuedPricingTasks } = require('../../services/automation/pricingProcessor');
 const { getRecentFactoryEvents, recordFactoryEvent } = require('../../services/observability/factoryEvents');
+const { buildPortfolioAllocations } = require('../../services/automation/portfolioAllocation');
 const { normalizeScope, loadIncidentAcks, acknowledgeIncident, clearIncidentAcknowledgement } = require('../../services/observability/incidentAcks');
 const { buildPricingIntelligence } = require('../../services/pricing/pricingIntelligence');
 const { loadProxyUsageCostsByProduct, buildCostIntelligence } = require('../../services/analytics/costIntelligence');
@@ -1136,25 +1137,43 @@ router.get('/api/company-overview', async (req, res) => {
       margin: item.contributionMargin,
       contribution: item.netAfterKnownCosts
     }]));
+    const automationBySlug = {
+      customer_ops: {},
+      growth: {},
+      pricing: {}
+    };
     const productsWithProfitability = products.map((product) => ({
       ...product,
       profitability: profitabilityBySlug[product.slug] || null
     }));
-    const growthQueue = enrichGrowthQueueActions(buildGrowthQueue(productsWithProfitability));
+    const portfolioBySlug = Object.fromEntries(buildPortfolioAllocations(productsWithProfitability.map((product) => ({
+      ...product,
+      automationHealth: { failed: 0, deadLetter: 0 },
+      growth: { topChannelScore: 0 }
+    }))).map((item) => [item.slug, item]));
+    const productsWithPortfolio = productsWithProfitability.map((product) => ({
+      ...product,
+      portfolio: portfolioBySlug[product.slug] || null
+    }));
+    const growthQueue = enrichGrowthQueueActions(buildGrowthQueue(productsWithPortfolio));
     const productBySlug = Object.fromEntries(products.map((product) => [product.slug, product]));
     const customerOpsState = loadCustomerOpsState();
     const customerOpsQueue = enrichCustomerOpsActions(
       await enrichCustomerOpsRecipients(
-        attachLifecycleDrafts(buildLifecycleActions(products, { customerOpsState }))
+        attachLifecycleDrafts(buildLifecycleActions(productsWithPortfolio, { customerOpsState }))
       )
     ).map((action) => ({
       ...action,
+      portfolio: portfolioBySlug[action.slug] || null,
       outcome: buildCustomerOpsOutcome(action, action.task, productBySlug[action.slug])
     }));
-    const pricingIntelligence = enrichPricingActions(buildPricingIntelligence(productsWithProfitability));
+    const pricingIntelligence = enrichPricingActions(buildPricingIntelligence(productsWithPortfolio)).map((item) => ({
+      ...item,
+      portfolio: portfolioBySlug[item.slug] || null
+    }));
     const usageCosts = await loadProxyUsageCostsByProduct();
     const pricingBySlug = Object.fromEntries(pricingIntelligence.map((item) => [item.slug, item]));
-    const enrichedProducts = productsWithProfitability.map((product) => ({
+    const enrichedProducts = productsWithPortfolio.map((product) => ({
       ...product,
       pricingDraft: pricingBySlug[product.slug] ? pricingBySlug[product.slug].pricingDraft || null : null,
       pricingTask: pricingBySlug[product.slug] ? pricingBySlug[product.slug].task || null : null
@@ -1180,11 +1199,44 @@ router.get('/api/company-overview', async (req, res) => {
     const refreshedEvents = getRecentFactoryEvents(20);
     const recoveryHistory = buildRecoveryHistory(refreshedEvents);
     const acknowledgedIncidents = buildIncidentAcknowledgementSummary(recoveryRecommendations);
+    automationBySlug.customer_ops = Object.fromEntries(customerOpsQueue.map((item) => [item.slug, item.task || null]).filter(([slug]) => slug));
+    automationBySlug.growth = Object.fromEntries(growthQueue.map((item) => [item.slug, item.task || null]).filter(([slug]) => slug));
+    automationBySlug.pricing = Object.fromEntries(pricingIntelligence.map((item) => [item.slug, item.task || null]).filter(([slug]) => slug));
+    const portfolioAllocations = buildPortfolioAllocations(enrichedProducts.map((product) => {
+      const growthItem = growthQueue.find((item) => item.slug === product.slug) || null;
+      return {
+        ...product,
+        automationHealth: {
+          failed: Number(
+            (automationBySlug.customer_ops[product.slug] && automationBySlug.customer_ops[product.slug].status === 'failed' ? 1 : 0)
+            + (automationBySlug.growth[product.slug] && automationBySlug.growth[product.slug].status === 'failed' ? 1 : 0)
+            + (automationBySlug.pricing[product.slug] && automationBySlug.pricing[product.slug].status === 'failed' ? 1 : 0)
+          ),
+          deadLetter: Number(
+            (automationBySlug.customer_ops[product.slug] && automationBySlug.customer_ops[product.slug].status === 'dead_letter' ? 1 : 0)
+            + (automationBySlug.growth[product.slug] && automationBySlug.growth[product.slug].status === 'dead_letter' ? 1 : 0)
+            + (automationBySlug.pricing[product.slug] && automationBySlug.pricing[product.slug].status === 'dead_letter' ? 1 : 0)
+          )
+        },
+        growth: {
+          topChannelScore: growthItem && growthItem.topChannel ? growthItem.topChannel.score : 0
+        }
+      };
+    }));
+    const finalPortfolioBySlug = Object.fromEntries(portfolioAllocations.map((item) => [item.slug, item]));
+    const finalProducts = enrichedProducts.map((product) => ({
+      ...product,
+      portfolio: finalPortfolioBySlug[product.slug] || product.portfolio || null
+    }));
 
     res.json({
-      products: enrichedProducts,
+      products: finalProducts,
       totals,
-      iterationPriority: enrichedIterationPriority,
+      iterationPriority: enrichedIterationPriority.map((item) => ({
+        ...item,
+        portfolio: finalPortfolioBySlug[item.slug] || item.portfolio || null
+      })),
+      portfolioAllocations,
       growthQueue,
       growthExecution: loadGrowthExecutionConfig(),
       customerOpsQueue,

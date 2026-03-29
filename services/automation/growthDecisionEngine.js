@@ -2,6 +2,7 @@ const { loadChannelScores } = require('../pipeline/channelScoring');
 const { loadMessageBank } = require('../pipeline/messageBank');
 const { loadGrowthQueueState, } = require('./growthQueue');
 const { loadCustomerOpsState } = require('./customerOpsQueue');
+const { buildPortfolioDecision } = require('./portfolioAllocation');
 
 function round(value) {
   return Math.round((Number(value) || 0) * 10) / 10;
@@ -92,6 +93,7 @@ function buildGrowthAction(product, channelScores, messageBank, growthState = { 
   const uniqueViews = Number(product.monitor && product.monitor.uniquePageViews || 0);
   const visitToSignup = uniqueViews > 0 ? round((signups / uniqueViews) * 100) : 0;
   const profitability = product.profitability || null;
+  const portfolio = product.portfolio || buildPortfolioDecision(product);
   const latestOutcome = getLatestGrowthOutcome(growthState, product.slug);
   const latestPublicReply = getLatestPublicReplyOutcome(customerOpsState, product.slug);
   let switchedFrom = null;
@@ -150,6 +152,32 @@ function buildGrowthAction(product, channelScores, messageBank, growthState = { 
       : 'This product is contributing positively. Scale the best-performing acquisition path carefully.';
     reasons.push(`positive contribution margin (${profitability.margin}%)`);
     priority = Math.max(priority, 90);
+  }
+
+  if (portfolio && portfolio.action === 'kill') {
+    action = 'pause';
+    recommendation = 'This asset is marked for kill/stop-investing. Do not add more acquisition work unless portfolio strategy changes.';
+    reasons.push('portfolio allocation says kill');
+    priority = Math.max(priority, 95);
+  } else if (portfolio && portfolio.action === 'pause') {
+    action = 'pause';
+    recommendation = 'Portfolio allocation says pause. Hold new growth work until the asset is healthier or strategically reactivated.';
+    reasons.push('portfolio allocation says pause');
+    priority = Math.max(priority, 85);
+  } else if (portfolio && portfolio.action === 'rescue' && action === 'scale') {
+    switchedFrom = switchedFrom || action;
+    action = 'fix_funnel_first';
+    recommendation = 'Portfolio allocation says rescue. Fix monetization, retention, or ops instability before scaling more traffic.';
+    reasons.push('portfolio allocation says rescue');
+    priority = Math.max(priority, 88);
+  } else if (portfolio && portfolio.action === 'scale' && ['test', 'seed'].includes(action) && activationRate >= 30) {
+    switchedFrom = switchedFrom || action;
+    action = 'scale';
+    recommendation = topChannel
+      ? `Portfolio allocation says scale. Double down on ${topChannel.platform} while protecting contribution and retention.`
+      : 'Portfolio allocation says scale. Double down on the best-performing acquisition path.';
+    reasons.push('portfolio allocation says scale');
+    priority = Math.max(priority, 92);
   }
 
   if (repeatRate < 25 && action === 'scale') {
@@ -269,7 +297,8 @@ function buildGrowthAction(product, channelScores, messageBank, growthState = { 
       visitToSignup,
       profitabilityStatus: profitability ? profitability.status : 'pre_revenue',
       contributionMargin: profitability ? profitability.margin : 0,
-      contribution: profitability ? profitability.contribution : 0
+      contribution: profitability ? profitability.contribution : 0,
+      portfolioAction: portfolio ? portfolio.action : 'maintain'
     }
   };
 }

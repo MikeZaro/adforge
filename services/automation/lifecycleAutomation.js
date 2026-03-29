@@ -169,6 +169,8 @@ function buildLifecycleActions(products = [], options = {}) {
   const actions = [];
 
   for (const product of products) {
+    const portfolio = product.portfolio || null;
+    const portfolioAction = portfolio && portfolio.action ? portfolio.action : 'maintain';
     const usage = product.usage || {};
     const retention = product.retention || {};
     const support = product.supportRequests || {};
@@ -190,6 +192,60 @@ function buildLifecycleActions(products = [], options = {}) {
       communityComplaints: communityFlags.complaint || 0,
       communityFeatureRequests: communityFlags.feature_request || 0
     };
+
+    if (portfolioAction === 'kill') {
+      if ((support.unanswered || 0) >= 1) {
+        actions.push({
+          slug: product.slug,
+          date: product.date,
+          productName: product.name,
+          type: 'support_followup',
+          priority: 'critical',
+          audience: 'open_support_threads',
+          count: support.unanswered || 0,
+          baselineSnapshot,
+          title: 'Support users during asset wind-down',
+          reason: `Portfolio allocation says kill for ${product.name}, so lifecycle work should stay limited to support and trust-preserving responses.`,
+          recommendation: 'Do not run nurture or expansion plays here. Only protect active users and resolve open support issues cleanly.'
+        });
+      }
+      continue;
+    }
+
+    if (portfolioAction === 'pause') {
+      if ((support.unanswered || 0) >= 1) {
+        actions.push({
+          slug: product.slug,
+          date: product.date,
+          productName: product.name,
+          type: 'support_followup',
+          priority: 'high',
+          audience: 'open_support_threads',
+          count: support.unanswered || 0,
+          baselineSnapshot,
+          title: 'Keep paused asset support responsive',
+          reason: `Portfolio allocation says pause for ${product.name}, so lifecycle work should stay focused on direct support rather than new nurture or expansion.`,
+          recommendation: 'Hold lifecycle growth plays while paused. Keep support responsive and preserve trust.'
+        });
+      }
+      if ((communityFlags.question || 0) >= 3) {
+        actions.push({
+          slug: product.slug,
+          date: product.date,
+          productName: product.name,
+          type: 'community_question_followup',
+          priority: 'high',
+          audience: 'public_community_threads',
+          count: communityFlags.question || 0,
+          targetMetric: 'communityQuestions',
+          baselineSnapshot,
+          title: 'Clarify paused asset publicly',
+          reason: `Portfolio allocation says pause, but public questions are still showing up around ${product.name}.`,
+          recommendation: 'Answer repeated public questions, but avoid new reactivation or expansion campaigns while the asset is paused.'
+        });
+      }
+      continue;
+    }
 
     if ((usage.authPromptedUsers || 0) >= 5 && (usage.signedUp || 0) === 0) {
       actions.push({
@@ -381,9 +437,18 @@ function buildLifecycleActions(products = [], options = {}) {
   return actions.map((action) => {
     const product = products.find((item) => item.slug === action.slug);
     const adapted = adaptLifecycleAction(action, product, customerOpsState);
+    const portfolio = product && product.portfolio ? product.portfolio : null;
+    const rescueAdjusted = portfolio && portfolio.action === 'rescue' && ['expansion_prompt', 'pilot_followup'].includes(adapted.type)
+      ? {
+          ...adapted,
+          priority: 'high',
+          strategyNote: 'Portfolio allocation says rescue, so lifecycle work should favor retention and reactivation over expansion.',
+          recommendation: 'Favor retention, reactivation, or support recovery before broader expansion or pilot follow-up.'
+        }
+      : adapted;
     return {
-      ...adapted,
-      kpis: buildLifecycleActionKpis(adapted, product)
+      ...rescueAdjusted,
+      kpis: buildLifecycleActionKpis(rescueAdjusted, product)
     };
   }).sort((a, b) => {
     const diff = (priorityOrder[a.priority] ?? 9) - (priorityOrder[b.priority] ?? 9);

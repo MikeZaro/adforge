@@ -21,6 +21,7 @@ const { listSubscriptions, summarizeSubscriptionsByProduct } = require('../integ
 const { aggregateProductUsageBySlug } = require('../analytics/productUsageAnalytics');
 const { loadProxyUsageCostsByProduct } = require('../analytics/costIntelligence');
 const { loadCustomerOpsState } = require('../automation/customerOpsQueue');
+const { buildPortfolioDecision } = require('../automation/portfolioAllocation');
 const { loadProductBriefPricing, buildPricingRecommendation, buildPricingImpact } = require('../pricing/pricingIntelligence');
 
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
@@ -320,6 +321,17 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   const profitability = computeProfitabilitySignal(dayState, revenue, usageCost);
   const competitorSnapshot = loadCompetitorSnapshot(slug, date);
   const communitySnapshot = loadCommunitySnapshot(slug, date);
+  const portfolio = buildPortfolioDecision({
+    slug,
+    date,
+    name: dayState.topProduct || slug || date,
+    revenueSignal: revenue,
+    qualifiedLeads,
+    usage,
+    profitability,
+    automationHealth: { failed: 0, deadLetter: 0 },
+    growth: { topChannelScore: bestChannelScore }
+  });
   const complaintSignals = Number(communitySnapshot.byFlag.complaint || 0);
   const questionSignals = Number(communitySnapshot.byFlag.question || 0);
   const communityFeatureSignals = Number(communitySnapshot.byFlag.feature_request || 0);
@@ -351,6 +363,10 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
       : (featureSignals.completionGapFeature ? Math.min(10, Number(featureSignals.completionGapFeature.starts || 0)) : 0),
     featureMomentum: featureSignals.repeatDriver ? Math.min(8, Number(featureSignals.repeatDriver.completions || 0)) : 0
   };
+  if (portfolio.action === 'scale') breakdown.portfolio = 10;
+  else if (portfolio.action === 'rescue') breakdown.portfolio = 7;
+  else if (portfolio.action === 'pause') breakdown.portfolio = -6;
+  else if (portfolio.action === 'kill') breakdown.portfolio = -12;
   if (lifecycleOpsImpact) {
     breakdown.lifecycleOpsImpact = lifecycleOpsImpact.score;
   }
@@ -434,6 +450,7 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   if (profitability.status === 'contributing') reasons.push(`positive contribution margin (${profitability.margin}%)`);
   if (profitability.status === 'break_even') reasons.push('at break-even contribution');
   if (profitability.status === 'subsidized') reasons.push(`negative contribution margin (${profitability.margin}%)`);
+  if (portfolio && portfolio.action) reasons.push(`portfolio: ${portfolio.action.replace(/_/g, ' ')}`);
   if (activeCustomers > 0 || activeMrr > 0) reasons.push(`${activeCustomers} active paid customer(s), $${Math.round(activeMrr)} MRR`);
   if (paymentFailures > 0) reasons.push(`${paymentFailures} recent payment failure${paymentFailures === 1 ? '' : 's'}`);
   if (lastSubscriptionStatus === 'past_due' || lastSubscriptionStatus === 'unpaid') reasons.push(`billing lifecycle at ${lastSubscriptionStatus}`);
@@ -532,6 +549,20 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     recommendation = `Keep testing messaging on ${relatedChannels[0] ? relatedChannels[0].platform : 'the best channel'} while tightening onboarding.`;
   }
 
+  if (portfolio.action === 'kill') {
+    actionClass = 'support_clearance';
+    recommendation = 'Portfolio allocation says kill. Stop adding new growth or feature scope and focus only on safe support, cleanup, or wind-down work.';
+  } else if (portfolio.action === 'pause' && ['distribution_scaling', 'scale_paid_traction', 'onboarding_conversion', 'launch_readiness'].includes(actionClass)) {
+    actionClass = 'support_clearance';
+    recommendation = 'Portfolio allocation says pause. Hold new top-of-funnel or launch work until stronger business signal returns.';
+  } else if (portfolio.action === 'rescue' && ['distribution_scaling', 'scale_paid_traction'].includes(actionClass)) {
+    actionClass = 'pricing_recovery';
+    recommendation = 'Portfolio allocation says rescue. Prioritize monetization, retention, and operational repair before scaling again.';
+  } else if (portfolio.action === 'scale' && ['core_experience', 'onboarding_conversion', 'pricing_optimization'].includes(actionClass) && activeCustomers > 0 && bestChannelScore >= 10) {
+    actionClass = 'scale_paid_traction';
+    recommendation = `Portfolio allocation says scale. Protect conversion and retention, then compound the strongest acquisition path.`;
+  }
+
   if (lifecycleOpsImpact && lifecycleOpsImpact.improved && ['churn_rescue', 'reactivation_nudge', 'expansion_prompt'].includes(lifecycleOpsImpact.actionType || '')) {
     recommendation = `Customer ops is moving the right metric. Compound that gain while reinforcing the current ${actionClass.replace(/_/g, ' ')} strategy.`;
   } else if (lifecycleOpsImpact && !lifecycleOpsImpact.improved && !lifecycleOpsImpact.stalled && ['churn_rescue', 'reactivation_nudge', 'expansion_prompt'].includes(lifecycleOpsImpact.actionType || '')) {
@@ -609,6 +640,7 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     briefPricing,
     featureSignals,
     profitability,
+    portfolio,
     communitySnapshot,
     competitorSnapshot,
     usage,

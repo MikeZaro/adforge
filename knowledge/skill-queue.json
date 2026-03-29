@@ -35,7 +35,8 @@
       "priority": "high",
       "source": "proactive-discovery",
       "proposedAt": "2026-03-26T21:21:54.217Z",
-      "status": "proposed"
+      "status": "needs-review",
+      "reviewReason": "Type \"\" not in auto-approve list"
     },
     {
       "id": "sk-1774560401206",
@@ -46,7 +47,8 @@
       "priority": "high",
       "source": "proactive-discovery",
       "proposedAt": "2026-03-26T21:26:41.206Z",
-      "status": "proposed"
+      "status": "needs-review",
+      "reviewReason": "Type \"\" not in auto-approve list"
     },
     {
       "id": "sk-1774561062752",
@@ -57,7 +59,8 @@
       "priority": "high",
       "source": "proactive-discovery",
       "proposedAt": "2026-03-26T21:37:42.752Z",
-      "status": "proposed"
+      "status": "needs-review",
+      "reviewReason": "Type \"\" not in auto-approve list"
     },
     {
       "id": "sk-1774561145280",
@@ -68,7 +71,8 @@
       "priority": "high",
       "source": "proactive-discovery",
       "proposedAt": "2026-03-26T21:39:05.280Z",
-      "status": "proposed"
+      "status": "needs-review",
+      "reviewReason": "Type \"\" not in auto-approve list"
     },
     {
       "id": "sk-1774561474850",
@@ -79,7 +83,8 @@
       "priority": "high",
       "source": "proactive-discovery",
       "proposedAt": "2026-03-26T21:44:34.850Z",
-      "status": "proposed"
+      "status": "needs-review",
+      "reviewReason": "Type \"\" not in auto-approve list"
     },
     {
       "id": "sk-1774565075944",
@@ -90,7 +95,8 @@
       "priority": "medium",
       "source": "proactive-discovery",
       "proposedAt": "2026-03-26T22:44:35.944Z",
-      "status": "proposed"
+      "status": "needs-review",
+      "reviewReason": "Type \"\" not in auto-approve list"
     },
     {
       "id": "sk-1774568676053",
@@ -101,7 +107,8 @@
       "priority": "medium",
       "source": "proactive-discovery",
       "proposedAt": "2026-03-26T23:44:36.053Z",
-      "status": "proposed"
+      "status": "needs-review",
+      "reviewReason": "Type \"\" not in auto-approve list"
     },
     {
       "id": "sk-1774569756564",
@@ -112,7 +119,8 @@
       "priority": "medium",
       "source": "proactive-discovery",
       "proposedAt": "2026-03-27T00:02:36.564Z",
-      "status": "proposed"
+      "status": "needs-review",
+      "reviewReason": "Type \"\" not in auto-approve list"
     },
     {
       "id": "sk-1774572275913",
@@ -201,7 +209,8 @@
       "priority": "low",
       "source": "proactive-discovery",
       "proposedAt": "2026-03-27T15:44:31.786Z",
-      "status": "proposed"
+      "status": "needs-review",
+      "reviewReason": "Type \"\" not in auto-approve list"
     },
     {
       "id": "sk-1774626572994",
@@ -212,7 +221,8 @@
       "priority": "low",
       "source": "proactive-discovery",
       "proposedAt": "2026-03-27T15:49:32.995Z",
-      "status": "proposed"
+      "status": "needs-review",
+      "reviewReason": "Type \"\" not in auto-approve list"
     },
     {
       "id": "sk-1774626589029",
@@ -223,7 +233,8 @@
       "priority": "low",
       "source": "proactive-discovery",
       "proposedAt": "2026-03-27T15:49:49.029Z",
-      "status": "proposed"
+      "status": "needs-review",
+      "reviewReason": "Type \"\" not in auto-approve list"
     },
     {
       "id": "sk-1774626606121",
@@ -234,7 +245,8 @@
       "priority": "low",
       "source": "proactive-discovery",
       "proposedAt": "2026-03-27T15:50:06.121Z",
-      "status": "proposed"
+      "status": "needs-review",
+      "reviewReason": "Type \"\" not in auto-approve list"
     }
   ]
 }

@@ -1,22 +1,15 @@
 {
   "debugger": null,
   "coder": null,
-  "researcher": null,
-  "writer": {
-    "runId": "writer-2026-03-28",
+  "researcher": {
+    "runId": "market-research-2026-03-29",
     "status": "running",
-    "startTime": "2026-03-28T23:13:48.870Z",
-    "label": "writer-2026-03-28",
-    "task": "Pipeline: writer-2026-03-28",
+    "startTime": "2026-03-29T00:01:52.336Z",
+    "label": "market-research-2026-03-29",
+    "task": "Pipeline: market-research-2026-03-29",
     "context": null
   },
-  "marketing": {
-    "runId": "marketing-plan-2026-03-28",
-    "status": "running",
-    "startTime": "2026-03-28T23:31:49.127Z",
-    "label": "marketing-plan-2026-03-28",
-    "task": "Pipeline: marketing-plan-2026-03-28",
-    "context": null
-  },
+  "writer": null,
+  "marketing": null,
   "content": null
 }

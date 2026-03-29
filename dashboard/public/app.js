@@ -1556,6 +1556,7 @@ function renderCompanyPanel(el, data) {
   const growthExecution = data.growthExecution || {};
   const customerOpsQueue = data.customerOpsQueue || [];
   const pricingIntelligence = data.pricingIntelligence || [];
+  const portfolioAllocations = data.portfolioAllocations || [];
   const automationHealth = data.automationHealth || null;
   const deadLetterReview = data.deadLetterReview || [];
   const runtimeHealth = data.runtimeHealth || null;
@@ -1577,6 +1578,7 @@ function renderCompanyPanel(el, data) {
       <div class="card"><div class="card-header"><span class="card-title">Build Health</span></div>${renderCpBuildHealth(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Post-Launch Loop</span></div>${renderCpPostLaunch(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Iteration Priority</span></div>${renderCpIterationPriority(iterationPriority)}</div>
+      <div class="card"><div class="card-header"><span class="card-title">Portfolio Allocation</span></div>${renderCpPortfolioAllocations(portfolioAllocations)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Growth Queue</span></div>${renderCpGrowthQueue(growthQueue, growthExecution)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Customer Ops Queue</span></div>${renderCpCustomerOps(customerOpsQueue)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Pricing Intelligence</span></div>${renderCpPricing(pricingIntelligence)}</div>
@@ -1621,6 +1623,40 @@ function renderCpAutomationHealth(health, deadLetterReview, runtimeHealth, recov
       ${renderCpRecoveryHistory(recoveryHistory)}
       ${renderCpRuntimeHealth(runtimeHealth)}
       ${renderCpDeadLetterReview(deadLetterReview)}
+    </div>
+  `;
+}
+
+function renderCpPortfolioAllocations(items) {
+  if (!items || !items.length) {
+    return '<div style="padding:16px"><div class="cp-empty">No portfolio allocation decisions yet.</div></div>';
+  }
+
+  return `
+    <div class="cp-table-wrap">
+      <table class="cp-table">
+        <thead><tr><th>Product</th><th>Action</th><th>Priority</th><th>Signals</th><th>Strategy</th></tr></thead>
+        <tbody>${items.map((item) => `
+          <tr>
+            <td>${esc(item.name || item.slug || 'Unknown product')}</td>
+            <td><span class="cp-badge ${item.action === 'scale' ? 'complete' : (item.action === 'kill' ? 'failed' : 'pending')}">${esc(String(item.action || 'maintain').replace(/_/g, ' '))}</span></td>
+            <td>${esc(String(item.priority || 0))}</td>
+            <td>${renderCpThemeKpis([
+              { label: 'Contribution', value: `$${Number(item.metrics && item.metrics.contribution || 0).toFixed(1)}` },
+              { label: 'Margin', value: `${Number(item.metrics && item.metrics.margin || 0).toFixed(1)}%` },
+              { label: 'Active Paid', value: item.metrics && item.metrics.activePaid || 0 },
+              { label: 'Activation', value: `${Number(item.metrics && item.metrics.activationRate || 0).toFixed(1)}%` },
+              { label: 'Repeat', value: `${Number(item.metrics && item.metrics.repeatRate || 0).toFixed(1)}%` }
+            ])}</td>
+            <td>
+              <div class="cp-strategy-note">${esc(item.strategyNote || '')}</div>
+              <div class="cp-theme-history compact">
+                ${(item.reasons || []).map((reason) => `<span>${esc(reason)}</span>`).join('')}
+              </div>
+            </td>
+          </tr>
+        `).join('')}</tbody>
+      </table>
     </div>
   `;
 }
@@ -1965,6 +2001,7 @@ function renderCpGrowthRecommendation(item) {
   return `
     <div class="cp-recommendation">
       <strong class="cp-recommendation-lead">${esc(item.recommendation || '')}</strong>
+      ${renderCpPortfolioInfluence(item.portfolio || (item.metrics && item.metrics.portfolioAction ? { action: item.metrics.portfolioAction } : null))}
       <div class="cp-strategy-note">${esc((item.reasons || []).join(' | '))}</div>
       ${item.strategyNote ? `<div class="cp-strategy-note">${esc(item.strategyNote)}</div>` : ''}
       ${renderCpGrowthHistory(item.history)}
@@ -2240,7 +2277,7 @@ function renderCpCustomerOps(items) {
             <td><div class="cp-signals"><span>${esc(item.title)}</span><span>${item.count || 0} affected</span><span>${renderCpRecipientHint(item)}</span>${renderCpCustomerOpsDeliveryType(item)}</div></td>
             <td><span class="cp-badge waiting">${esc(String(item.audience || '').replace(/_/g, ' '))}</span></td>
             <td>${renderCpCustomerOpsStatus(item)}</td>
-            <td><div class="cp-strategy-note">${esc(item.reason)}</div>${item.strategyNote ? `<div class="cp-strategy-note">${esc(item.strategyNote)}</div>` : ''}${renderCpCustomerOpsSwitch(item)}${renderCpCustomerOpsHistory(item)}${renderCpThemeKpis(item.kpis)}${renderCpCustomerOpsOutcome(item)}</td>
+            <td><div class="cp-strategy-note">${esc(item.reason)}</div>${renderCpPortfolioInfluence(item.portfolio)}${item.strategyNote ? `<div class="cp-strategy-note">${esc(item.strategyNote)}</div>` : ''}${renderCpCustomerOpsSwitch(item)}${renderCpCustomerOpsHistory(item)}${renderCpThemeKpis(item.kpis)}${renderCpCustomerOpsOutcome(item)}</td>
             <td>${renderCpLifecycleDraft(item)}</td>
           </tr>
         `).join('')}</tbody>
@@ -2301,6 +2338,7 @@ function renderCpPricing(items) {
                 ${renderCpPricingStatus(item, actionPayload)}
               </td>
               <td>
+                ${renderCpPortfolioInfluence(item.portfolio)}
                 <div class="cp-signals">${(rec.reasons || []).slice(0, 3).map((reason) => `<span>${esc(reason)}</span>`).join('')}</div>
                 ${rec.strategyNote ? `<div class="cp-strategy-note">${esc(rec.strategyNote)}</div>` : ''}
                 ${renderCpThemeKpis(kpis)}
@@ -2314,6 +2352,16 @@ function renderCpPricing(items) {
       </table>
     </div>
   `;
+}
+
+function renderCpPortfolioInfluence(portfolio) {
+  if (!portfolio || !portfolio.action) return '';
+  const action = String(portfolio.action || 'maintain').replace(/_/g, ' ');
+  const cls = portfolio.action === 'scale'
+    ? 'complete'
+    : (portfolio.action === 'kill' ? 'failed' : 'pending');
+  const note = portfolio.strategyNote ? ` ${portfolio.strategyNote}` : '';
+  return `<div class="cp-strategy-note"><span class="cp-badge ${cls}">portfolio says ${esc(action)}</span>${note ? ` ${esc(note)}` : ''}</div>`;
 }
 
 function renderCpCostIntelligence(cost) {

@@ -72,6 +72,7 @@ function buildPricingRecommendation(product) {
   const billing = product.billing || {};
   const usage = product.usage || {};
   const lifecycle = product.lifecycle || {};
+  const portfolio = product.portfolio || null;
   const briefPricing = product.briefPricing || null;
   const currentPrice = Number(billing.monthlyPrice || 0);
   const qualifiedLeads = Number(product.qualifiedLeads || 0);
@@ -132,6 +133,30 @@ function buildPricingRecommendation(product) {
 
   if (currentPrice && paidUsers > 0 && activationRate < 25) {
     recommendation.reasons.push('Activation is still weak, so pricing changes should wait until onboarding improves.');
+  }
+
+  if (portfolio && portfolio.action === 'kill') {
+    recommendation.band = 'hold';
+    recommendation.mode = 'metadata_only';
+    recommendation.targetPrice = currentPrice || recommendation.targetPrice || null;
+    recommendation.reasons.push('Portfolio allocation says kill, so no further pricing effort should be invested here.');
+  } else if (portfolio && portfolio.action === 'pause') {
+    recommendation.band = 'hold';
+    recommendation.mode = 'metadata_only';
+    recommendation.targetPrice = currentPrice || recommendation.targetPrice || null;
+    recommendation.reasons.push('Portfolio allocation says pause, so pricing stays stable until the asset is reactivated.');
+  } else if (portfolio && portfolio.action === 'rescue' && currentPrice > 0 && recommendation.band === 'hold') {
+    recommendation.band = 'review_down';
+    recommendation.mode = 'internal_test';
+    recommendation.targetPrice = currentPrice;
+    recommendation.reasons.push('Portfolio allocation says rescue, so pricing should be reviewed for conversion or packaging friction.');
+    recommendation.confidence = recommendation.confidence === 'low' ? 'medium' : recommendation.confidence;
+  } else if (portfolio && portfolio.action === 'scale' && recommendation.band === 'hold' && activeCustomers >= 3 && paidRate >= 10) {
+    recommendation.band = 'test_raise';
+    recommendation.mode = 'internal_test';
+    recommendation.targetPrice = recommendation.targetPrice || currentPrice || null;
+    recommendation.reasons.push('Portfolio allocation says scale, so a contained pricing upside test is reasonable if conversion stays healthy.');
+    recommendation.confidence = recommendation.confidence === 'low' ? 'medium' : recommendation.confidence;
   }
 
   if (!recommendation.reasons.length) {
