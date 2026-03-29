@@ -116,6 +116,32 @@
       "outputTokens": 2700,
       "costUsd": 0.0135,
       "estimated": true
+    },
+    {
+      "id": "1774743949286-z0nzio",
+      "at": "2026-03-29T00:25:49.286Z",
+      "label": "market-research-2026-03-29",
+      "model": "claude-sonnet-4-6",
+      "agentType": "researcher",
+      "thinking": "medium",
+      "timeoutSeconds": 1200,
+      "inputTokens": 2867,
+      "outputTokens": 4800,
+      "costUsd": 0.0806,
+      "estimated": true
+    },
+    {
+      "id": "1774745389659-x373od",
+      "at": "2026-03-29T00:49:49.659Z",
+      "label": "market-research-2026-03-29",
+      "model": "claude-sonnet-4-6",
+      "agentType": "researcher",
+      "thinking": "medium",
+      "timeoutSeconds": 1200,
+      "inputTokens": 2867,
+      "outputTokens": 4800,
+      "costUsd": 0.0806,
+      "estimated": true
     }
   ],
   "externalRequests": []
