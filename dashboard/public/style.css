@@ -257,11 +257,65 @@ body {
 .la-done-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
 
 .la-name { font-weight: 600; font-size: 0.82em; color: var(--text); }
+.la-run-badge {
+  font-size: 0.58em;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 6px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .la-elapsed { font-size: 0.65em; color: var(--muted); font-family: 'SF Mono', monospace; }
 
 .la-task-label {
   padding: 4px 16px 6px; font-size: 0.7em; color: var(--muted);
 }
+
+.la-meta {
+  padding: 0 16px 8px;
+  font-size: 0.68em;
+  color: var(--muted);
+}
+
+.la-link {
+  color: var(--blue);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.la-link:hover { text-decoration: underline; }
+.la-recon.completed { color: var(--green); font-weight: 600; }
+.la-recon.failed { color: var(--red); font-weight: 600; }
+.la-recon.stalled { color: var(--yellow); font-weight: 600; }
+.la-recon.running { color: var(--blue); font-weight: 600; }
+.la-recon.pending { color: var(--muted); font-weight: 600; }
+.la-recon-detail { color: var(--text2); }
+.la-artifact.ok { color: var(--green); font-weight: 600; }
+.la-artifact.pending { color: var(--yellow); font-weight: 600; }
+.la-artifact-path { color: var(--text2); font-family: 'SF Mono', monospace; }
+
+.la-actions {
+  display: flex;
+  gap: 8px;
+  padding: 0 16px 8px;
+}
+
+.la-btn {
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.04);
+  color: var(--text2);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 0.68em;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.la-btn:hover { background: rgba(255,255,255,0.08); color: var(--text); }
+.la-btn.danger { color: var(--red); border-color: rgba(255,68,102,0.25); }
 
 .la-body {
   padding: 8px 16px 12px; max-height: 350px; overflow-y: auto;

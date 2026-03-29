@@ -3,134 +3,11 @@
  * Provides spec parsing, response quality checks, UX validation, and security tests.
  */
 
-const fs = require('fs');
-const path = require('path');
+const { parseSpecScenarios } = require('../shared/specAcceptance');
 
 // ---------------------------------------------------------------------------
 // Spec Scenario Parser
 // ---------------------------------------------------------------------------
-
-/**
- * Parse ## Test Scenarios section from a spec markdown file.
- * Returns array of { name, steps: [{ type, method, route, body, assertions }] }
- */
-function parseSpecScenarios(specPath) {
-  if (!specPath || !fs.existsSync(specPath)) return [];
-
-  const content = fs.readFileSync(specPath, 'utf8');
-  const scenarioSection = content.match(/## Test Scenarios\n([\s\S]*?)(?=\n## [^#]|$)/);
-  if (!scenarioSection) return [];
-
-  const scenarios = [];
-  const featureBlocks = scenarioSection[1].split(/### Feature:\s*/);
-
-  for (const block of featureBlocks) {
-    if (!block.trim()) continue;
-
-    const nameMatch = block.match(/^(.+?)(?:\n|$)/);
-    if (!nameMatch) continue;
-
-    const name = nameMatch[1].trim();
-    const steps = [];
-    const assertions = [];
-
-    // Parse Setup lines
-    const setupMatches = block.matchAll(/- \*\*Setup:\*\*\s*(.*)/gi);
-    for (const m of setupMatches) {
-      const step = parseStepLine(m[1].trim());
-      if (step) steps.push({ type: 'setup', ...step });
-    }
-
-    // Parse Action line
-    const actionMatch = block.match(/- \*\*Action:\*\*\s*(.*)/i);
-    if (actionMatch) {
-      const step = parseStepLine(actionMatch[1].trim());
-      if (step) steps.push({ type: 'action', ...step });
-    }
-
-    // Parse Assert lines
-    const assertMatches = block.matchAll(/- \*\*Assert:\*\*\s*(.*)/gi);
-    for (const m of assertMatches) {
-      assertions.push(parseAssertion(m[1].trim()));
-    }
-
-    if (steps.length > 0) {
-      scenarios.push({ name, steps, assertions });
-    }
-  }
-
-  return scenarios;
-}
-
-/**
- * Parse a step line like: POST /api/upload with body { "text": "sample" }
- */
-function parseStepLine(line) {
-  // Match: METHOD /route with body { ... } OR METHOD /route with body {...}
-  const match = line.match(/(GET|POST|PUT|DELETE|PATCH)\s+(\/\S+)(?:\s+with\s+body\s+(.+))?/i);
-  if (!match) {
-    // Try: "None" or "No setup required"
-    if (/none|no setup/i.test(line)) return null;
-    return null;
-  }
-
-  let body = null;
-  if (match[3]) {
-    try {
-      body = JSON.parse(match[3].trim());
-    } catch (e) {
-      // Try extracting JSON from the line
-      const jsonMatch = match[3].match(/(\{[\s\S]*\})/);
-      if (jsonMatch) {
-        try { body = JSON.parse(jsonMatch[1]); } catch (e2) { body = null; }
-      }
-    }
-  }
-
-  return { method: match[1].toUpperCase(), route: match[2], body };
-}
-
-/**
- * Parse an assertion like: Response contains "password" AND response.data length > 100
- */
-function parseAssertion(line) {
-  const assertions = [];
-  const parts = line.split(/\s+AND\s+/i);
-
-  for (const part of parts) {
-    const trimmed = part.trim();
-
-    // "Response contains X"
-    const containsMatch = trimmed.match(/(?:response\s+)?contains\s+["']([^"']+)["']/i);
-    if (containsMatch) {
-      assertions.push({ type: 'contains', value: containsMatch[1] });
-      continue;
-    }
-
-    // "Response does NOT contain X"
-    const notContainsMatch = trimmed.match(/(?:response\s+)?(?:does\s+)?NOT\s+contain[s]?\s+["']([^"']+)["']/i);
-    if (notContainsMatch) {
-      assertions.push({ type: 'not_contains', value: notContainsMatch[1] });
-      continue;
-    }
-
-    // "length > N" or "response.data length > N"
-    const lengthMatch = trimmed.match(/length\s*>\s*(\d+)/i);
-    if (lengthMatch) {
-      assertions.push({ type: 'min_length', value: parseInt(lengthMatch[1]) });
-      continue;
-    }
-
-    // "status 200"
-    const statusMatch = trimmed.match(/status\s+(\d+)/i);
-    if (statusMatch) {
-      assertions.push({ type: 'status', value: parseInt(statusMatch[1]) });
-      continue;
-    }
-  }
-
-  return assertions.length === 1 ? assertions[0] : { type: 'compound', checks: assertions };
-}
 
 // ---------------------------------------------------------------------------
 // Response Quality Checks
@@ -289,6 +166,90 @@ function checkFrontendErrorHandling(jsSource) {
   return issues;
 }
 
+function evaluateUxStateCoverage(html, jsSource, uxStates = []) {
+  const text = `${html || ''}\n${jsSource || ''}`.toLowerCase();
+  const findings = [];
+
+  for (const state of uxStates) {
+    const normalized = String(state || '').toLowerCase();
+    if (!normalized) continue;
+
+    if (normalized.includes('loading state')) {
+      const ok = /loading|spinner|busy|processing/.test(text);
+      findings.push({ state, covered: ok, detail: ok ? 'loading cues detected' : 'no loading/spinner cues found' });
+      continue;
+    }
+
+    if (normalized.includes('empty state')) {
+      const ok = /empty|no .*yet|no saved|no results|nothing yet/.test(text);
+      findings.push({ state, covered: ok, detail: ok ? 'empty-state copy detected' : 'no explicit empty-state copy found' });
+      continue;
+    }
+
+    if (normalized.includes('error state')) {
+      const ok = /error|retry|try again|role=["']alert["']|class=["'][^"']*error/.test(text);
+      findings.push({ state, covered: ok, detail: ok ? 'error handling cues detected' : 'no explicit error-state copy or element found' });
+      continue;
+    }
+
+    if (normalized.includes('success') || normalized.includes('result state')) {
+      const ok = /result|success|complete|summary|output/.test(text);
+      findings.push({ state, covered: ok, detail: ok ? 'success/result cues detected' : 'no explicit success/result cues found' });
+      continue;
+    }
+
+    if (normalized.includes('default') || normalized.includes('ready state')) {
+      const ok = /form|submit|input|start|generate|create|upload/.test(text);
+      findings.push({ state, covered: ok, detail: ok ? 'default ready-state cues detected' : 'no obvious ready-state cues found' });
+      continue;
+    }
+
+    if (normalized.includes('settings')) {
+      const ok = /settings|preferences|configuration|config/.test(text);
+      findings.push({ state, covered: ok, detail: ok ? 'settings cues detected' : 'no settings/config cues found' });
+      continue;
+    }
+  }
+
+  return findings;
+}
+
+function evaluateAuthBillingCoverage(html, jsSource, expectations = []) {
+  const text = `${html || ''}\n${jsSource || ''}`.toLowerCase();
+  const findings = [];
+
+  for (const expectation of expectations) {
+    const normalized = String(expectation || '').toLowerCase();
+    if (!normalized) continue;
+
+    if (normalized.includes('guest experience')) {
+      const ok = /guest|sign up|log in|create account/.test(text);
+      findings.push({ expectation, covered: ok, detail: ok ? 'guest/auth entry cues detected' : 'no guest/signup/login cues found' });
+      continue;
+    }
+
+    if (normalized.includes('signed-in experience')) {
+      const ok = /signed in|account|usage|billing status|billing-status-pill|manage billing|subscription|free plan|paid plan/.test(text);
+      findings.push({ expectation, covered: ok, detail: ok ? 'signed-in/account cues detected' : 'no signed-in/account cues found' });
+      continue;
+    }
+
+    if (normalized.includes('requires login') || normalized.includes('requires auth') || normalized.includes('auth prompt')) {
+      const ok = /showmodal|auth_required_prompted|please sign up or log in|session expired/.test(text);
+      findings.push({ expectation, covered: ok, detail: ok ? 'auth-gate behavior detected' : 'no explicit auth-gate behavior found' });
+      continue;
+    }
+
+    if (normalized.includes('payment') || normalized.includes('plan limit') || normalized.includes('usage limit') || normalized.includes('upgrade')) {
+      const ok = /402|upgrade|billing_required_prompted|payment prompt|free calls exhausted|manage billing|reactivate/.test(text);
+      findings.push({ expectation, covered: ok, detail: ok ? 'billing/upgrade cues detected' : 'no explicit billing or upgrade behavior found' });
+      continue;
+    }
+  }
+
+  return findings;
+}
+
 // ---------------------------------------------------------------------------
 // Exports
 // ---------------------------------------------------------------------------
@@ -302,6 +263,8 @@ module.exports = {
   checkHtmlSemantics,
   extractInternalLinks,
   checkFrontendErrorHandling,
+  evaluateUxStateCoverage,
+  evaluateAuthBillingCoverage,
   XSS_PAYLOAD,
   SQL_PAYLOAD
 };

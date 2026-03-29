@@ -7,6 +7,7 @@ const execPromise = util.promisify(exec);
 
 const { BASE_DIR } = require('../../shared/config');
 const { walkDir } = require('../../shared/fsUtils');
+const { parseSpecContract } = require('../../shared/specAcceptance');
 const { createSubscriptionProduct } = require('../integrations/stripeService');
 const { appendPricingHistory } = require('../pricing/pricingIntelligence');
 
@@ -122,6 +123,98 @@ function applyScaffoldPlaceholders(buildDir, replacements) {
 function safeWriteJson(filePath, data) {
   ensureDir(path.dirname(filePath));
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+}
+
+function buildDeployVerificationArtifact({ today, slug, productName, liveUrl, specPath }) {
+  const contract = parseSpecContract(specPath);
+  const pages = (contract.pages || []).slice(0, 5);
+  const endpoints = (contract.endpoints || []).slice(0, 8);
+  const uxStates = (contract.uxStates || []).slice(0, 6);
+  const authBilling = (contract.authBillingExpectations || []).slice(0, 6);
+  const successCriteria = (contract.successCriteria || []).slice(0, 8);
+
+  const lines = [
+    `# Deploy Verification: ${productName || slug}`,
+    '',
+    '## Live URL',
+    liveUrl || 'pending',
+    '',
+    '## Core Workflow Checks',
+    ...(pages.length
+      ? pages.map((page) => `- Visit ${page === '/' ? liveUrl : `${liveUrl}${page}`} and confirm the expected UI renders without a blank/error state`)
+      : ['- Visit the main product page and confirm the primary workflow is usable']),
+    ...(endpoints.length
+      ? endpoints.map((endpoint) => `- Verify ${endpoint.method} ${endpoint.route} behaves correctly in the deployed environment`)
+      : []),
+    '',
+    '## Auth Checks',
+    ...(authBilling.length
+      ? authBilling.map((item) => `- ${item}`)
+      : ['- Verify guest and signed-in states behave correctly in the live product']),
+    '',
+    '## Billing Checks',
+    ...(authBilling.filter((item) => /billing|checkout|upgrade|plan|payment/i.test(item)).length
+      ? authBilling.filter((item) => /billing|checkout|upgrade|plan|payment/i.test(item)).map((item) => `- ${item}`)
+      : ['- Verify checkout/upgrade entry points work and paid limits are explained clearly']),
+    '',
+    '## UX State Checks',
+    ...(uxStates.length
+      ? uxStates.map((state) => `- Confirm live support for: ${state}`)
+      : ['- Confirm loading, empty, error, and success states are visible in the deployed app']),
+    '',
+    '## Analytics Checks',
+    '- Trigger a core action and confirm analytics events are emitted in the deployed product',
+    '- Verify auth and billing interactions still track expected events after deploy',
+    '',
+    '## Spec Success Criteria',
+    ...(successCriteria.length ? successCriteria.map((item) => `- ${item}`) : ['- Verify the deployed product still satisfies the MVP success criteria']),
+    ''
+  ];
+
+  const outputPath = path.join(BASE_DIR, 'builds', `${today}-${slug}`, 'DEPLOY-VERIFY.md');
+  fs.writeFileSync(outputPath, lines.join('\n'), 'utf8');
+  return {
+    file: `builds/${today}-${slug}/DEPLOY-VERIFY.md`,
+    preview: lines.slice(0, 14).join('\n')
+  };
+}
+
+function buildDeployVerificationResultArtifact({ today, slug, productName, status, notes, checks, liveUrl }) {
+  const normalizedStatus = status === 'passed' ? 'passed' : 'failed';
+  const completedAt = new Date().toISOString();
+  const safeChecks = Array.isArray(checks) ? checks.filter(Boolean) : [];
+  const result = {
+    productName: productName || slug,
+    liveUrl: liveUrl || null,
+    status: normalizedStatus,
+    completedAt,
+    checks: safeChecks,
+    notes: String(notes || '').trim()
+  };
+
+  const outputPath = path.join(BASE_DIR, 'builds', `${today}-${slug}`, 'DEPLOY-VERIFY-RESULT.json');
+  safeWriteJson(outputPath, result);
+  return {
+    file: `builds/${today}-${slug}/DEPLOY-VERIFY-RESULT.json`,
+    ...result
+  };
+}
+
+function buildDeployVerificationRunArtifact({ today, slug, productName, liveUrl, checks, evidence, summary }) {
+  const run = {
+    productName: productName || slug,
+    liveUrl: liveUrl || null,
+    ranAt: new Date().toISOString(),
+    checks: Array.isArray(checks) ? checks.filter(Boolean) : [],
+    evidence: Array.isArray(evidence) ? evidence.filter(Boolean) : [],
+    summary: String(summary || '').trim()
+  };
+  const outputPath = path.join(BASE_DIR, 'builds', `${today}-${slug}`, 'DEPLOY-VERIFY-RUN.json');
+  safeWriteJson(outputPath, run);
+  return {
+    file: `builds/${today}-${slug}/DEPLOY-VERIFY-RUN.json`,
+    ...run
+  };
 }
 
 function persistBillingMeta(today, slug, dayState, billingMeta) {
@@ -324,6 +417,9 @@ async function runCommand(cmd, options = {}) {
 module.exports = {
   applyScaffoldPlaceholders,
   buildAnalyticsPlaceholderMap,
+  buildDeployVerificationResultArtifact,
+  buildDeployVerificationRunArtifact,
+  buildDeployVerificationArtifact,
   parseSpecAnalyticsHints,
   ensureBillingForProduct,
   ensureDir,

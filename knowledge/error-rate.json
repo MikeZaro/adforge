@@ -3,116 +3,6 @@
     {
       "source": "console",
       "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
-      "timestamp": "2026-03-27T16:51:18.064Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineService",
-      "timestamp": "2026-03-27T16:51:28.153Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
-      "timestamp": "2026-03-27T16:54:18.094Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineService",
-      "timestamp": "2026-03-27T16:54:28.142Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
-      "timestamp": "2026-03-27T16:57:18.129Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineService",
-      "timestamp": "2026-03-27T16:57:28.285Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
-      "timestamp": "2026-03-27T17:00:18.135Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineService",
-      "timestamp": "2026-03-27T17:00:28.229Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
-      "timestamp": "2026-03-27T17:03:18.081Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineService",
-      "timestamp": "2026-03-27T17:03:28.143Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
-      "timestamp": "2026-03-27T17:06:18.269Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineService",
-      "timestamp": "2026-03-27T17:06:28.296Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
-      "timestamp": "2026-03-27T17:09:18.359Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineService",
-      "timestamp": "2026-03-27T17:09:28.430Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
-      "timestamp": "2026-03-27T17:12:18.360Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineService",
-      "timestamp": "2026-03-27T17:12:28.407Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
-      "timestamp": "2026-03-27T17:15:18.398Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineService",
-      "timestamp": "2026-03-27T17:15:28.467Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
-      "timestamp": "2026-03-27T17:18:18.296Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineService",
-      "timestamp": "2026-03-27T17:18:28.345Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
-      "timestamp": "2026-03-27T17:21:18.304Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter stat-tweet-2 failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineService",
-      "timestamp": "2026-03-27T17:21:28.345Z"
-    },
-    {
-      "source": "console",
-      "message": "[social] Twitter launch-thread failed: Cannot find module 'twitter-api-v2'\nRequire stack:\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\social.js\n- C:\\Users\\zarom\\adforge\\services\\pipeline\\pipelineServic",
       "timestamp": "2026-03-27T17:24:18.451Z"
     },
     {
@@ -4999,6 +4889,116 @@
       "source": "console",
       "message": "[email-reply] IMAP error: read ECONNRESET",
       "timestamp": "2026-03-29T00:50:51.068Z"
+    },
+    {
+      "source": "console",
+      "message": "[pipeline] research FAILED after 2 retries on 2026-03-29",
+      "timestamp": "2026-03-29T02:51:51.674Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: getaddrinfo ENOTFOUND imap.gmail.com",
+      "timestamp": "2026-03-29T02:51:53.771Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T03:01:53.644Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T03:11:53.739Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T03:16:53.637Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T03:31:54.450Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T03:36:56.418Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T03:41:56.607Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T03:46:56.604Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T03:51:54.368Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T03:56:54.540Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T04:01:54.635Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T04:06:54.217Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T04:16:54.383Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T04:21:54.504Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T04:26:54.643Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T04:31:54.060Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T04:36:54.485Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T04:41:54.923Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T04:46:54.459Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T04:51:54.891Z"
+    },
+    {
+      "source": "console",
+      "message": "[email-reply] IMAP error: read ECONNRESET",
+      "timestamp": "2026-03-29T04:56:54.601Z"
     }
   ],
   "baseline": null

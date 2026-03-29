@@ -7,6 +7,9 @@ function buildPortfolioDecision(product = {}) {
   const usage = product.usage || {};
   const automationHealth = product.automationHealth || {};
   const growth = product.growth || {};
+  const deployVerification = product.deployVerification || null;
+  const deployVerificationResult = product.deployVerificationResult || null;
+  const deployVerificationRun = product.deployVerificationRun || null;
 
   const activePaid = Number(product.revenueSignal && product.revenueSignal.count || 0);
   const mrr = Number(product.revenueSignal && product.revenueSignal.mrr || 0);
@@ -21,13 +24,42 @@ function buildPortfolioDecision(product = {}) {
   const deadLetterAutomation = Number(automationHealth.deadLetter || 0);
   const opsBurden = failedAutomation + (deadLetterAutomation * 2);
   const topChannelScore = Number(growth.topChannelScore || 0);
+  const deployVerificationFailed = !!(deployVerificationResult && deployVerificationResult.status === 'failed');
+  const deployVerificationWeak = !deployVerificationFailed && !!(
+    deployVerificationRun &&
+    Array.isArray(deployVerificationRun.evidence) &&
+    deployVerificationRun.evidence.some((item) =>
+      /failed:|html evidence was weak|spec keyword hits:\s*0\/|spec keyword hits:\s*1\//i.test(String(item || ''))
+    )
+  );
 
   let action = 'maintain';
   let priority = 50;
   let strategyNote = 'Keep this asset stable while gathering more signal.';
   const reasons = [];
 
-  if (profitabilityStatus === 'contributing' && margin >= 20 && repeatRate >= 30 && activationRate >= 30) {
+  if (deployVerificationFailed && activePaid > 0) {
+    action = 'rescue';
+    priority = 94;
+    strategyNote = 'Live deploy verification failed on a revenue-bearing asset. Rescue shipped product quality before scaling or monetization changes.';
+    reasons.push('failed live deploy verification');
+    reasons.push(`${activePaid} active paid users`);
+  } else if (deployVerificationFailed) {
+    action = 'pause';
+    priority = 86;
+    strategyNote = 'Live deploy verification failed. Pause scaling and repair the shipped product before spending more attention on growth.';
+    reasons.push('failed live deploy verification');
+  } else if (deployVerificationWeak && profitabilityStatus === 'contributing') {
+    action = 'maintain';
+    priority = 72;
+    strategyNote = 'Revenue exists, but live verification still looks weak. Hold scaling until the shipped experience is more trustworthy.';
+    reasons.push('weak live deploy verification');
+  } else if (deployVerificationWeak) {
+    action = 'rescue';
+    priority = 76;
+    strategyNote = 'Live verification found weak shipped behavior. Rescue product quality before treating this as a clean maintain/scale asset.';
+    reasons.push('weak live deploy verification');
+  } else if (profitabilityStatus === 'contributing' && margin >= 20 && repeatRate >= 30 && activationRate >= 30) {
     action = 'scale';
     priority = 92;
     strategyNote = 'This asset is contributing with healthy retention and can absorb more growth safely.';
@@ -90,7 +122,9 @@ function buildPortfolioDecision(product = {}) {
       repeatRate: round(repeatRate),
       paidRate: round(paidRate),
       opsBurden,
-      topChannelScore: round(topChannelScore)
+      topChannelScore: round(topChannelScore),
+      deployVerificationFailed,
+      deployVerificationWeak
     }
   };
 }

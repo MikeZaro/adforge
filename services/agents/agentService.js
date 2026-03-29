@@ -64,6 +64,8 @@ async function spawnAgent(label, model, timeout, taskPrompt, agentType, thinking
   });
 
   const runId = label;
+  const pipelineMatch = String(label || '').match(/^(?:market-research|marketing-plan|landing|content|writer|tech-research|coder|fixer|reviewer|improver|iterate-fix)-(\d{4}-\d{2}-\d{2}(?:-\d+)?)$/);
+  const pipelineDate = pipelineMatch ? pipelineMatch[1] : null;
 
   if (agentType) {
     updateAgentStatus(agentType, {
@@ -72,7 +74,8 @@ async function spawnAgent(label, model, timeout, taskPrompt, agentType, thinking
       startTime: new Date().toISOString(),
       label,
       task: `Pipeline: ${label}`,
-      context: null
+      context: null,
+      date: pipelineDate
     });
   }
 

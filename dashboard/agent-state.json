@@ -1,15 +1,38 @@
 {
   "debugger": null,
-  "coder": null,
-  "researcher": {
-    "runId": "market-research-2026-03-29",
+  "coder": {
+    "runId": "coder-a",
     "status": "running",
-    "startTime": "2026-03-29T00:49:49.651Z",
-    "label": "market-research-2026-03-29",
-    "task": "Pipeline: market-research-2026-03-29",
-    "context": null
+    "label": "coder-2026-03-28-a",
+    "startTime": "2026-03-28T10:00:00.000Z",
+    "type": "coder"
   },
+  "researcher": null,
   "writer": null,
   "marketing": null,
-  "content": null
+  "content": null,
+  "runsByType": {
+    "debugger": [],
+    "coder": [
+      {
+        "runId": "coder-b",
+        "status": "completed",
+        "label": "coder-2026-03-28-b",
+        "startTime": "2026-03-28T10:05:00.000Z",
+        "type": "coder",
+        "endTime": "2026-03-28T10:20:00.000Z"
+      },
+      {
+        "runId": "coder-a",
+        "status": "running",
+        "label": "coder-2026-03-28-a",
+        "startTime": "2026-03-28T10:00:00.000Z",
+        "type": "coder"
+      }
+    ],
+    "researcher": [],
+    "writer": [],
+    "marketing": [],
+    "content": []
+  }
 }

@@ -12,7 +12,7 @@ const { validateDashboardSecurityConfig, reportSecurityConfig } = require('../sh
 const { initEmail } = require('../services/integrations/emailService');
 const { initSheets } = require('../services/integrations/sheetsService');
 const { initStripe } = require('../services/integrations/stripeService');
-const { loadAgentState, activeAgents, executeOpenClaw, updateAgentStatus } = require('../services/agents/agentState');
+const { loadAgentState, activeAgents, executeOpenClaw, updateAgentStatus, getAllAgentRuns } = require('../services/agents/agentState');
 const { spawnAgent } = require('../services/agents/agentService');
 const { checkPipeline, runSelfImprovement } = require('../services/pipeline/pipelineService');
 const { recordError } = require('../services/selfmod/errorTracker');
@@ -59,7 +59,7 @@ const socialRoutes = require('./routes/social');
 
 // Init routes that need service dependencies
 const services = {
-  activeAgents, executeOpenClaw, updateAgentStatus, spawnAgent,
+  activeAgents, executeOpenClaw, updateAgentStatus, spawnAgent, getAllAgentRuns,
   sendConfirmationEmail: require('../services/integrations/emailService').sendConfirmationEmail,
   appendToSheet: require('../services/integrations/sheetsService').appendToSheet,
   runSelfImprovement, checkPipeline,

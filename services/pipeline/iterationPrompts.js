@@ -45,6 +45,7 @@ DO NOT read image files or binary files. DO NOT run shell commands.
 - Is error handling robust? (bad input, empty states, loading states)
 - Are there missing features from the spec that users need?
 - Would a real user find this easy and intuitive?
+- Is the current structure itself the problem? (too many steps, duplicated logic, confusing flow, patch-on-patch behavior)
 - Are there UX issues? (confusing flow, missing labels, no feedback on actions)
 - Is the code clean? (duplicated logic, unused code, inconsistent patterns)
 - What do the analytics say? (high bounce? low scroll depth? form drop-off?)
@@ -74,7 +75,7 @@ If the product is solid, user feedback is addressed, and no data-driven improvem
 ## No Improvements Needed
 Product meets quality standards. All signals reviewed.
 
-Prioritize: bugs > user feedback > analytics-driven UX > trend-inspired features > copy optimization.
+Prioritize: bugs > user feedback > analytics-driven UX > structural redesign when the current architecture is fighting the product > trend-inspired features > copy optimization.
 If post-launch blockers exist, prioritize fixes that reduce support load, resolve bugs, improve conversion.
 Go.`;
 }
@@ -112,11 +113,72 @@ ${fileList}
 8. Prefer fixes that reduce support burden, fix production-visible bugs, or improve conversion on high-traction channels.
 9. Use the recommended action in the business context as the tiebreaker when multiple fixes are valid.
 10. If the business context provides an iteration theme, prioritize fixes that match that theme before unrelated feature work.
+11. If the iteration theme is architecture redesign, prefer simplifying the core workflow, removing duplicated paths, and making the product easier to reason about over adding new surface area.
 
 Go.`;
 }
 
+function buildRedesignTask({
+  today,
+  slug,
+  productName,
+  reviewContent,
+  postLaunchContext,
+  fileList
+}) {
+  return `You are the Architecture Redesign Agent. Produce a concrete structural redesign plan for ${productName}.
+
+## FULL REVIEW REPORT:
+${reviewContent}
+
+${postLaunchContext}
+
+## SOURCE FILES (read these before planning):
+${fileList}
+
+## GOAL:
+The current product likely needs structural simplification, not just another patch. Identify the smallest redesign that will:
+- simplify the core workflow
+- reduce duplicated or competing logic
+- make the product easier to maintain and iterate
+- reduce user confusion and support burden
+
+DO NOT run shell commands. Only read files and write the plan.
+
+## OUTPUT:
+Write to: builds/${today}-${slug}/REDESIGN-PLAN.md
+
+Format:
+# Redesign Plan: ${productName}
+
+## Structural Problems
+- problem 1
+- problem 2
+
+## Target Architecture
+- what the new structure should look like
+
+## Proposed Changes
+1. {high-impact structural change}
+2. {next change}
+3. {next change}
+
+## File Plan
+- builds/${today}-${slug}/path/to/file: what changes and why
+
+## Guardrails
+- what must not break
+- what should stay the same for users
+
+## First Implementation Slice
+- the minimum safe slice to implement now
+
+Be concrete and codebase-specific. Favor simplification over expansion.
+Go.`;
+}
+
 module.exports = {
+  buildRedesignTask,
   buildImproveTask,
   buildReviewTask
 };

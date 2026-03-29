@@ -1,0 +1,380 @@
+[
+  {
+    "id": "fb_1774756307916_bo08zc",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "pageview",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.916Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307920_u9nlo7",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_view",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.920Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307924_6vqw2w",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_view",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.924Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307926_m3szch",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_dwell",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.926Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307928_xag1ni",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_view",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.928Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307930_pibpw9",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "scroll_depth",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.930Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307932_c7wsn4",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_dwell",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.932Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307934_whgqfy",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_view",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.934Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307935_mskf28",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "scroll_depth",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.935Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307937_52ffqj",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_dwell",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.937Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307938_x5u5jv",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_dwell",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.938Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307940_qyzmes",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_view",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.940Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307944_e8unos",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "scroll_depth",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.944Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307946_pbbbdo",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_dwell",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.946Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307948_raidz8",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_view",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.948Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307949_cb4td8",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_dwell",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.949Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307950_756x2q",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_dwell",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.950Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774756307951_90q032",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_dwell",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-29T03:51:47.951Z",
+      "processed": false,
+      "priority": null
+    }
+  }
+]

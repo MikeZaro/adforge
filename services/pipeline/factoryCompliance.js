@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { parseSpecContract } = require('../../shared/specAcceptance');
 
 function readFileSafe(filePath) {
   try {
@@ -11,40 +12,6 @@ function readFileSafe(filePath) {
 
 function includesAll(content, patterns) {
   return patterns.every(pattern => content.includes(pattern));
-}
-
-function parseSpecContract(specPath) {
-  const contract = { endpoints: [], uiKeywords: [] };
-  const content = readFileSafe(specPath);
-  if (!content) return contract;
-
-  const routeRegex = /\b(GET|POST|PUT|DELETE|PATCH)\s+(\/[^\s,`|)}\]]+)/gi;
-  let match;
-  while ((match = routeRegex.exec(content)) !== null) {
-    const method = match[1].toUpperCase();
-    const route = match[2].replace(/`/g, '');
-    if (!route.includes(':') && !route.includes('{')) {
-      contract.endpoints.push({ method, route });
-    }
-  }
-
-  const keywordSources = [
-    ...Array.from(content.matchAll(/\*\*What:\*\*\s*(.+)/g)).map(m => m[1]),
-    ...Array.from(content.matchAll(/- \*\*Purpose:\*\*\s*(.+)/g)).map(m => m[1]),
-    ...Array.from(content.matchAll(/Click "([^"]+)"/g)).map(m => m[1]),
-    ...Array.from(content.matchAll(/shows? "([^"]+)"/gi)).map(m => m[1])
-  ];
-
-  contract.uiKeywords = keywordSources
-    .join(' ')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, ' ')
-    .split(/\s+/)
-    .filter(word => word.length >= 5)
-    .filter((word, index, arr) => arr.indexOf(word) === index)
-    .slice(0, 20);
-
-  return contract;
 }
 
 function parseSourceRoutes(buildDir) {

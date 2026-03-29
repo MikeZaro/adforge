@@ -4,7 +4,7 @@ const path = require('path');
 const { requireDashboardAdmin } = require('../middleware/adminAuth');
 const { BASE_DIR } = require('../../shared/config');
 const { WORKER_STATUS_FILE } = require('../../shared/paths');
-const { loadPipelineState } = require('../../services/pipeline/pipelineState');
+const { loadPipelineState, savePipelineState, getPipelineDayState } = require('../../services/pipeline/pipelineState');
 const { listSubscriptions, summarizeSubscriptionsByProduct } = require('../../services/integrations/stripeService');
 const { normalizeWaitlistData, summarizeWaitlist } = require('../../services/integrations/waitlistService');
 const { getFeedbackSummary } = require('../../services/feedback/feedbackStore');
@@ -26,11 +26,14 @@ const { buildPortfolioAllocations } = require('../../services/automation/portfol
 const { normalizeScope, loadIncidentAcks, acknowledgeIncident, clearIncidentAcknowledgement } = require('../../services/observability/incidentAcks');
 const { buildPricingIntelligence } = require('../../services/pricing/pricingIntelligence');
 const { loadProxyUsageCostsByProduct, buildCostIntelligence } = require('../../services/analytics/costIntelligence');
+const { buildDeployVerificationResultArtifact, buildDeployVerificationRunArtifact } = require('../../services/pipeline/stepHandlerUtils');
+const { parseSpecContract } = require('../../shared/specAcceptance');
 
 const router = express.Router();
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
 const SUPPORT_DIR = path.join(BASE_DIR, 'dashboard', 'support');
 const PROXY_DB_PATH = path.join(BASE_DIR, 'services', 'proxy', 'data', 'proxy.db');
+const TASKS_DIR = path.join(BASE_DIR, 'dashboard', 'tasks');
 
 let revenueCache = { fetchedAt: 0, data: { count: 0, mrr: 0 } };
 
@@ -133,6 +136,396 @@ function loadWaitlist(slug) {
   }
 }
 
+function loadRedesignPlan(date, slug) {
+  if (!date || !slug) return null;
+  try {
+    const file = path.join(BASE_DIR, 'builds', `${date}-${slug}`, 'REDESIGN-PLAN.md');
+    if (!fs.existsSync(file)) return null;
+    const content = fs.readFileSync(file, 'utf8');
+    const previewMatch = content.match(/## First Implementation Slice\s+([\s\S]*?)(?:\n## |\s*$)/);
+    return {
+      file: `builds/${date}-${slug}/REDESIGN-PLAN.md`,
+      preview: previewMatch ? previewMatch[1].trim().replace(/\s+/g, ' ').slice(0, 220) : content.replace(/\s+/g, ' ').slice(0, 220),
+      content
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function loadDeployVerification(date, slug) {
+  if (!date || !slug) return null;
+  try {
+    const file = path.join(BASE_DIR, 'builds', `${date}-${slug}`, 'DEPLOY-VERIFY.md');
+    if (!fs.existsSync(file)) return null;
+    const content = fs.readFileSync(file, 'utf8');
+    const preview = content
+      .split('\n')
+      .filter((line) => line.startsWith('- '))
+      .slice(0, 6)
+      .join(' ');
+    return {
+      file: `builds/${date}-${slug}/DEPLOY-VERIFY.md`,
+      preview: preview.slice(0, 260),
+      content
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function loadDeployVerificationResult(date, slug) {
+  if (!date || !slug) return null;
+  try {
+    const file = path.join(BASE_DIR, 'builds', `${date}-${slug}`, 'DEPLOY-VERIFY-RESULT.json');
+    if (!fs.existsSync(file)) return null;
+    const result = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const checks = Array.isArray(result.checks) ? result.checks.filter(Boolean) : [];
+    return {
+      file: `builds/${date}-${slug}/DEPLOY-VERIFY-RESULT.json`,
+      status: result.status || 'failed',
+      completedAt: result.completedAt || null,
+      notes: result.notes || '',
+      checks,
+      preview: `${result.status === 'passed' ? 'passed' : 'failed'}${checks.length ? ` • ${checks.slice(0, 3).join(', ')}` : ''}`.slice(0, 260),
+      content: result
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function loadDeployVerificationRun(date, slug) {
+  if (!date || !slug) return null;
+  try {
+    const file = path.join(BASE_DIR, 'builds', `${date}-${slug}`, 'DEPLOY-VERIFY-RUN.json');
+    if (!fs.existsSync(file)) return null;
+    const run = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const checks = Array.isArray(run.checks) ? run.checks.filter(Boolean) : [];
+    const evidence = Array.isArray(run.evidence) ? run.evidence.filter(Boolean) : [];
+    return {
+      file: `builds/${date}-${slug}/DEPLOY-VERIFY-RUN.json`,
+      ranAt: run.ranAt || null,
+      checks,
+      evidence,
+      summary: run.summary || '',
+      preview: `${checks.length} automated checks attempted${evidence.length ? ` • ${evidence[0]}` : ''}`.slice(0, 260),
+      content: run
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function loadDeployVerificationHistory(dayState = {}) {
+  const deploy = dayState.deploy || {};
+  const history = Array.isArray(deploy.verificationHistory) ? deploy.verificationHistory.slice(-5) : [];
+  const failedRuns = history.filter((entry) => entry.type === 'run' && entry.outcome === 'weak').length;
+  const failedResults = history.filter((entry) => entry.type === 'result' && entry.outcome === 'failed').length;
+  const latest = history[history.length - 1] || null;
+  let recommendedAction = 'run_verification';
+  if (failedResults >= 2 || failedRuns >= 2) {
+    recommendedAction = 'inspect_product';
+  } else if (latest && latest.type === 'result' && latest.outcome === 'failed') {
+    recommendedAction = 'inspect_product';
+  }
+  return {
+    history,
+    strategyNote: deploy.verificationStrategyNote || buildDeployVerificationStrategy(dayState),
+    recommendedAction
+  };
+}
+
+function loadDeployDiagnostics(date, slug, dayState = {}) {
+  if (!date || !slug) return null;
+  try {
+    const buildDir = path.join(BASE_DIR, 'builds', `${date}-${slug}`);
+    const reportFile = path.join(buildDir, 'DEPLOY-REPORT.md');
+    const metaFile = path.join(buildDir, 'DEPLOY-META.json');
+    const reportContent = fs.existsSync(reportFile) ? fs.readFileSync(reportFile, 'utf8') : '';
+    const reportPreview = reportContent
+      .split('\n')
+      .filter((line) => line.trim() && !line.startsWith('#'))
+      .slice(0, 6)
+      .join(' ')
+      .slice(0, 260);
+    let meta = null;
+    try {
+      if (fs.existsSync(metaFile)) meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+    } catch (e) {}
+    const complianceFindings = dayState.debug && dayState.debug.factoryCompliance && Array.isArray(dayState.debug.factoryCompliance.findings)
+      ? dayState.debug.factoryCompliance.findings.slice(0, 5).map((finding) => finding.message)
+      : [];
+    return {
+      reportFile: fs.existsSync(reportFile) ? `builds/${date}-${slug}/DEPLOY-REPORT.md` : null,
+      reportPreview,
+      metaFile: fs.existsSync(metaFile) ? `builds/${date}-${slug}/DEPLOY-META.json` : null,
+      liveUrl: (meta && meta.liveUrl) || (dayState.deploy && dayState.deploy.liveUrl) || null,
+      githubRepo: meta && meta.githubRepo ? meta.githubRepo : null,
+      renderServiceId: (meta && meta.renderServiceId) || (dayState.deploy && dayState.deploy.renderServiceId) || null,
+      statusText: meta && meta.statusText ? meta.statusText : null,
+      notes: Array.isArray(meta && meta.notes) ? meta.notes.slice(0, 4) : [],
+      complianceFindings
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function loadDeployAgentLogs(date, slug) {
+  if (!date || !slug || !fs.existsSync(TASKS_DIR)) return [];
+  const prefixes = [
+    `coder-${date}`,
+    `debugger-${date}`,
+    `fixer-${date}`,
+    `reviewer-${date}`,
+    `improver-${date}`
+  ];
+  try {
+    return fs.readdirSync(TASKS_DIR)
+      .filter((name) => name.endsWith('.log'))
+      .filter((name) => prefixes.some((prefix) => name.startsWith(prefix)))
+      .map((name) => {
+        const full = path.join(TASKS_DIR, name);
+        const content = fs.readFileSync(full, 'utf8');
+        const lines = content.split('\n').filter(Boolean);
+        return {
+          file: `dashboard/tasks/${name}`,
+          label: name.replace(/\.log$/, ''),
+          preview: lines.slice(-8).join('\n').slice(0, 500)
+        };
+      })
+      .sort((a, b) => b.label.localeCompare(a.label))
+      .slice(0, 4);
+  } catch (e) {
+    return [];
+  }
+}
+
+function buildDeployVerificationStrategy(dayState = {}) {
+  const deploy = dayState.deploy || {};
+  const history = Array.isArray(deploy.verificationHistory) ? deploy.verificationHistory.slice(-5) : [];
+  const latest = history[history.length - 1] || null;
+  if (!latest) {
+    return 'No deploy verification history yet. Start with a lightweight live probe before trusting this asset to scale.';
+  }
+  const failedRuns = history.filter((entry) => entry.type === 'run' && entry.outcome === 'weak').length;
+  const failedResults = history.filter((entry) => entry.type === 'result' && entry.outcome === 'failed').length;
+  if (failedResults >= 2 || failedRuns >= 2) {
+    return 'Recent deploy verification keeps failing or staying weak. Inspect deploy/runtime/auth wiring before rerunning the same probe.';
+  }
+  if (latest.type === 'result' && latest.outcome === 'failed') {
+    return 'The last deploy verification failed. Fix shipped-product issues before another scale or monetization push.';
+  }
+  if (latest.type === 'run' && latest.outcome === 'weak') {
+    return 'The last automated deploy verification looked weak. Probe again only after inspecting the deployed experience and key routes.';
+  }
+  if (latest.type === 'result' && latest.outcome === 'passed') {
+    return 'The last deploy verification passed. Keep this as a confidence check before heavier scaling decisions.';
+  }
+  return 'Deploy verification is active. Keep using the live probe to validate shipped-product confidence.';
+}
+
+function appendDeployVerificationHistory(dayState, entry) {
+  if (!dayState.deploy) dayState.deploy = { status: 'pending' };
+  if (!Array.isArray(dayState.deploy.verificationHistory)) dayState.deploy.verificationHistory = [];
+  const history = dayState.deploy.verificationHistory;
+  history.push({
+    at: new Date().toISOString(),
+    ...entry
+  });
+  if (history.length > 10) {
+    dayState.deploy.verificationHistory = history.slice(-10);
+  }
+  dayState.deploy.verificationStrategyNote = buildDeployVerificationStrategy(dayState);
+}
+
+function buildDeployRecoveryPlan(dayState = {}, date, slug) {
+  const activePaid = Number(dayState.billing && dayState.billing.activeSubscriptions || 0);
+  const actionClass = activePaid > 0 ? 'revenue_protection' : 'bug_fixing';
+  const recommendation = activePaid > 0
+    ? 'Live deploy verification failed on a paying product. Review the shipped experience and protect revenue before more growth or pricing work.'
+    : 'Live deploy verification failed after launch. Review the shipped product and fix the deployed experience before scaling further.';
+  const strategyNote = 'Queued from deploy diagnostics after repeated weak or failed live verification.';
+  return {
+    date,
+    slug,
+    actionClass,
+    recommendation,
+    strategyNote
+  };
+}
+
+async function executeLiveVerificationProbe(liveUrl, options = {}) {
+  if (!liveUrl) {
+    return {
+      attempted: false,
+      checks: [],
+      evidence: [],
+      summary: 'No live URL available for verification probe.'
+    };
+  }
+
+  const fetchImpl = options.fetchImpl || global.fetch;
+  const expectedKeywords = Array.isArray(options.expectedKeywords) ? options.expectedKeywords.filter(Boolean) : [];
+  const expectedAuthBillingRoutes = Array.isArray(options.expectedAuthBillingRoutes) ? options.expectedAuthBillingRoutes.filter(Boolean) : [];
+  const expectedGetRoutes = Array.isArray(options.expectedGetRoutes) ? options.expectedGetRoutes.filter(Boolean) : [];
+  if (typeof fetchImpl !== 'function') {
+    return {
+      attempted: false,
+      checks: ['live URL reachability'],
+      evidence: ['runtime fetch unavailable for live probe'],
+      summary: 'Live verification probe skipped because fetch is unavailable in this runtime.'
+    };
+  }
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutMs = options.timeoutMs || 5000;
+  const timeout = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const response = await fetchImpl(liveUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller ? controller.signal : undefined
+    });
+    const contentType = response.headers && typeof response.headers.get === 'function'
+      ? String(response.headers.get('content-type') || '')
+      : '';
+    const body = typeof response.text === 'function' ? await response.text() : '';
+    const looksHtml = /text\/html|application\/xhtml\+xml/i.test(contentType) || /<html|<!doctype html/i.test(body);
+    const lowerBody = body.toLowerCase();
+    const keywordHits = expectedKeywords.filter((keyword) => lowerBody.includes(String(keyword).toLowerCase()));
+    const discoveredRoutes = discoverAuthBillingRoutesFromHtml(body, liveUrl, expectedAuthBillingRoutes);
+    const routeProbe = await probeAuthBillingRoutes(discoveredRoutes, liveUrl, fetchImpl, timeoutMs);
+    const getRouteProbe = await probeReadOnlyGetRoutes(expectedGetRoutes, liveUrl, fetchImpl, timeoutMs);
+    const evidence = [
+      `live probe status: ${response.status}`,
+      `live probe content-type: ${contentType || 'unknown'}`
+    ];
+    if (looksHtml) evidence.push('live probe returned HTML');
+    if (expectedKeywords.length) {
+      evidence.push(`spec keyword hits: ${keywordHits.length}/${expectedKeywords.length}`);
+      if (keywordHits.length) {
+        evidence.push(`matched keywords: ${keywordHits.slice(0, 4).join(', ')}`);
+      }
+    }
+    evidence.push(...routeProbe.evidence);
+    evidence.push(...getRouteProbe.evidence);
+    return {
+      attempted: true,
+      checks: ['live URL reachability', 'html response']
+        .concat(expectedKeywords.length ? ['spec ui keyword match'] : [])
+        .concat(routeProbe.checks)
+        .concat(getRouteProbe.checks),
+      evidence,
+      summary: looksHtml
+        ? (expectedKeywords.length
+          ? `Live verification probe reached the deployed URL, confirmed an HTML response, matched ${keywordHits.length} spec-derived UI keywords, checked ${routeProbe.probedCount} auth/billing routes, and probed ${getRouteProbe.probedCount} spec GET routes.`
+          : `Live verification probe reached the deployed URL, confirmed an HTML response, checked ${routeProbe.probedCount} auth/billing routes, and probed ${getRouteProbe.probedCount} spec GET routes.`)
+        : 'Live verification probe reached the deployed URL, but HTML evidence was weak.'
+    };
+  } catch (error) {
+    return {
+      attempted: true,
+      checks: ['live URL reachability'],
+      evidence: [`live probe failed: ${error.message}`],
+      summary: 'Live verification probe could not confirm the deployed URL.'
+    };
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
+function discoverAuthBillingRoutesFromHtml(html, liveUrl, expectedRoutes = []) {
+  const base = new URL(liveUrl);
+  const candidates = new Set(expectedRoutes);
+  const hrefRegex = /href="([^"]+)"/gi;
+  const srcRegex = /src="([^"]+)"/gi;
+  const fetchRegex = /fetch\(\s*['"`]([^'"`]+)['"`]/gi;
+  const text = String(html || '');
+  const collect = (regex) => {
+    let match;
+    while ((match = regex.exec(text)) !== null) {
+      const value = String(match[1] || '').trim();
+      if (/auth|login|signup|register|billing|checkout|upgrade|pricing|subscribe/i.test(value)) {
+        try {
+          const url = new URL(value, base);
+          if (url.origin === base.origin) candidates.add(url.pathname);
+        } catch (_) {}
+      }
+    }
+  };
+  collect(hrefRegex);
+  collect(srcRegex);
+  collect(fetchRegex);
+
+  [
+    '/billing/config',
+    '/billing/checkout',
+    '/api/waitlist/count'
+  ].forEach((route) => candidates.add(route));
+
+  return Array.from(candidates).filter(Boolean).slice(0, 6);
+}
+
+async function probeAuthBillingRoutes(routes, liveUrl, fetchImpl, timeoutMs) {
+  const evidence = [];
+  const checks = [];
+  let probedCount = 0;
+  const base = new URL(liveUrl);
+  for (const route of routes) {
+    try {
+      const target = new URL(route, base).toString();
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeout = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+      const response = await fetchImpl(target, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller ? controller.signal : undefined
+      });
+      if (timeout) clearTimeout(timeout);
+      probedCount += 1;
+      evidence.push(`route probe ${route}: ${response.status}`);
+    } catch (error) {
+      probedCount += 1;
+      evidence.push(`route probe ${route} failed: ${error.message}`);
+    }
+  }
+  if (probedCount > 0) {
+    checks.push('auth/billing route reachability');
+  }
+  return { checks, evidence, probedCount };
+}
+
+async function probeReadOnlyGetRoutes(routes, liveUrl, fetchImpl, timeoutMs) {
+  const evidence = [];
+  const checks = [];
+  let probedCount = 0;
+  const base = new URL(liveUrl);
+  for (const route of routes) {
+    try {
+      const target = new URL(route, base).toString();
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeout = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+      const response = await fetchImpl(target, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller ? controller.signal : undefined
+      });
+      if (timeout) clearTimeout(timeout);
+      probedCount += 1;
+      evidence.push(`spec GET probe ${route}: ${response.status}`);
+    } catch (error) {
+      probedCount += 1;
+      evidence.push(`spec GET probe ${route} failed: ${error.message}`);
+    }
+  }
+  if (probedCount > 0) {
+    checks.push('spec get route reachability');
+  }
+  return { checks, evidence, probedCount };
+}
+
 function countBySource(entries) {
   const counts = { organic: 0, social: 0, referral: 0, direct: 0, email: 0, paid: 0, unknown: 0 };
   for (const entry of entries) {
@@ -148,6 +541,8 @@ function getCurrentStep(day) {
   if (day.deploy && day.deploy.status === 'complete') return 'Deployed';
   if (day.monitor && day.monitor.status === 'needs_review') return 'Needs Review';
   if (day.monitor && day.monitor.status === 'gate_passed' && (!day.spec || day.spec.status === 'pending')) return 'Ready for Build';
+  const blockedStep = STEPS.find((step) => day[step] && day[step].runIssue);
+  if (blockedStep) return `${blockedStep} blocked`;
 
   for (const step of STEPS) {
     const status = day[step] && day[step].status;
@@ -177,12 +572,28 @@ function buildStatus(day) {
   const build = day.build && day.build.status;
   const debug = day.debug && day.debug.status;
   const iterate = day.iterate && day.iterate.status;
+  const buildRunIssue = day.build && day.build.runIssue;
+  const debugRunIssue = day.debug && day.debug.runIssue;
 
   if (build === 'running' || debug === 'running' || ['reviewing', 'improving', 'testing', 'redeploying'].includes(iterate)) return 'building';
+  if (buildRunIssue || debugRunIssue) return 'blocked';
   if (build === 'complete' && debug === 'complete') return 'healthy';
   if (build === 'failed' || debug === 'failed') return 'failed';
   if (day.monitor && ['waiting', 'needs_review', 'gate_passed'].includes(day.monitor.status) && (!day.build || day.build.status === 'pending')) return 'queued';
   return 'idle';
+}
+
+function summarizePipelineRunIssue(day) {
+  if (!day) return null;
+  for (const step of STEPS) {
+    if (day[step] && day[step].runIssue) {
+      return {
+        step,
+        ...day[step].runIssue
+      };
+    }
+  }
+  return null;
 }
 
 function deployStatus(day) {
@@ -280,6 +691,11 @@ function buildThemeKpis(actionClass, day, revenueSignal, lifecycle, supportReque
       { label: 'Feature Pressure', value: featureCount },
       { label: 'Qualified Leads', value: qualifiedLeads },
       { label: 'Active Paid', value: activeCustomers }
+    ],
+    architecture_redesign: [
+      { label: 'Bug Pressure', value: bugCount },
+      { label: 'Support Backlog', value: unansweredSupport },
+      { label: 'Activation Rate', value: `${activationRate}%` }
     ],
     finish_launch: [
       { label: 'Qualified Leads', value: qualifiedLeads },
@@ -384,6 +800,7 @@ function summarizeAutomationHealth(customerOpsQueue, growthQueue, pricingIntelli
     processing: 0,
     failed: 0,
     deadLetter: 0,
+    runIssues: 0,
     byLane: {
       customer_ops: { failed: 0, deadLetter: 0 },
       growth: { failed: 0, deadLetter: 0 },
@@ -406,6 +823,69 @@ function summarizeAutomationHealth(customerOpsQueue, growthQueue, pricingIntelli
   });
 
   return summary;
+}
+
+function buildAgentRunIssueReview(recentEvents = []) {
+  const retryEvents = (recentEvents || [])
+    .filter((event) => event.type === 'ops.recovery_action.pipeline_step_retry')
+    .map((event) => ({
+      date: event.payload && event.payload.date ? event.payload.date : null,
+      step: event.payload && event.payload.step ? event.payload.step : null,
+      at: new Date(event.at || 0).getTime()
+    }))
+    .filter((item) => item.date && item.step && item.at);
+
+  const issues = (recentEvents || [])
+    .filter((event) => String(event.type || '').startsWith('ops.agent_run_issue.'))
+    .map((event) => {
+      const payload = event.payload || {};
+      const issueAt = new Date(event.at || 0).getTime();
+      const retriesForStep = retryEvents.filter((retry) =>
+        retry.date === payload.date &&
+        retry.step === payload.step &&
+        retry.at >= issueAt
+      );
+      const resolvedForStep = (recentEvents || [])
+        .filter((candidate) =>
+          candidate.type === 'ops.agent_run_issue_resolved' &&
+          candidate.payload &&
+          candidate.payload.date === payload.date &&
+          candidate.payload.step === payload.step &&
+          new Date(candidate.at || 0).getTime() >= issueAt
+        )
+        .sort((a, b) => new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime())[0] || null;
+      return {
+        type: String(event.type || '').replace(/^ops\.agent_run_issue\./, ''),
+        runId: payload.runId || '',
+        agentType: payload.type || '',
+        label: payload.label || '',
+        date: payload.date || null,
+        step: payload.step || null,
+        detail: payload.detail || '',
+        artifactPath: payload.artifactPath || null,
+        at: event.at || null,
+        recovery: {
+          retryCount: retriesForStep.length,
+          lastRetryAt: retriesForStep.length ? new Date(Math.max(...retriesForStep.map((item) => item.at))).toISOString() : null,
+          resolvedAfterRetry: !!resolvedForStep
+        }
+      };
+    });
+
+  const resolvedByRun = new Map(
+    (recentEvents || [])
+      .filter((event) => event.type === 'ops.agent_run_issue_resolved')
+      .map((event) => [event.payload && event.payload.runId ? event.payload.runId : '', new Date(event.at || 0).getTime()])
+  );
+
+  return issues
+    .filter((item) => {
+      const issueAt = new Date(item.at || 0).getTime();
+      const resolvedAt = resolvedByRun.get(item.runId) || 0;
+      return !!item.runId && (!resolvedAt || resolvedAt < issueAt);
+    })
+    .sort((a, b) => new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime())
+    .slice(0, 10);
 }
 
 function buildDeadLetterReview(customerOpsQueue, growthQueue, pricingIntelligence) {
@@ -514,7 +994,7 @@ function getRecoveryConditionStats(scope, recentEvents = []) {
   };
 }
 
-function buildRecoveryRecommendations(runtimeHealth, automationHealth, recentEvents = [], ackState = {}) {
+function buildRecoveryRecommendations(runtimeHealth, automationHealth, recentEvents = [], ackState = {}, agentRunIssueReview = []) {
   const recommendations = [];
   const worker = runtimeHealth && runtimeHealth.worker ? runtimeHealth.worker : null;
   const lanes = runtimeHealth && Array.isArray(runtimeHealth.lanes) ? runtimeHealth.lanes : [];
@@ -619,6 +1099,101 @@ function buildRecoveryRecommendations(runtimeHealth, automationHealth, recentEve
         type: 'review_dead_letter',
         label: 'Review Dead Letter'
       }
+    });
+  }
+
+  if (automationHealth && automationHealth.runIssues > 0) {
+    const stats = getRecoveryConditionStats('agent_run', recentEvents);
+    const escalated = stats.unresolvedMinutes >= 30 || stats.count >= 3 || automationHealth.runIssues >= 3;
+    const leadIssue = Array.isArray(agentRunIssueReview) && agentRunIssueReview.length ? agentRunIssueReview[0] : null;
+    const scopeKey = normalizeScope('agent_run');
+    const ack = ackState[scopeKey] || null;
+    const acked = !!(ack && ack.acknowledgedAt && stats.firstAt && new Date(ack.acknowledgedAt).getTime() >= new Date(stats.firstAt).getTime());
+    const buildAgentRunRecoveryAction = (issue) => {
+      if (!issue || !issue.date || !issue.step) {
+        return {
+          type: 'review_agent_runs',
+          label: 'Review Run Issues'
+        };
+      }
+      const retryCount = Number(issue.recovery && issue.recovery.retryCount || 0);
+      const stuckAfterRetry = retryCount >= 2 && !(issue.recovery && issue.recovery.resolvedAfterRetry);
+      if (issue.step === 'spec') {
+        if (stuckAfterRetry) {
+          return {
+            type: 'open_product',
+            date: issue.date,
+            label: 'Inspect Spec'
+          };
+        }
+        return {
+          type: 'retry_pipeline_step',
+          date: issue.date,
+          step: issue.step,
+          label: 'Retry Spec'
+        };
+      }
+      if (issue.step === 'build') {
+        if (issue.type === 'failed' && !stuckAfterRetry) {
+          return {
+            type: 'retry_pipeline_step',
+            date: issue.date,
+            step: issue.step,
+            label: 'Retry Build'
+          };
+        }
+        return {
+          type: 'open_product',
+          date: issue.date,
+          label: 'Inspect Build'
+        };
+      }
+      if (issue.step === 'debug') {
+        if (issue.type === 'failed' || stuckAfterRetry) {
+          return {
+            type: 'open_product',
+            date: issue.date,
+            label: 'Review Debug'
+          };
+        }
+        return {
+          type: 'retry_pipeline_step',
+          date: issue.date,
+          step: issue.step,
+          label: 'Retry Debug'
+        };
+      }
+      return {
+        type: 'retry_pipeline_step',
+        date: issue.date,
+        step: issue.step,
+        label: `Retry ${String(issue.step).replace(/([A-Z])/g, ' $1').trim()}`
+      };
+    };
+
+    recommendations.push({
+      level: escalated ? 'critical' : 'warning',
+      scope: 'agent_run',
+      scopeKey,
+      incident: escalated,
+      acknowledged: acked,
+      acknowledgedAt: acked ? ack.acknowledgedAt : null,
+      acknowledgementOwner: acked ? (ack.owner || '') : '',
+      acknowledgementNote: acked ? (ack.note || '') : '',
+      lastAttempt: null,
+      recoveryEffectiveness: null,
+      strategyNote: buildIncidentStrategyNote(scopeKey, recentEvents),
+      history: buildIncidentHistory(scopeKey, recentEvents),
+      ageMinutes: stats.unresolvedMinutes,
+      message: escalated
+        ? `${automationHealth.runIssues} agent run(s) exited without a healthy artifact outcome and now need incident-level review.`
+        : `${automationHealth.runIssues} agent run(s) exited with failed or stalled artifact reconciliation and need review.`,
+      strategyNote: leadIssue && leadIssue.recovery && leadIssue.recovery.retryCount
+        ? (leadIssue.recovery.resolvedAfterRetry
+          ? `This step has recovered after retry before, so another targeted retry is still reasonable.`
+          : `This step has already been retried ${leadIssue.recovery.retryCount} time(s) without recovery, so the factory is biasing toward inspection sooner.`)
+        : buildIncidentStrategyNote(scopeKey, recentEvents),
+      action: buildAgentRunRecoveryAction(leadIssue)
     });
   }
 
@@ -1016,6 +1591,7 @@ router.get('/api/company-overview', async (req, res) => {
             unanswered: supportRequests.filter(entry => entry.status !== 'answered').length
           },
           currentStep: getCurrentStep(day),
+          pipelineRunIssue: summarizePipelineRunIssue(day),
           progress,
           progressTotal: STEPS.length,
           status: day.skipped ? 'skipped' : (day.deploy && day.deploy.status === 'complete' ? 'deployed' : (day.monitor && day.monitor.status) || 'pending'),
@@ -1030,11 +1606,18 @@ router.get('/api/company-overview', async (req, res) => {
           repliesOrClicks: day.monitor && day.monitor.repliesOrClicks || 0,
           sourceCounts,
           liveUrl: day.deploy && day.deploy.liveUrl || null,
+          deployDiagnostics: loadDeployDiagnostics(date, slug, day),
+          deployAgentLogs: loadDeployAgentLogs(date, slug),
+          deployVerification: loadDeployVerification(date, slug),
+          deployVerificationRun: loadDeployVerificationRun(date, slug),
+          deployVerificationResult: loadDeployVerificationResult(date, slug),
+          deployVerificationMemory: loadDeployVerificationHistory(day),
           approved: !!day.approved,
           approvedForDeploy: !!day.approvedForDeploy,
           steps: STEPS.map(step => ({
             key: step,
-            status: day[step] && day[step].status || 'pending'
+            status: day[step] && day[step].status || 'pending',
+            runIssue: day[step] && day[step].runIssue ? day[step].runIssue : null
           }))
         };
       });
@@ -1067,12 +1650,19 @@ router.get('/api/company-overview', async (req, res) => {
         briefPricing: priority.briefPricing || null,
         pricingRecommendation: priority.pricingRecommendation || null,
         pricingDraft: priority.pricingDraft || null,
+        deployDiagnostics: loadDeployDiagnostics(date, slug, day),
+        deployAgentLogs: loadDeployAgentLogs(date, slug),
+        deployVerification: loadDeployVerification(date, slug),
+        deployVerificationRun: loadDeployVerificationRun(date, slug),
+        deployVerificationResult: loadDeployVerificationResult(date, slug),
+        deployVerificationMemory: loadDeployVerificationHistory(day),
         pricingHistory: slug && pricingQueueState.history ? (pricingQueueState.history[slug] || []).slice(-5) : [],
         pricingImpact: priority.pricingImpact || null,
         pricingImpactSignal: priority.pricingImpactSignal || 0,
         profitability: priority.profitability || null,
-        featureSignals: priority.featureSignals || null,
-        communitySnapshot: priority.communitySnapshot || null,
+          featureSignals: priority.featureSignals || null,
+          redesignPlan: loadRedesignPlan(date, slug),
+          communitySnapshot: priority.communitySnapshot || null,
         competitorSnapshot: priority.competitorSnapshot || null,
         kpis: buildThemeKpis(priority.actionClass || 'core_experience', day, revenueSignal, lifecycle, supportRequests, feedbackSummary),
         kpiImpact: priority.kpiImpact || (day.iterate && day.iterate.kpiImpact ? day.iterate.kpiImpact : null),
@@ -1175,6 +1765,7 @@ router.get('/api/company-overview', async (req, res) => {
     const pricingBySlug = Object.fromEntries(pricingIntelligence.map((item) => [item.slug, item]));
     const enrichedProducts = productsWithPortfolio.map((product) => ({
       ...product,
+      redesignPlan: loadRedesignPlan(product.date, product.slug),
       pricingDraft: pricingBySlug[product.slug] ? pricingBySlug[product.slug].pricingDraft || null : null,
       pricingTask: pricingBySlug[product.slug] ? pricingBySlug[product.slug].task || null : null
     }));
@@ -1192,8 +1783,10 @@ router.get('/api/company-overview', async (req, res) => {
     const incidentAcks = loadIncidentAcks().acknowledgements || {};
     const automationHealth = summarizeAutomationHealth(customerOpsQueue, growthQueue, pricingIntelligence);
     const deadLetterReview = buildDeadLetterReview(customerOpsQueue, growthQueue, pricingIntelligence);
+    const agentRunIssueReview = buildAgentRunIssueReview(recentEvents);
+    automationHealth.runIssues = agentRunIssueReview.length;
     const runtimeHealth = buildRuntimeHealth(recentEvents);
-    const recoveryRecommendations = buildRecoveryRecommendations(runtimeHealth, automationHealth, recentEvents, incidentAcks);
+    const recoveryRecommendations = buildRecoveryRecommendations(runtimeHealth, automationHealth, recentEvents, incidentAcks, agentRunIssueReview);
     emitRecoveryRecommendationEvents(recoveryRecommendations, recentEvents);
     emitRecoveredIncidentEvents(recoveryRecommendations, recentEvents);
     const refreshedEvents = getRecentFactoryEvents(20);
@@ -1243,6 +1836,7 @@ router.get('/api/company-overview', async (req, res) => {
       pricingIntelligence,
       automationHealth,
       deadLetterReview,
+      agentRunIssueReview,
       runtimeHealth,
       recoveryRecommendations,
       recoveryHistory,
@@ -1535,4 +2129,237 @@ router.post('/api/company/pricing/run-now', requireDashboardAdmin, express.json(
   }
 });
 
+router.post('/api/company/pipeline/retry-step', requireDashboardAdmin, express.json(), (req, res) => {
+  try {
+    const { date, step } = req.body || {};
+    const allowedSteps = new Set(['research', 'marketingPlan', 'landingPage', 'content', 'spec', 'build', 'debug']);
+    if (!date || !step || !allowedSteps.has(step)) {
+      return res.status(400).json({ error: 'date and valid step are required' });
+    }
+
+    const state = loadPipelineState();
+    const dayState = getPipelineDayState(state, date);
+    if (!dayState || !dayState[step]) {
+      return res.status(404).json({ error: 'Pipeline step not found' });
+    }
+
+    dayState[step].status = 'pending';
+    delete dayState[step].runIssue;
+    delete dayState[step].runId;
+    delete dayState[step].startTime;
+    if (step === 'debug') {
+      delete dayState[step].fixAgent;
+    }
+    savePipelineState(state);
+
+    recordFactoryEvent('ops.recovery_action.pipeline_step_retry', {
+      date,
+      step
+    }, 'info');
+
+    res.json({ ok: true, date, step });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/deploy-verification/complete', requireDashboardAdmin, express.json(), (req, res) => {
+  try {
+    const { date, slug, status, notes, checks } = req.body || {};
+    if (!date || !slug || !['passed', 'failed'].includes(status)) {
+      return res.status(400).json({ error: 'date, slug, and valid status are required' });
+    }
+
+    const state = loadPipelineState();
+    const dayState = getPipelineDayState(state, date);
+    if (!dayState.deploy || dayState.deploy.status !== 'complete') {
+      return res.status(400).json({ error: 'Product must be deployed before verification can be completed' });
+    }
+
+    const productName = dayState.spec && dayState.spec.productName
+      ? dayState.spec.productName
+      : (dayState.topProduct ? dayState.topProduct.split('—')[0].trim() : slug);
+    const result = buildDeployVerificationResultArtifact({
+      today: date,
+      slug,
+      productName,
+      status,
+      notes,
+      checks,
+      liveUrl: dayState.deploy.liveUrl || null
+    });
+
+    dayState.deploy.verificationResultFile = result.file;
+    dayState.deploy.verificationStatus = result.status;
+    dayState.deploy.verificationCompletedAt = result.completedAt;
+    dayState.deploy.verificationNotes = result.notes;
+    appendDeployVerificationHistory(dayState, {
+      type: 'result',
+      outcome: result.status,
+      checks: result.checks || [],
+      notes: result.notes || ''
+    });
+    savePipelineState(state);
+
+    recordFactoryEvent(`deploy.verification_${result.status}`, {
+      date,
+      slug,
+      status: result.status,
+      checks: result.checks,
+      notes: result.notes,
+      file: result.file
+    }, result.status === 'passed' ? 'info' : 'warning');
+
+    res.json({ success: true, result });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/deploy-verification/run', requireDashboardAdmin, express.json(), async (req, res) => {
+  try {
+    const { date, slug } = req.body || {};
+    if (!date || !slug) {
+      return res.status(400).json({ error: 'date and slug are required' });
+    }
+
+    const state = loadPipelineState();
+    const dayState = getPipelineDayState(state, date);
+    if (!dayState.deploy || dayState.deploy.status !== 'complete') {
+      return res.status(400).json({ error: 'Product must be deployed before verification can be run' });
+    }
+
+    const productName = dayState.spec && dayState.spec.productName
+      ? dayState.spec.productName
+      : (dayState.topProduct ? dayState.topProduct.split('—')[0].trim() : slug);
+    const specPath = path.join(BASE_DIR, 'mvp', `${date}-spec.md`);
+    const contract = parseSpecContract(specPath);
+    const expectedKeywords = []
+      .concat((contract.uiControls || []).slice(0, 2))
+      .concat((contract.uiKeywords || []).slice(0, 3))
+      .map((item) => String(item || '').trim())
+      .filter(Boolean)
+      .filter((item, index, arr) => arr.indexOf(item) === index);
+    const expectedGetRoutes = []
+      .concat((contract.pages || []).filter((route) => route && route !== '/').slice(0, 2))
+      .concat((contract.endpoints || [])
+        .filter((endpoint) => endpoint && endpoint.method === 'GET' && endpoint.route && endpoint.route !== '/')
+        .map((endpoint) => endpoint.route)
+        .slice(0, 2))
+      .filter(Boolean)
+      .filter((route, index, arr) => arr.indexOf(route) === index);
+    const checks = [
+      'core workflow contract',
+      'auth readiness',
+      'billing readiness',
+      'analytics readiness'
+    ];
+    const evidence = [];
+    if (dayState.deploy.liveUrl) evidence.push(`live URL present: ${dayState.deploy.liveUrl}`);
+    if (dayState.deploy.verificationFile) evidence.push(`verification artifact present: ${dayState.deploy.verificationFile}`);
+    if (dayState.billing && dayState.billing.stripePriceId) evidence.push(`billing metadata present: ${dayState.billing.stripePriceId}`);
+    if (dayState.spec && dayState.spec.acceptanceFile) evidence.push(`acceptance artifact present: ${dayState.spec.acceptanceFile}`);
+    if (dayState.debug && dayState.debug.factoryCompliance && dayState.debug.factoryCompliance.passed) {
+      evidence.push('factory compliance passed before deploy');
+    }
+    const liveProbe = await executeLiveVerificationProbe(dayState.deploy.liveUrl || null, {
+      expectedKeywords,
+      expectedGetRoutes
+    });
+    const combinedChecks = checks.concat(liveProbe.checks || []);
+    const combinedEvidence = evidence.concat(liveProbe.evidence || []);
+
+    const run = buildDeployVerificationRunArtifact({
+      today: date,
+      slug,
+      productName,
+      liveUrl: dayState.deploy.liveUrl || null,
+      checks: combinedChecks,
+      evidence: combinedEvidence,
+      summary: liveProbe.attempted
+        ? `${liveProbe.summary} Local deploy evidence was also recorded.`
+        : (combinedEvidence.length
+          ? `Automated deploy verification recorded ${combinedChecks.length} attempted checks using local deployment evidence.`
+          : 'Automated deploy verification ran, but deployment evidence was limited.')
+    });
+
+    dayState.deploy.verificationRunFile = run.file;
+    dayState.deploy.verificationRunAt = run.ranAt;
+    appendDeployVerificationHistory(dayState, {
+      type: 'run',
+      outcome: /weak|failed:/i.test((run.evidence || []).join(' ')) ? 'weak' : 'ok',
+      checks: run.checks || [],
+      notes: run.summary || ''
+    });
+    savePipelineState(state);
+
+    recordFactoryEvent('deploy.verification_run', {
+      date,
+      slug,
+      checks: run.checks,
+      evidence: run.evidence,
+      file: run.file
+    }, 'info');
+
+    res.json({ success: true, run });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/api/company/deploy-verification/recover', requireDashboardAdmin, express.json(), (req, res) => {
+  try {
+    const { date } = req.body || {};
+    if (!date) {
+      return res.status(400).json({ error: 'date is required' });
+    }
+
+    const state = loadPipelineState();
+    const dayState = getPipelineDayState(state, date);
+    const slug = dayState.slug || (dayState.spec && dayState.spec.slug);
+    if (!slug || !dayState.deploy || dayState.deploy.status !== 'complete') {
+      return res.status(400).json({ error: 'A deployed product is required for deploy recovery' });
+    }
+
+    if (!dayState.iterate) {
+      dayState.iterate = { status: 'pending', iteration: 0 };
+    }
+
+    const recovery = buildDeployRecoveryPlan(dayState, date, slug);
+    dayState.iterate.status = 'review_next';
+    dayState.iterate.priorityActionClass = recovery.actionClass;
+    dayState.iterate.priorityRecommendation = recovery.recommendation;
+    dayState.iterate.priorityStrategyNote = recovery.strategyNote;
+    dayState.iterate.deployRecoveryQueuedAt = new Date().toISOString();
+    savePipelineState(state);
+
+    recordFactoryEvent('deploy.verification_recovery_queued', {
+      date,
+      slug,
+      actionClass: recovery.actionClass,
+      recommendation: recovery.recommendation
+    }, 'warning');
+
+    res.json({ success: true, recovery });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 module.exports = router;
+module.exports.__test = {
+  buildAgentRunIssueReview,
+  buildRecoveryRecommendations,
+  loadRedesignPlan,
+  loadDeployVerification,
+  loadDeployVerificationResult,
+  loadDeployVerificationRun,
+  loadDeployVerificationHistory,
+  loadDeployDiagnostics,
+  loadDeployAgentLogs,
+  buildDeployRecoveryPlan,
+  buildDeployVerificationStrategy,
+  executeLiveVerificationProbe,
+  discoverAuthBillingRoutesFromHtml,
+  probeReadOnlyGetRoutes
+};

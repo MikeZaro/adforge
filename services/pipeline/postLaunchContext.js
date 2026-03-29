@@ -121,6 +121,7 @@ function buildPostLaunchContext(dayState, slug, date = null) {
     feature_delivery: 'Prefer the most repeated customer-requested improvement if it is feasible without destabilizing the product.',
     finish_launch: 'Prefer the smallest set of changes needed to make real demand monetizable and deployable.',
     onboarding_conversion: 'Prefer first-run experience, clarity, and activation improvements over backend expansion.',
+    architecture_redesign: 'Prefer structural simplification over patch accumulation: redesign weak flows, collapse duplicated logic, and fix root architecture problems before more feature work.',
     core_experience: 'Prefer the fixes that most improve the core product experience for real users.'
   };
   const actionGuidance = actionGuidanceMap[priorityActionClass] || actionGuidanceMap.core_experience;

@@ -73,6 +73,69 @@ function loadCommunitySnapshot(slug, date) {
   }
 }
 
+function loadDeployVerificationSignal(slug, date, dayState = {}) {
+  if (!slug || !date) return null;
+  const deploy = dayState.deploy || {};
+  const buildDir = path.join(BASE_DIR, 'builds', `${date}-${slug}`);
+  const resultPath = deploy.verificationResultFile
+    ? path.join(BASE_DIR, deploy.verificationResultFile)
+    : path.join(buildDir, 'DEPLOY-VERIFY-RESULT.json');
+  const runPath = deploy.verificationRunFile
+    ? path.join(BASE_DIR, deploy.verificationRunFile)
+    : path.join(buildDir, 'DEPLOY-VERIFY-RUN.json');
+
+  let result = null;
+  let run = null;
+  try {
+    if (fs.existsSync(resultPath)) result = JSON.parse(fs.readFileSync(resultPath, 'utf8'));
+  } catch (e) {}
+  try {
+    if (fs.existsSync(runPath)) run = JSON.parse(fs.readFileSync(runPath, 'utf8'));
+  } catch (e) {}
+
+  if (!result && !run) return null;
+
+  const evidence = Array.isArray(run && run.evidence) ? run.evidence : [];
+  const failedEvidence = evidence.filter((item) => /failed:/i.test(String(item || '')));
+  const weakHtml = evidence.some((item) => /html evidence was weak/i.test(String(item || '')));
+  const keywordMatch = evidence.find((item) => /spec keyword hits:/i.test(String(item || '')));
+  let keywordPenalty = 0;
+  if (keywordMatch) {
+    const match = String(keywordMatch).match(/(\d+)\/(\d+)/);
+    if (match) {
+      const hits = Number(match[1] || 0);
+      const total = Number(match[2] || 0);
+      if (total > 0 && hits < total) keywordPenalty = Math.min(4, total - hits);
+    }
+  }
+
+  const failed = result && result.status === 'failed';
+  const passed = result && result.status === 'passed';
+  const score = Math.max(0, Math.min(14,
+    (failed ? 10 : 0) +
+    Math.min(6, failedEvidence.length * 3) +
+    (weakHtml ? 4 : 0) +
+    keywordPenalty
+  ));
+
+  let summary = '';
+  if (failed) summary = 'live deploy verification failed';
+  else if (score >= 6) summary = 'live deploy verification found weak product behavior';
+  else if (passed) summary = 'live deploy verification passed';
+  else if (run) summary = 'live deploy verification is recorded but still incomplete';
+
+  return {
+    score,
+    failed,
+    passed,
+    weak: !failed && score >= 6,
+    summary,
+    evidence: evidence.slice(0, 6),
+    result,
+    run
+  };
+}
+
 function loadWaitlistForSlug(slug) {
   if (!slug) return [];
   try {
@@ -321,6 +384,7 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   const profitability = computeProfitabilitySignal(dayState, revenue, usageCost);
   const competitorSnapshot = loadCompetitorSnapshot(slug, date);
   const communitySnapshot = loadCommunitySnapshot(slug, date);
+  const deployVerification = loadDeployVerificationSignal(slug, date, dayState);
   const portfolio = buildPortfolioDecision({
     slug,
     date,
@@ -329,6 +393,9 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     qualifiedLeads,
     usage,
     profitability,
+    deployVerification,
+    deployVerificationResult: deployVerification ? deployVerification.result : null,
+    deployVerificationRun: deployVerification ? deployVerification.run : null,
     automationHealth: { failed: 0, deadLetter: 0 },
     growth: { topChannelScore: bestChannelScore }
   });
@@ -358,6 +425,7 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     competitorPressure: competitorSnapshot && competitorSnapshot.hasBrief
       ? Math.min(8, (Number(competitorSnapshot.competitorsTracked || 0) * 2) + Math.min(4, Number(competitorSnapshot.mentionCount || 0)))
       : 0,
+    deployVerification: deployVerification ? Math.min(14, deployVerification.score) : 0,
     featureFriction: featureSignals.failureHeavyFeature
       ? Math.min(12, Number(featureSignals.failureHeavyFeature.failures || 0) * 3)
       : (featureSignals.completionGapFeature ? Math.min(10, Number(featureSignals.completionGapFeature.starts || 0)) : 0),
@@ -402,7 +470,8 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
       feature_delivery: Number(deltas.qualifiedLeads || 0) + Number(deltas.activePaid || 0),
       finish_launch: Number(deltas.qualifiedLeads || 0) + Number(deltas.pilotInterests || 0),
       onboarding_conversion: Number(deltas.conversionRate || 0) + Number(deltas.activationRate || 0),
-      core_experience: -(Number(deltas.bugCount || 0)) - (Number(deltas.unansweredSupport || 0)) + Number(deltas.activationRate || 0)
+      core_experience: -(Number(deltas.bugCount || 0)) - (Number(deltas.unansweredSupport || 0)) + Number(deltas.activationRate || 0),
+      architecture_redesign: -(Number(deltas.bugCount || 0) * 2) - (Number(deltas.unansweredSupport || 0)) + Number(deltas.activationRate || 0)
     };
     impactSignal = Math.max(-12, Math.min(12, Math.round(positiveByTheme[theme] || 0)));
     breakdown.iterationImpact = impactSignal;
@@ -447,6 +516,7 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     reasons.push(`pricing: ${pricingRecommendation.band.replace(/_/g, ' ')}`);
   }
   if (pricingImpactSummary) reasons.push(pricingImpactSummary);
+  if (deployVerification && deployVerification.summary) reasons.push(deployVerification.summary);
   if (profitability.status === 'contributing') reasons.push(`positive contribution margin (${profitability.margin}%)`);
   if (profitability.status === 'break_even') reasons.push('at break-even contribution');
   if (profitability.status === 'subsidized') reasons.push(`negative contribution margin (${profitability.margin}%)`);
@@ -490,6 +560,12 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   } else if (activeCustomers > 0 && unansweredSupport > 0) {
     actionClass = 'retention_support';
     recommendation = 'Protect retention: answer support quickly and smooth the customer experience.';
+  } else if (deployVerification && deployVerification.failed) {
+    actionClass = activeCustomers > 0 ? 'revenue_protection' : 'bug_fixing';
+    recommendation = 'Live deploy verification failed. Fix the shipped product behavior before adding more distribution, pricing, or lifecycle work.';
+  } else if (deployVerification && deployVerification.weak) {
+    actionClass = 'core_experience';
+    recommendation = 'Live deploy verification found weak product behavior after launch. Stabilize the deployed experience before scaling harder.';
   } else if (complaintSignals >= 2) {
     actionClass = 'support_clearance';
     recommendation = 'Community complaints are surfacing in public. Fix the repeated friction and answer it in-product before scaling harder.';
@@ -549,6 +625,19 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     recommendation = `Keep testing messaging on ${relatedChannels[0] ? relatedChannels[0].platform : 'the best channel'} while tightening onboarding.`;
   }
 
+  const redesignPressure = (
+    (bugs >= 4 ? 1 : 0) +
+    (unansweredSupport >= 4 ? 1 : 0) +
+    (featureSignals.failureHeavyFeature && featureSignals.completionGapFeature ? 1 : 0) +
+    (impactSignal <= -6 && previousActionClass === actionClass ? 1 : 0)
+  );
+  if (redesignPressure >= 2 && ['bug_fixing', 'core_experience', 'support_clearance', 'feature_delivery', 'onboarding_conversion'].includes(actionClass)) {
+    themeSwitchedFrom = themeSwitchedFrom || actionClass;
+    actionClass = 'architecture_redesign';
+    recommendation = 'Local fixes are no longer enough. Step back, simplify the product flow, and redesign the weak structure before adding more patches.';
+    reasons.push('structural friction suggests the product needs redesign, not another isolated patch');
+  }
+
   if (portfolio.action === 'kill') {
     actionClass = 'support_clearance';
     recommendation = 'Portfolio allocation says kill. Stop adding new growth or feature scope and focus only on safe support, cleanup, or wind-down work.';
@@ -595,7 +684,8 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
       feature_delivery: qualifiedLeads > 0 ? 'onboarding_conversion' : 'core_experience',
       finish_launch: bestChannelScore >= 10 ? 'distribution_scaling' : 'launch_readiness',
       onboarding_conversion: featureRequests >= 2 ? 'feature_delivery' : 'distribution_scaling',
-      core_experience: bugs > 0 ? 'bug_fixing' : (qualifiedLeads > 0 ? 'onboarding_conversion' : 'support_clearance')
+      core_experience: bugs > 0 ? 'bug_fixing' : (qualifiedLeads > 0 ? 'onboarding_conversion' : 'support_clearance'),
+      architecture_redesign: bugs > 0 ? 'bug_fixing' : 'core_experience'
     };
     const fallbackActionClass = fallbackActionMap[actionClass];
     if (fallbackActionClass && fallbackActionClass !== actionClass) {
@@ -643,6 +733,7 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     portfolio,
     communitySnapshot,
     competitorSnapshot,
+    deployVerification,
     usage,
     revenue: { count: activeCustomers, mrr: activeMrr },
     lifecycle: {

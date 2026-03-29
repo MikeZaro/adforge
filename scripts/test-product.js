@@ -11,6 +11,7 @@ const { execSync, spawn } = require('child_process');
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
+const { parseSpecContract: parseSharedSpecContract } = require('../shared/specAcceptance');
 
 const buildDir = process.argv[2];
 const specFile = process.argv[3];
@@ -24,6 +25,7 @@ const {
   parseSpecScenarios, checkResponseQuality, isAiRoute,
   checkXssReflection, checkSqlErrorExposure,
   checkHtmlSemantics, extractInternalLinks, checkFrontendErrorHandling,
+  evaluateUxStateCoverage, evaluateAuthBillingCoverage,
   XSS_PAYLOAD, SQL_PAYLOAD
 } = require('./test-helpers');
 
@@ -437,6 +439,7 @@ async function run() {
   }
 
   const baseUrl = `http://localhost:${testPort}`;
+  let homeHtml = '';
 
   // --- WEB UI VALIDATION (must pass before anything else) ---
   log('Validating web UI at GET /...');
@@ -446,6 +449,7 @@ async function run() {
     if (homeRes.status !== 200) {
       fail('GET / returns 200', `Got status ${homeRes.status}. The product needs a root page.`);
     } else {
+      homeHtml = homeRes.raw || '';
       const html = homeRes.raw.toLowerCase();
 
       // Must be HTML, not JSON
@@ -476,7 +480,7 @@ async function run() {
         fail('UI has meaningful content', `Page too minimal (${html.length} chars, headings=${hasHeading}). Need real product UI with headings, descriptions, and forms.`);
       }
 
-      const specContract = parseSpecContract(specFile);
+      const specContract = parseSharedSpecContract(specFile);
       const lowerControls = (specContract.uiControls || []).map(control => control.toLowerCase());
       const matchedControls = lowerControls.filter(control => html.includes(control));
       const requiredMatches = Math.min(3, lowerControls.length);
@@ -494,7 +498,7 @@ async function run() {
 
   // --- DISCOVER ALL ROUTES ---
   // Combine routes from spec + source code scanning
-  const specContract = parseSpecContract(specFile);
+  const specContract = parseSharedSpecContract(specFile);
   const specRoutes = specContract.endpoints;
   const sourceRoutes = parseSourceRoutes(buildDir);
 
@@ -715,6 +719,7 @@ async function run() {
   try {
     const homeRes = await httpReq('GET', `${baseUrl}/`);
     if (homeRes.status === 200 && homeRes.raw) {
+      homeHtml = homeRes.raw;
       // Semantic HTML
       const { issues: htmlIssues } = checkHtmlSemantics(homeRes.raw);
       for (const issue of htmlIssues) {
@@ -746,6 +751,24 @@ async function run() {
       const jsIssues = checkFrontendErrorHandling(jsSource);
       for (const issue of jsIssues) {
         warn('ux: frontend JS', issue);
+      }
+
+      const uxCoverage = evaluateUxStateCoverage(homeHtml, jsSource, specContract.uxStates || []);
+      for (const finding of uxCoverage) {
+        if (finding.covered) {
+          pass(`ux contract: ${finding.state}`, finding.detail);
+        } else {
+          fail(`ux contract: ${finding.state}`, finding.detail, 'ux_contract');
+        }
+      }
+
+      const authCoverage = evaluateAuthBillingCoverage(homeHtml, jsSource, specContract.authBillingExpectations || []);
+      for (const finding of authCoverage) {
+        if (finding.covered) {
+          pass(`auth/billing contract: ${finding.expectation}`, finding.detail);
+        } else {
+          fail(`auth/billing contract: ${finding.expectation}`, finding.detail, 'auth_billing_contract');
+        }
       }
     }
 

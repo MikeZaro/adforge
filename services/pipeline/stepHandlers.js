@@ -7,6 +7,7 @@ const execPromise = util.promisify(exec);
 const { BASE_DIR, TASKS_DIR } = require('../../shared/config');
 const { walkDir } = require('../../shared/fsUtils');
 const { parseTopPainPoint, parseResearchBrief, generateProductBrief } = require('../../shared/parseUtils');
+const { acceptanceArtifactPathForSpec, writeSpecAcceptanceArtifact } = require('../../shared/specAcceptance');
 const { spawnAgent } = require('../agents/agentService');
 const { updateAgentStatus } = require('../agents/agentState');
 const { getPipelineDayState, savePipelineState } = require('./pipelineState');
@@ -15,6 +16,7 @@ const { validateFactoryCompliance } = require('./factoryCompliance');
 const {
   applyScaffoldPlaceholders,
   buildAnalyticsPlaceholderMap,
+  buildDeployVerificationArtifact,
   parseSpecAnalyticsHints,
   ensureBillingForProduct,
   ensureDir,
@@ -37,6 +39,7 @@ const {
   validateResearchQuality
 } = require('./researchContext');
 const {
+  buildRedesignTask,
   buildImproveTask,
   buildReviewTask
 } = require('./iterationPrompts');
@@ -151,14 +154,19 @@ Go.`;
 
 async function checkAndSpawnSpec(today, state) {
   const specPath = path.join(BASE_DIR, 'mvp', `${today}-spec.md`);
+  const acceptancePath = acceptanceArtifactPathForSpec(specPath);
   const dayState = getPipelineDayState(state, today);
 
   // Check completion
   if (fs.existsSync(specPath)) {
     const content = fs.readFileSync(specPath, 'utf8');
     if (content.includes('## Core Features')) {
+      if (!fs.existsSync(acceptancePath)) {
+        writeSpecAcceptanceArtifact(specPath, acceptancePath);
+      }
       dayState.spec.status = 'complete';
       dayState.spec.file = `mvp/${today}-spec.md`;
+      dayState.spec.acceptanceFile = `mvp/${path.basename(acceptancePath)}`;
       return 'complete';
     }
   }
@@ -242,12 +250,34 @@ Requirements:
 - Success criteria checklist (testable by automated tests)
 - The success criteria MUST include: "GET / returns interactive HTML page with forms"
 
+REQUIRED SECTION — ## UX States:
+List the exact UI states the coder must implement and the tester must be able to verify. Include bullets for:
+- default/ready state
+- loading state during async work
+- empty state when no user data exists yet
+- error state when an API call fails
+- success/result state after the core action completes
+- if relevant, a settings/config state
+
+REQUIRED SECTION — ## Auth & Billing Expectations:
+List the auth and monetization behaviors the product must honor. Include bullets for:
+- guest experience before signup/login
+- signed-in experience
+- what happens when a protected action requires auth
+- what happens when the user hits a payment/plan limit
+- upgrade/paywall or usage-limit messaging if the product is monetized
+
 REQUIRED SECTION — ## Test Scenarios:
 For each core feature, write explicit test steps that automated tests will parse and execute:
 - Setup: what data to create first (e.g., POST /api/upload with body {...})
 - Action: what endpoint to call with what input
 - Assert: what the response must contain (specific words, minimum length, must NOT contain "error")
 Be specific and concrete — these will be run by the test runner to verify the product works end-to-end.
+
+Make the test scenarios cover more than API success. They should also verify at least one:
+- loading/error/success behavior
+- empty-state or first-run behavior
+- auth or billing limit behavior when relevant
 
 Be specific and opinionated. The Coder agent will read this spec and build it literally.
 No human input. Fully autonomous.
@@ -276,6 +306,7 @@ async function checkAndSpawnBuildAndResearch(today, state) {
   const buildDir = path.join(BASE_DIR, 'builds', `${today}-${slug}`);
   const specPath = path.join(BASE_DIR, 'mvp', `${today}-spec.md`);
   const techResearchPath = path.join(BASE_DIR, 'mvp', `${today}-tech-research.md`);
+  const acceptancePath = acceptanceArtifactPathForSpec(specPath);
 
   // Check build completion: dir exists with code files
   if (fs.existsSync(buildDir)) {
@@ -377,6 +408,11 @@ Go.`;
   }
 
   // SPAWN CODER (parallel with researcher)
+  if (fs.existsSync(specPath)) {
+    writeSpecAcceptanceArtifact(specPath, acceptancePath);
+    dayState.spec.acceptanceFile = `mvp/${path.basename(acceptancePath)}`;
+  }
+
   const techResearchNote = fs.existsSync(techResearchPath)
     ? `5. mvp/${today}-tech-research.md — Tech research with API docs and examples (READ THIS)`
     : `Note: Tech research may still be in progress at mvp/${today}-tech-research.md — check if it exists and use it. If not, use web_search for API docs.`;
@@ -394,6 +430,7 @@ CRITICAL: Read these files first:
 3. .learnings/ERRORS.md — Known issues to avoid (especially SQLite init and import ordering)
 ${techResearchNote}
 ${coderHasBrief ? `6. products/${today}-${slug}/PRODUCT-BRIEF.md — Product brief with competitive context (helps with UX/copy decisions)` : ''}
+${fs.existsSync(acceptancePath) ? `7. mvp/${path.basename(acceptancePath)} — Structured acceptance contract derived from the spec. Use it to keep routes, UI controls, pages, success criteria, and test scenarios aligned.` : ''}
 
 SCAFFOLD: A starter template has been copied to builds/${today}-${slug}/
 It includes: src/index.js (Express server with analytics + admin + waitlist wired up), src/models/db.js (SQLite with foundation tables + correct init),
@@ -1471,6 +1508,14 @@ Deployed successfully. Render will auto-build from the GitHub repo.
     dayState.deploy.githubRepo = `https://github.com/${ghUser}/${repoName}`;
     dayState.deploy.renderServiceId = renderData && renderData.service ? renderData.service.id : null;
     dayState.deploy.file = `builds/${today}-${slug}/DEPLOY-REPORT.md`;
+    const deployVerification = buildDeployVerificationArtifact({
+      today,
+      slug,
+      productName,
+      liveUrl,
+      specPath: path.join(BASE_DIR, 'mvp', `${today}-spec.md`)
+    });
+    dayState.deploy.verificationFile = deployVerification.file;
     if (billingMeta) dayState.billing = { ...(dayState.billing || {}), ...billingMeta };
     console.log(`[deploy] Complete: ${productName} → ${liveUrl}`);
     return 'complete';
@@ -1550,6 +1595,7 @@ async function checkAndSpawnIterate(today, state) {
 
   const buildDir = path.join(BASE_DIR, 'builds', `${today}-${slug}`);
   const reviewReport = path.join(buildDir, 'REVIEW-REPORT.md');
+  const redesignPlan = path.join(buildDir, 'REDESIGN-PLAN.md');
   const changelog = path.join(buildDir, 'CHANGELOG.md');
   const feedback = path.join(buildDir, 'FEEDBACK.md');
   const productName = dayState.topProduct || (dayState.spec ? dayState.spec.productName : slug);
@@ -1787,6 +1833,41 @@ Go.`;
     saveIterationSnapshot(buildDir, iter);
     console.log(`[iterate] ${today}: ${toFix.length} improvements found, fixing all at once`);
 
+    // Spawn redesign planner first when the active theme calls for structural work.
+    if ((iter.priorityActionClass || dayState.iterate.priorityActionClass) === 'architecture_redesign') {
+      let sourceFiles = [];
+      try {
+        const walkDirRedesign = (dir, prefix = '') => {
+          const entries = fs.readdirSync(dir, { withFileTypes: true });
+          for (const e of entries) {
+            if (['node_modules', '.git', 'package-lock.json', 'TEST-RESULTS.json', 'REVIEW-REPORT.md', 'REDESIGN-PLAN.md'].includes(e.name)) continue;
+            const rel = prefix ? `${prefix}/${e.name}` : e.name;
+            if (e.isDirectory()) walkDirRedesign(path.join(dir, e.name), rel);
+            else if (/\.(js|ts|jsx|tsx|json|html|css|env)$/.test(e.name)) sourceFiles.push(rel);
+          }
+        };
+        walkDirRedesign(buildDir);
+      } catch (e) {}
+      const redesignFileList = sourceFiles.map(f => `- builds/${today}-${slug}/${f}`).join('\n');
+      const redesignTaskBuilt = buildRedesignTask({
+        today,
+        slug,
+        productName,
+        reviewContent: content,
+        postLaunchContext,
+        fileList: redesignFileList
+      });
+      const runId = await spawnAgent(`redesign-${today}-${iter.iteration + 1}`, 'claude-sonnet-4-6', 900, redesignTaskBuilt, 'debugger');
+      if (runId) {
+        iter.status = 'redesigning';
+        iter.startTime = new Date().toISOString();
+        iter.runId = runId;
+        savePipelineState(state);
+        console.log(`[iterate] ${today}: Redesign planner spawned (iteration ${iter.iteration + 1})`);
+      }
+      return 'redesigning';
+    }
+
     // Spawn improve agent (local walkDir with custom filter excluding REVIEW-REPORT.md)
     let sourceFiles = [];
     try {
@@ -1848,6 +1929,53 @@ Go.`;
       iter.runId = runId;
       savePipelineState(state);
       console.log(`[iterate] ${today}: Improve agent spawned (iteration ${iter.iteration + 1})`);
+    }
+    return 'improving';
+  }
+
+  // --- STATE: redesigning -> wait for plan, then hand plan to improver ---
+  if (iter.status === 'redesigning') {
+    if (!fs.existsSync(redesignPlan)) return 'redesigning';
+
+    const redesignContent = fs.readFileSync(redesignPlan, 'utf8');
+    const firstSliceMatch = redesignContent.match(/## First Implementation Slice\s+([\s\S]*?)(?:\n## |\s*$)/);
+    const proposedChangesMatch = redesignContent.match(/## Proposed Changes\s+([\s\S]*?)(?:\n## |\s*$)/);
+    const firstSlice = firstSliceMatch ? firstSliceMatch[1].trim() : '';
+    const proposedChanges = proposedChangesMatch ? proposedChangesMatch[1].trim() : '';
+    iter.currentImprovement = firstSlice || proposedChanges || 'Implement the redesign plan safely and incrementally.';
+    saveIterationSnapshot(buildDir, iter);
+
+    let sourceFiles = [];
+    try {
+      const walkDirImprove = (dir, prefix = '') => {
+        const entries = fs.readdirSync(dir, { withFileTypes: true });
+        for (const e of entries) {
+          if (['node_modules', '.git', 'package-lock.json', 'TEST-RESULTS.json', 'REVIEW-REPORT.md'].includes(e.name)) continue;
+          const rel = prefix ? `${prefix}/${e.name}` : e.name;
+          if (e.isDirectory()) walkDirImprove(path.join(dir, e.name), rel);
+          else if (/\.(js|ts|jsx|tsx|json|html|css|env|md)$/.test(e.name)) sourceFiles.push(rel);
+        }
+      };
+      walkDirImprove(buildDir);
+    } catch (e) {}
+    const fileList = sourceFiles.map(f => `- builds/${today}-${slug}/${f}`).join('\n');
+    const improveTaskBuilt = buildImproveTask({
+      today,
+      slug,
+      productName,
+      currentImprovement: iter.currentImprovement,
+      reviewContent: `${fs.readFileSync(reviewReport, 'utf8')}\n\n## REDESIGN PLAN\n${redesignContent}`,
+      postLaunchContext: buildPostLaunchContext(dayState, slug, today),
+      fileList
+    });
+
+    const runId = await spawnAgent(`improver-${today}-${iter.iteration + 1}`, 'claude-sonnet-4-6', 900, improveTaskBuilt, 'debugger');
+    if (runId) {
+      iter.status = 'improving';
+      iter.startTime = new Date().toISOString();
+      iter.runId = runId;
+      savePipelineState(state);
+      console.log(`[iterate] ${today}: Redesign plan ready, improve agent spawned (iteration ${iter.iteration + 1})`);
     }
     return 'improving';
   }
