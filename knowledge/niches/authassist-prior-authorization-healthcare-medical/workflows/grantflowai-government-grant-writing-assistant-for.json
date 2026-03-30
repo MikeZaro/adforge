@@ -1,0 +1,34 @@
+{
+  "name": "GrantFlowAI — Government Grant Writing Assistant for Nonprofits Current Workflow",
+  "steps": [
+    "User uploads government RFP document (PDF, 50-200 pages)",
+    "2. AI parses requirements: questions, word limits, required attachments, evaluation criteria, compliance rules",
+    "3. Pulls from nonprofit's content library: past proposals, program descriptions, bios, financials, outcomes data",
+    "4. Generates first-draft responses for each question, tailored to funder's priorities",
+    "5. Checks compliance: word count, formatting, required sections, eligibility criteria",
+    "6. Highlights gaps: \"Need updated program outcomes for Section 3.2,\" \"Missing board diversity data\"",
+    "7. Exports formatted proposal ready for human review and polish",
+    "8. After submission: tracks deadline, follow-up actions, decision date"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "PDF parsing (complex tables",
+    "multi-column layouts)",
+    "RAG system for content library",
+    "GPT-4 for generation",
+    "compliance checker",
+    "Word/PDF export"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "User uploads government RFP document (PDF, 50-200 pages)",
+    "2. AI parses requirements: questions, word limits, required attachments, evaluation criteria, compliance rules",
+    "3. Pulls from nonprofit's content library: past proposals, program descriptions, bios, financials, outcomes data"
+  ],
+  "slug": "grantflowai-government-grant-writing-assistant-for",
+  "id": "wf-grantflowai-government-grant-writing-assistant-for",
+  "niche_id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.106Z",
+  "updated_at": "2026-03-30T19:19:45.106Z"
+}

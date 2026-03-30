@@ -1,0 +1,31 @@
+{
+  "name": "ChurnSentry — Proactive Customer Health Monitoring for SMB SaaS Current Workflow",
+  "steps": [
+    "Connects to your SaaS product database (via API or read-only DB access)",
+    "2. Monitors key health signals: login frequency, feature usage, support tickets, billing status",
+    "3. AI scores each customer 1-100 on churn risk using ML model trained on your data",
+    "4. Automatically triggers interventions: re-engagement emails, feature highlight videos, scheduling calls",
+    "5. Alerts CS team to high-risk accounts with specific reasons (\"Usage dropped 60% after Feb 15\")",
+    "6. Dashboard shows portfolio health, trends, predicted churn rate"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "Database connectors",
+    "usage analytics",
+    "ML model for health scoring",
+    "email automation",
+    "Slack/dashboard alerts"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "Connects to your SaaS product database (via API or read-only DB access)",
+    "2. Monitors key health signals: login frequency, feature usage, support tickets, billing status",
+    "3. AI scores each customer 1-100 on churn risk using ML model trained on your data"
+  ],
+  "slug": "churnsentry-proactive-customer-health-monitoring-f",
+  "id": "wf-churnsentry-proactive-customer-health-monitoring-f",
+  "niche_id": "niche-leadscout-cold-outreach",
+  "created_at": "2026-03-30T19:19:44.892Z",
+  "updated_at": "2026-03-30T19:19:44.892Z"
+}

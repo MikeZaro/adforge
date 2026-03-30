@@ -1,0 +1,33 @@
+{
+  "title": "ChurnSentry — Proactive Customer Health Monitoring for SMB SaaS",
+  "slug": "churnsentry-proactive-customer-health-monitoring-f",
+  "summary": "SMB SaaS companies (10-50 customers up to 500+) lose customers without warning. By the time a customer cancels, it's too late — they've already made the decision. Customer Success teams struggle to identify at-risk accounts early because they lack bandwidth to manually monitor usage patterns, support tickets, and engagement metrics for every customer. Failed onboarding (users never reaching \"aha moment\") and loss of internal champion (key user leaves) are top churn drivers.",
+  "triggering_event": "",
+  "current_workflow": "SMB SaaS companies (10-50 customers up to 500+) lose customers without warning. By the time a customer cancels, it's too late — they've already made the decision. Customer Success teams struggle to identify at-risk accounts early because they lack bandwidth to manually monitor usage patterns, suppor",
+  "failure_points": [],
+  "severity": 8,
+  "frequency": "weekly",
+  "willingness_to_pay": "Enterprise tools start at $1000+/mo; an SMB-focused tool at $99-199/mo fills a gap",
+  "automation_fit": 8,
+  "evidence_refs": [
+    "ev-1774898384881-al6j",
+    "ev-1774898384883-0fvq",
+    "ev-1774898384886-ijq1",
+    "ev-1774898384887-yp8p"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-25-pain-points.md",
+  "source_rank": 4,
+  "scores": {
+    "pain": 8,
+    "market": 7,
+    "aiFit": 8,
+    "buildSpeed": 6,
+    "revenue": 7,
+    "composite": 7.5
+  },
+  "id": "pp-churnsentry-proactive-customer-health-monitoring-f",
+  "niche_id": "niche-leadscout-cold-outreach",
+  "created_at": "2026-03-30T19:19:44.879Z",
+  "updated_at": "2026-03-30T19:19:44.890Z"
+}

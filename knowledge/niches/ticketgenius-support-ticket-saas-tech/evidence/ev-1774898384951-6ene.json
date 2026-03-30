@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/smallbusiness/comments/1qd72ha/how_do_you_all_handle_bookkeeping_by_yourselves/",
+  "source_name": "Reddit r/smallbusiness",
+  "quote_or_summary": "\"I use QuickBooks for tracking, but between categorizing transactions, reconciling bank accounts, and making sure I didn't screw up the taxes, it feels like a lot.\"",
+  "date_found": "2026-03-30T19:19:44.951Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-reconcilebot-ai-bookkeeping-transaction-categoriza"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898384951-6ene",
+  "created_at": "2026-03-30T19:19:44.951Z"
+}

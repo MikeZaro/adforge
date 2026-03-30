@@ -1,0 +1,33 @@
+{
+  "title": "ShowFlowAI — Trade Show Lead Capture & Intelligent Follow-Up",
+  "slug": "showflowai-trade-show-lead-capture-intelligent-fol",
+  "summary": "B2B companies exhibiting at trade shows collect 50-200 leads per event but struggle to follow up effectively. The process is manual and error-prone: scan business cards (or write notes on paper), manually enter data into CRM after the show, try to remember conversation context from 3 days ago, prioritize leads (hot vs. lukewarm), and send personalized follow-up emails. One exhibitor described it as \"tedious after a trade show when you're updating Salesforce with all the captured information,\" an",
+  "triggering_event": "",
+  "current_workflow": "B2B companies exhibiting at trade shows collect 50-200 leads per event but struggle to follow up effectively. The process is manual and error-prone: scan business cards (or write notes on paper), manually enter data into CRM after the show, try to remember conversation context from 3 days ago, prior",
+  "failure_points": [],
+  "severity": 7,
+  "frequency": "weekly",
+  "willingness_to_pay": "Lead capture tools $200-800/event or $50-150/mo subscription; AI follow-up tool at $99-249/mo per team = competitive",
+  "automation_fit": 8,
+  "evidence_refs": [
+    "ev-1774898385115-se2a",
+    "ev-1774898385118-0snk",
+    "ev-1774898385119-ww5l",
+    "ev-1774898385119-tbej"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-27-pain-points.md",
+  "source_rank": 5,
+  "scores": {
+    "pain": 7,
+    "market": 7,
+    "aiFit": 8,
+    "buildSpeed": 7,
+    "revenue": 7,
+    "composite": 7.2
+  },
+  "id": "pp-showflowai-trade-show-lead-capture-intelligent-fol",
+  "niche_id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.113Z",
+  "updated_at": "2026-03-30T19:19:45.122Z"
+}

@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/Construction/comments/1l300um/how_do_you_all_handle_tracking_job_costs_and/",
+  "source_name": "Reddit r/Construction",
+  "quote_or_summary": "\"I've been digging into how job costing is handled across different trades, and I'm realizing there's a wide range of approaches. Some folks seem to rely on spreadsheets, others use project management tools, and some just go with instinct.\"",
+  "date_found": "2026-03-30T19:19:44.987Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-buildtrack-ai-job-costing-time-tracking-for-contra"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898384987-2r89",
+  "created_at": "2026-03-30T19:19:44.987Z"
+}

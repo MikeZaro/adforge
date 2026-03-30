@@ -1,0 +1,31 @@
+{
+  "name": "MaintenanceFlow — AI Maintenance Coordinator for Property Managers Current Workflow",
+  "steps": [
+    "Tenant submits maintenance request via text, email, or portal (photo + description)",
+    "2. AI agent assesses urgency (emergency = pipe burst; routine = squeaky door)",
+    "3. Automatically contacts 2-3 pre-approved contractors with job details, requests availability",
+    "4. Collects responses, selects best match, schedules appointment",
+    "5. Sends confirmation to tenant with appointment time",
+    "6. Follows up post-completion, logs issue as resolved",
+    "7. Dashboard shows all open/closed requests across properties"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "SMS/email parsing with AI",
+    "contractor database",
+    "scheduling logic",
+    "tenant notification system"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "Tenant submits maintenance request via text, email, or portal (photo + description)",
+    "2. AI agent assesses urgency (emergency = pipe burst; routine = squeaky door)",
+    "3. Automatically contacts 2-3 pre-approved contractors with job details, requests availability"
+  ],
+  "slug": "maintenanceflow-ai-maintenance-coordinator-for-pro",
+  "id": "wf-maintenanceflow-ai-maintenance-coordinator-for-pro",
+  "niche_id": "niche-leadscout-cold-outreach",
+  "created_at": "2026-03-30T19:19:44.859Z",
+  "updated_at": "2026-03-30T19:19:44.859Z"
+}

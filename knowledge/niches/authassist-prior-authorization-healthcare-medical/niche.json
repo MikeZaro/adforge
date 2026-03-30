@@ -1,0 +1,31 @@
+{
+  "name": "AuthAssist Prior Authorization (Healthcare/Medical)",
+  "description": "**Top Opportunity: AI Prior Authorization Automation for Medical Practices.** The most significant pain point discovered today is prior authorization in healthcare — physicians complete an average of 43 prior authorization requests per week, consuming 13-16 hours of staff time. Despite existing ente",
+  "target_users": [
+    "Office Manager, Practice Administrator",
+    "YouTuber, Podcaster, Influencer",
+    "Store Owner, Operations Manager",
+    "Grant Writer, Development Director",
+    "Sales Rep, Marketing Manager"
+  ],
+  "common_tools": [
+    "Cohere Health ($$$",
+    "enterprise)",
+    "Waystar ($200-500+/mo)",
+    "EasyPA.ai (900+ payers but pricing unclear)",
+    "Innovaccer Flow (enterprise)",
+    "Bento ($?)",
+    "PitchBrand ($?)",
+    "SponsorKit Pro ($?) — all new/emerging",
+    "limited adoption",
+    "most creators DIY"
+  ],
+  "compliance_flags": [],
+  "monetization_patterns": [
+    "subscription"
+  ],
+  "slug": "authassist-prior-authorization-healthcare-medical",
+  "id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.029Z",
+  "updated_at": "2026-03-30T19:19:45.029Z"
+}

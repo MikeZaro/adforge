@@ -1,0 +1,33 @@
+{
+  "title": "ContractGuard — Smart Contract Renewal Alert System",
+  "slug": "contractguard-smart-contract-renewal-alert-system",
+  "summary": "Companies miss vendor contract renewals and get stuck with unfavorable auto-renewal terms, price increases, or outdated solutions. The workflow is broken: contracts are scattered across email, Dropbox, Google Drive, and legal folders. No one owns tracking renewal dates. Finance discovers the problem when reviewing expenses: \"Wait, we're paying $X for that? I thought we canceled it!\" Procurement teams try to \"engage 90 days prior\" but have no systematic way to track hundreds of vendor relationshi",
+  "triggering_event": "",
+  "current_workflow": "Companies miss vendor contract renewals and get stuck with unfavorable auto-renewal terms, price increases, or outdated solutions. The workflow is broken: contracts are scattered across email, Dropbox, Google Drive, and legal folders. No one owns tracking renewal dates. Finance discovers the problem",
+  "failure_points": [],
+  "severity": 8,
+  "frequency": "weekly",
+  "willingness_to_pay": "Existing VMS tools $200-1000/mo (enterprise); lightweight contract tracker at $49-149/mo = SMB gap",
+  "automation_fit": 8,
+  "evidence_refs": [
+    "ev-1774898385156-hd7o",
+    "ev-1774898385158-djtx",
+    "ev-1774898385160-p8x3",
+    "ev-1774898385161-82ld"
+  ],
+  "status": "invalidated",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-28-pain-points.md",
+  "source_rank": 2,
+  "scores": {
+    "pain": 8,
+    "market": 7,
+    "aiFit": 8,
+    "buildSpeed": 7,
+    "revenue": 8,
+    "composite": 7.9
+  },
+  "id": "pp-contractguard-smart-contract-renewal-alert-system",
+  "niche_id": "niche-crmautosync-crm-data-sales-b2b",
+  "created_at": "2026-03-30T19:19:45.155Z",
+  "updated_at": "2026-03-30T19:19:45.274Z"
+}

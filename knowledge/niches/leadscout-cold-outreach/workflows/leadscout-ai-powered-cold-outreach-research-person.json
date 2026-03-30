@@ -1,0 +1,29 @@
+{
+  "name": "LeadScout — AI-Powered Cold Outreach Research & Personalization Current Workflow",
+  "steps": [
+    "User inputs prospect name, company, and email (or uploads CSV)",
+    "2. AI agent scrapes LinkedIn profile, company website, recent news, social posts, SEC filings (if public)",
+    "3. Identifies key talking points: recent funding, new hires, product launches, shared connections, pain points",
+    "4. Generates 3-5 personalized opening line variants tailored to their specific situation",
+    "5. Outputs ready-to-use email snippets that can plug into any outreach tool"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "Web scraping (Playwright/Puppeteer)",
+    "LinkedIn data enrichment APIs",
+    "GPT-4 for synthesis and copywriting",
+    "CSV import/export"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "User inputs prospect name, company, and email (or uploads CSV)",
+    "2. AI agent scrapes LinkedIn profile, company website, recent news, social posts, SEC filings (if public)",
+    "3. Identifies key talking points: recent funding, new hires, product launches, shared connections, pain points"
+  ],
+  "slug": "leadscout-ai-powered-cold-outreach-research-person",
+  "id": "wf-leadscout-ai-powered-cold-outreach-research-person",
+  "niche_id": "niche-leadscout-cold-outreach",
+  "created_at": "2026-03-30T19:19:44.846Z",
+  "updated_at": "2026-03-30T19:19:44.846Z"
+}

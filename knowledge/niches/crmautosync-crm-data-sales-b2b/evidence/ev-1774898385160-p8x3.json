@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/SaaS/comments/1pc6bb0/which_vendor_management_software_do_you_all_use/",
+  "source_name": "Reddit r/SaaS Jan 2026",
+  "quote_or_summary": "Vendor management \"handles all the tedious compliance stuff, collecting W-9s, insurance certs, licenses... automated renewal tracking\"",
+  "date_found": "2026-03-30T19:19:45.160Z",
+  "credibility_score": 0.85,
+  "linked_pain_point_ids": [
+    "pp-contractguard-smart-contract-renewal-alert-system"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898385160-p8x3",
+  "created_at": "2026-03-30T19:19:45.160Z"
+}

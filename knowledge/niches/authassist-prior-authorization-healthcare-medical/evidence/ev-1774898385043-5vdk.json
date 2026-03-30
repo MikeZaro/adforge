@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/healthIT/comments/1n81e8g/prior_authorization_whats_your_1_frustration_and/",
+  "source_name": "Reddit r/healthIT",
+  "quote_or_summary": "Users describe prior auth as \"administratively a pita\" requiring \"10-15 mins to login to insurer's portal and fill out the request\"",
+  "date_found": "2026-03-30T19:19:45.043Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-authassist-ai-prior-authorization-automation-for-m"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898385043-5vdk",
+  "created_at": "2026-03-30T19:19:45.043Z"
+}

@@ -1,0 +1,32 @@
+{
+  "name": "BrandMatchAI — Automated Brand Discovery & Pitch Generation for Content Creators",
+  "solves_pain_point_ids": [
+    "pp-brandmatchai-automated-brand-discovery-pitch-gener"
+  ],
+  "required_features": [
+    "Creator connects YouTube/Instagram/TikTok analytics (OAuth)",
+    "2. AI analyzes their niche, audience demographics, engagement rate, content themes",
+    "3. Agent searches for brands in their niche (web scraping, LinkedIn, Product Hunt, Crunchbase)",
+    "4. Filters brands by: active sponsorship history, marketing budget indicators, brand-creator fit score",
+    "5. Finds contact emails (LinkedIn scraping, Hunter.io, company website crawling)"
+  ],
+  "likely_data_model": "",
+  "likely_integrations": [
+    "Social media API integrations",
+    "web scraping (brand discovery)",
+    "email finder APIs",
+    "GPT-4 for pitch generation",
+    "email tracking (Mailtrack",
+    "SendGrid)"
+  ],
+  "auth_needs": "email_only",
+  "billing_model": "subscription",
+  "risk_flags": [],
+  "acceptance_checks": [],
+  "confidence": 0.5,
+  "slug": "brandmatchai-automated-brand-discovery-pitch-gener",
+  "id": "prd-brandmatchai-automated-brand-discovery-pitch-gener",
+  "niche_id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.072Z",
+  "updated_at": "2026-03-30T19:19:45.072Z"
+}

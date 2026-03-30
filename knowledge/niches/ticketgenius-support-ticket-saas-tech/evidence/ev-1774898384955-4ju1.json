@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/Bookkeeping/comments/1jtuhz6/whats_everyones_best_methods_for_performing_bank/",
+  "source_name": "Reddit r/Bookkeeping",
+  "quote_or_summary": "\"It cut reconciliation time from hours to minutes without needing a big system migration.\"",
+  "date_found": "2026-03-30T19:19:44.955Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-reconcilebot-ai-bookkeeping-transaction-categoriza"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898384955-4ju1",
+  "created_at": "2026-03-30T19:19:44.955Z"
+}

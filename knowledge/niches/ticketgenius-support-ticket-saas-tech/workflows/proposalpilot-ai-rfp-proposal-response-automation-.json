@@ -1,0 +1,31 @@
+{
+  "name": "ProposalPilot — AI RFP & Proposal Response Automation Current Workflow",
+  "steps": [
+    "User uploads RFP document (PDF/Word) + links to opportunity",
+    "2. AI parses requirements, extracts questions, identifies compliance needs",
+    "3. Searches company's content library (past proposals, case studies, bios, certs)",
+    "4. Generates first-draft responses tailored to each requirement",
+    "5. Highlights gaps where new content is needed",
+    "6. Checks compliance against RFP requirements (word limits, section headers, formatting)",
+    "7. Exports formatted proposal ready for human review and polish"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "PDF parsing",
+    "RAG system for content library",
+    "GPT-4 for generation",
+    "compliance checking logic"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "User uploads RFP document (PDF/Word) + links to opportunity",
+    "2. AI parses requirements, extracts questions, identifies compliance needs",
+    "3. Searches company's content library (past proposals, case studies, bios, certs)"
+  ],
+  "slug": "proposalpilot-ai-rfp-proposal-response-automation-",
+  "id": "wf-proposalpilot-ai-rfp-proposal-response-automation-",
+  "niche_id": "niche-ticketgenius-support-ticket-saas-tech",
+  "created_at": "2026-03-30T19:19:45.012Z",
+  "updated_at": "2026-03-30T19:19:45.012Z"
+}

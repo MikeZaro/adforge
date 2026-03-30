@@ -1,0 +1,31 @@
+{
+  "name": "ReconcileBot — AI Bookkeeping Transaction Categorization & Reconciliation Current Workflow",
+  "steps": [
+    "Connects to bank accounts via Plaid + accounting software (QBO, Xero)",
+    "2. AI analyzes each transaction: merchant name, amount, date, patterns",
+    "3. Auto-categorizes with confidence scores; high confidence = auto-apply, low = queue for review",
+    "4. Learns from user corrections to improve over time (personalized to their business)",
+    "5. At month-end: generates reconciliation report highlighting discrepancies",
+    "6. Flags anomalies (duplicate charges, unusual amounts, missing receipts)",
+    "7. Integrates receipt scanning (email forward or mobile capture) to match with transactions"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "Plaid API",
+    "QBO/Xero APIs",
+    "transaction classification ML model",
+    "receipt OCR"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "Connects to bank accounts via Plaid + accounting software (QBO, Xero)",
+    "2. AI analyzes each transaction: merchant name, amount, date, patterns",
+    "3. Auto-categorizes with confidence scores; high confidence = auto-apply, low = queue for review"
+  ],
+  "slug": "reconcilebot-ai-bookkeeping-transaction-categoriza",
+  "id": "wf-reconcilebot-ai-bookkeeping-transaction-categoriza",
+  "niche_id": "niche-ticketgenius-support-ticket-saas-tech",
+  "created_at": "2026-03-30T19:19:44.960Z",
+  "updated_at": "2026-03-30T19:19:44.960Z"
+}

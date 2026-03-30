@@ -1,0 +1,33 @@
+{
+  "title": "HireFlow — AI Interview Scheduling & Resume Pre-Screening",
+  "slug": "hireflow-ai-interview-scheduling-resume-pre-screen",
+  "summary": "In-house recruiters and HR generalists spend 15-25% of their time on administrative scheduling tasks: coordinating interview times between candidates and multiple interviewers, sending reminders, rescheduling when conflicts arise. Additionally, high-volume roles generate hundreds of resumes that take hours to screen — one recruiter asked \"How long would it take you to review 1,600 resumes?\" The answer: too long. Even with ATS filters, manual review remains time-consuming and biased.",
+  "triggering_event": "",
+  "current_workflow": "In-house recruiters and HR generalists spend 15-25% of their time on administrative scheduling tasks: coordinating interview times between candidates and multiple interviewers, sending reminders, rescheduling when conflicts arise. Additionally, high-volume roles generate hundreds of resumes that tak",
+  "failure_points": [],
+  "severity": 8,
+  "frequency": "weekly",
+  "willingness_to_pay": "Enterprise scheduling tools $200-500+/mo per seat; SMB-focused tool at $49-99/mo per recruiter = gap",
+  "automation_fit": 8,
+  "evidence_refs": [
+    "ev-1774898384970-unmd",
+    "ev-1774898384972-bijb",
+    "ev-1774898384974-pdi5",
+    "ev-1774898384976-o4xl"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-26-pain-points.md",
+  "source_rank": 3,
+  "scores": {
+    "pain": 8,
+    "market": 8,
+    "aiFit": 8,
+    "buildSpeed": 6,
+    "revenue": 8,
+    "composite": 7.8
+  },
+  "id": "pp-hireflow-ai-interview-scheduling-resume-pre-screen",
+  "niche_id": "niche-ticketgenius-support-ticket-saas-tech",
+  "created_at": "2026-03-30T19:19:44.967Z",
+  "updated_at": "2026-03-30T19:19:44.978Z"
+}

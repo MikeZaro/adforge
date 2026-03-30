@@ -1,0 +1,17 @@
+{
+  "type": "object",
+  "required": ["id", "niche_id", "name"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^wf-" },
+    "niche_id": { "type": "string" },
+    "name": { "type": "string" },
+    "steps": { "type": "array", "items": { "type": "string" } },
+    "inputs": { "type": "array", "items": { "type": "string" } },
+    "outputs": { "type": "array", "items": { "type": "string" } },
+    "systems_involved": { "type": "array", "items": { "type": "string" } },
+    "human_decisions_required": { "type": "array", "items": { "type": "string" } },
+    "automation_candidates": { "type": "array", "items": { "type": "string" } },
+    "created_at": { "type": "string" },
+    "updated_at": { "type": "string" }
+  }
+}

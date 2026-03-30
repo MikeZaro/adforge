@@ -1,0 +1,32 @@
+{
+  "title": "PayrollSync — Automated Payroll-to-Accounting Data Bridge",
+  "slug": "payrollsync-automated-payroll-to-accounting-data-b",
+  "summary": "Small businesses using separate payroll and accounting systems waste time manually syncing data every pay period. The workflow: run payroll in Patriot/Gusto/ADP → download payroll report → manually enter total payroll deduction into QuickBooks → manually enter each employee's payroll amount into QuickBooks. For 7 employees paid weekly, that's 15-20 minutes of data entry per week. Bookkeepers describe it as \"tedious every week\" and note \"it feels so stupid that these are all different systems in ",
+  "triggering_event": "",
+  "current_workflow": "Small businesses using separate payroll and accounting systems waste time manually syncing data every pay period. The workflow: run payroll in Patriot/Gusto/ADP → download payroll report → manually enter total payroll deduction into QuickBooks → manually enter each employee's payroll amount into Qui",
+  "failure_points": [],
+  "severity": 7,
+  "frequency": "weekly",
+  "willingness_to_pay": "Integrated payroll systems $50-150/mo; a lightweight sync tool at $29-49/mo = cheaper than switching systems",
+  "automation_fit": 7,
+  "evidence_refs": [
+    "ev-1774898385172-c2kw",
+    "ev-1774898385175-qg8t",
+    "ev-1774898385177-7clv"
+  ],
+  "status": "invalidated",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-28-pain-points.md",
+  "source_rank": 3,
+  "scores": {
+    "pain": 7,
+    "market": 8,
+    "aiFit": 7,
+    "buildSpeed": 8,
+    "revenue": 7,
+    "composite": 7.5
+  },
+  "id": "pp-payrollsync-automated-payroll-to-accounting-data-b",
+  "niche_id": "niche-crmautosync-crm-data-sales-b2b",
+  "created_at": "2026-03-30T19:19:45.171Z",
+  "updated_at": "2026-03-30T19:19:45.298Z"
+}

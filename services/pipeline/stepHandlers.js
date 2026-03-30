@@ -8,6 +8,7 @@ const { BASE_DIR, TASKS_DIR } = require('../../shared/config');
 const { walkDir } = require('../../shared/fsUtils');
 const { parseTopPainPoint, parseResearchBrief, generateProductBrief } = require('../../shared/parseUtils');
 const { acceptanceArtifactPathForSpec, writeSpecAcceptanceArtifact } = require('../../shared/specAcceptance');
+const { buildContractArtifactPathForSpec, writeBuildContractArtifact } = require('../../shared/buildContract');
 const { spawnAgent } = require('../agents/agentService');
 const { updateAgentStatus } = require('../agents/agentState');
 const { getPipelineDayState, savePipelineState } = require('./pipelineState');
@@ -94,6 +95,17 @@ async function checkAndSpawnResearch(today, state) {
       }
       dayState.research.status = 'complete';
       dayState.research.file = `research/${today}-pain-points.md`;
+
+      // Normalize research into structured niche intelligence
+      try {
+        const { normalizeResearch } = require('../knowledge/normalizer');
+        const result = normalizeResearch(reportPath);
+        if (result.nicheSlug) {
+          dayState.research.nicheSlug = result.nicheSlug;
+          console.log(`[knowledge] Ingested ${result.painPointCount} pain points into niche "${result.nicheSlug}"`);
+        }
+      } catch (e) { console.warn('[knowledge] Normalization failed (non-fatal):', e.message); }
+
       return 'complete';
     }
   }
@@ -155,6 +167,7 @@ Go.`;
 async function checkAndSpawnSpec(today, state) {
   const specPath = path.join(BASE_DIR, 'mvp', `${today}-spec.md`);
   const acceptancePath = acceptanceArtifactPathForSpec(specPath);
+  const buildContractPath = buildContractArtifactPathForSpec(specPath);
   const dayState = getPipelineDayState(state, today);
 
   // Check completion
@@ -164,9 +177,13 @@ async function checkAndSpawnSpec(today, state) {
       if (!fs.existsSync(acceptancePath)) {
         writeSpecAcceptanceArtifact(specPath, acceptancePath);
       }
+      if (!fs.existsSync(buildContractPath)) {
+        writeBuildContractArtifact(specPath, buildContractPath);
+      }
       dayState.spec.status = 'complete';
       dayState.spec.file = `mvp/${today}-spec.md`;
       dayState.spec.acceptanceFile = `mvp/${path.basename(acceptancePath)}`;
+      dayState.spec.buildContractFile = `mvp/${path.basename(buildContractPath)}`;
       return 'complete';
     }
   }
@@ -249,6 +266,37 @@ Requirements:
 - Data model with all entities and fields
 - Success criteria checklist (testable by automated tests)
 - The success criteria MUST include: "GET / returns interactive HTML page with forms"
+- Default archetype for this product: internal_workflow_app
+
+REQUIRED SECTION — ## Archetype:
+- State the archetype explicitly as: \`internal_workflow_app\`
+- Add 1-3 bullets explaining why this pain point fits that archetype
+
+REQUIRED SECTION — ## API Design:
+For EVERY endpoint, use this exact shape:
+- \`### \\\`METHOD /api/example\\\`\`
+- \`- **Purpose:** ...\`
+- \`- **Request body:**\`
+- fenced \`json\` block when the route accepts input
+- \`- **Response:** ...\`
+- \`- **Errors:** ...\`
+
+REQUIRED SECTION — ## Data Model:
+You MUST include a \`## Data Model\` section.
+For EVERY entity, use this exact heading pattern:
+- \`### Entity: Name\`
+
+Under each entity heading, list the fields as bullets.
+Each product spec should define at least 2 entities.
+For internal_workflow_app products, one entity should represent the main workflow item or queue item, and another should represent history, review, audit, or settings state.
+
+REQUIRED SECTION — ## Core Features (MVP):
+For each feature, use this exact pattern:
+- \`### Feature 1: Name\`
+- \`- **What:** ...\`
+- \`- **User flow:** ...\`
+
+Use concrete labels and workflow names that can later become routes, entities, and UI modules.
 
 REQUIRED SECTION — ## UX States:
 List the exact UI states the coder must implement and the tester must be able to verify. Include bullets for:
@@ -282,6 +330,23 @@ Make the test scenarios cover more than API success. They should also verify at 
 Be specific and opinionated. The Coder agent will read this spec and build it literally.
 No human input. Fully autonomous.
 
+${(() => {
+  try {
+    const { buildGenerationContext } = require('../knowledge/contextBuilder');
+    const nicheSlug = dayState.research && dayState.research.nicheSlug;
+    if (nicheSlug) {
+      const ctx = buildGenerationContext(nicheSlug, `pp-${topPP.slug || slugify(topPP.productName || '')}`);
+      if (ctx && (ctx.pastFailures.length > 0 || ctx.knownEdgeCases.length > 0 || ctx.productPattern)) {
+        return `STRUCTURED INTELLIGENCE (from knowledge base):
+\`\`\`json
+${JSON.stringify(ctx, null, 2)}
+\`\`\`
+Use this data: check pastFailures to avoid repeating mistakes, use knownEdgeCases in your test scenarios, and reference productPattern for integration and billing decisions.`;
+      }
+    }
+  } catch (e) { /* non-fatal */ }
+  return '';
+})()}
 Go.`;
 
   const runId = await spawnAgent(`writer-${today}`, 'claude-haiku-4-5', 900, taskPrompt, 'writer', 'low');
@@ -307,6 +372,7 @@ async function checkAndSpawnBuildAndResearch(today, state) {
   const specPath = path.join(BASE_DIR, 'mvp', `${today}-spec.md`);
   const techResearchPath = path.join(BASE_DIR, 'mvp', `${today}-tech-research.md`);
   const acceptancePath = acceptanceArtifactPathForSpec(specPath);
+  const buildContractPath = buildContractArtifactPathForSpec(specPath);
 
   // Check build completion: dir exists with code files
   if (fs.existsSync(buildDir)) {
@@ -410,7 +476,9 @@ Go.`;
   // SPAWN CODER (parallel with researcher)
   if (fs.existsSync(specPath)) {
     writeSpecAcceptanceArtifact(specPath, acceptancePath);
+    writeBuildContractArtifact(specPath, buildContractPath);
     dayState.spec.acceptanceFile = `mvp/${path.basename(acceptancePath)}`;
+    dayState.spec.buildContractFile = `mvp/${path.basename(buildContractPath)}`;
   }
 
   const techResearchNote = fs.existsSync(techResearchPath)
@@ -431,6 +499,7 @@ CRITICAL: Read these files first:
 ${techResearchNote}
 ${coderHasBrief ? `6. products/${today}-${slug}/PRODUCT-BRIEF.md — Product brief with competitive context (helps with UX/copy decisions)` : ''}
 ${fs.existsSync(acceptancePath) ? `7. mvp/${path.basename(acceptancePath)} — Structured acceptance contract derived from the spec. Use it to keep routes, UI controls, pages, success criteria, and test scenarios aligned.` : ''}
+${fs.existsSync(buildContractPath) ? `8. mvp/${path.basename(buildContractPath)} — Archetype build contract. Treat this as the manufacturing contract for required pages, routes, entities, UI states, modules, auth, billing, and workflow behavior.` : ''}
 
 SCAFFOLD: A starter template has been copied to builds/${today}-${slug}/
 It includes: src/index.js (Express server with analytics + admin + waitlist wired up), src/models/db.js (SQLite with foundation tables + correct init),
@@ -444,6 +513,28 @@ BUILT-IN SAAS FEATURES (already working — do NOT rebuild):
 - Waitlist at /api/waitlist — shows banner on homepage for non-logged-in users. WAITLIST_MODE=true for pre-launch
 - Auth client shows usage badge (free calls remaining / Pro) and upgrade nudge automatically
 - Foundation tables: users_local, waitlist, analytics_events, admin_log — available for product-specific queries
+
+BUILD CONTRACT EXECUTION RULES:
+1. If the build contract and prose spec feel different, follow the build contract for implementation shape and use the prose spec for product detail/copy.
+2. Implement every required route in the build contract. Do not rename or omit contract routes unless the spec artifact itself requires it.
+3. Implement every required entity in the build contract in \`src/models/db.js\`. Entity names may be adapted to SQL table naming style, but the meaning and fields must remain clearly traceable.
+4. Implement every required page and required UI state in the build contract. The root page `/` is mandatory and must be the actual working product UI.
+5. Preserve all required shared modules from the build contract: auth, billing, waitlist, analytics, admin stats, plus any product-specific modules implied by the contract.
+6. Treat the scaffold as the default architecture for the archetype. Customize it, but do not replace the archetype shape with a different product pattern.
+7. Before finishing, compare your final code against BOTH artifacts:
+   - acceptance contract: user-visible behavior, flows, copy cues, success criteria
+   - build contract: pages, routes, entities, modules, UI states, auth/billing/workflow behavior
+
+IMPLEMENTATION CHECKLIST FROM CONTRACT:
+${fs.existsSync(buildContractPath) ? `
+- Required pages: read the contract file and make sure each page/purpose is visibly implemented.
+- Required API routes: implement each contract route in \`src/routes/api.js\` or equivalent mounted router.
+- Required entities: implement each contract entity and core fields in \`src/models/db.js\`.
+- Required UI states: ensure loading, empty, error, success, and any contract-specific states are real and testable in \`public/index.html\` + \`public/app.js\`.
+- Required auth behavior: ensure guest, protected-action, signed-in, and payment-limit flows match the contract.
+- Required billing behavior: ensure upgrade/paywall messaging and paid/free state cues are visible and human-readable.
+- Required workflow checks: the product should make these checks obviously true in code and UI, not just approximately true.
+` : '- No build contract artifact found; fall back to the spec and scaffold carefully.'}
 
 YOUR JOB: Customize the scaffold — do NOT recreate files from scratch. Specifically:
 1. Edit src/models/db.js — Add product-specific tables BELOW the "PRODUCT-SPECIFIC TABLES" comment. Keep foundation tables + lazy-init pattern intact.
@@ -481,6 +572,7 @@ QUALITY REQUIREMENTS (automated tests will verify these — build to pass):
 [ ] Frontend has an error display element for failed requests (class="error" or role="alert")
 [ ] All pages have navigation back to home (link to / or index.html)
 [ ] Form inputs have associated labels or aria-label attributes
+[ ] Final code reflects the contract-derived route names, entity names, workflow names, and UI states rather than generic placeholders
 
 No human input. Fully autonomous. Build it all.
 
@@ -629,7 +721,8 @@ Go.`;
     console.log(stdout.split('\n').slice(-5).join('\n'));
 
     const compliance = validateFactoryCompliance(buildDir, {
-      specPath: path.join(BASE_DIR, 'mvp', `${today}-spec.md`)
+      specPath: path.join(BASE_DIR, 'mvp', `${today}-spec.md`),
+      buildContractPath: path.join(BASE_DIR, 'mvp', `${today}-build-contract.json`)
     });
     fs.writeFileSync(complianceReport, compliance.report, 'utf8');
     dayState.debug.factoryCompliance = {
@@ -977,12 +1070,11 @@ Go.`;
 /**
  * Fill unfilled OG/Twitter Card/SEO placeholders with sensible defaults derived from existing page content.
  */
-function injectSEODefaults(landingDir, slug, productName) {
+function injectSEODefaults(landingDir, slug, productName, publicUrl) {
   const indexPath = path.join(landingDir, 'index.html');
   if (!fs.existsSync(indexPath)) return;
 
   let html = fs.readFileSync(indexPath, 'utf8');
-  if (!html.includes('__OG_') && !html.includes('__TWITTER_') && !html.includes('__META_KEYWORDS__') && !html.includes('__CANONICAL_URL__')) return;
 
   // Extract existing title and description from the page
   const titleMatch = html.match(/<title>([^<]*)<\/title>/i);
@@ -990,8 +1082,7 @@ function injectSEODefaults(landingDir, slug, productName) {
   const title = titleMatch ? titleMatch[1] : productName;
   const desc = descMatch ? descMatch[1] : `${productName} — join the waitlist for early access.`;
 
-  const dashboardUrl = process.env.MAMBA_DASHBOARD_URL || 'http://localhost:3000';
-  const pageUrl = `${dashboardUrl}/products/${path.basename(path.dirname(landingDir))}/landing/index.html`;
+  const pageUrl = publicUrl || '';
 
   // Replace unfilled placeholders with defaults
   const defaults = {
@@ -1012,6 +1103,14 @@ function injectSEODefaults(landingDir, slug, productName) {
     }
   }
 
+  if (pageUrl) {
+    html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${pageUrl}">`);
+    html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${pageUrl}">`);
+  } else {
+    html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>\s*/i, '');
+    html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/i, '');
+  }
+
   fs.writeFileSync(indexPath, html, 'utf8');
   console.log(`[seo] Injected SEO defaults for ${slug}`);
 }
@@ -1020,9 +1119,8 @@ function injectSEODefaults(landingDir, slug, productName) {
  * Generate robots.txt and sitemap.xml for a landing page.
  */
 function generateSitemapAndRobots(landingDir, slug, liveUrl) {
-  const dashboardUrl = process.env.MAMBA_DASHBOARD_URL || 'http://localhost:3000';
-  const productDir = path.basename(path.dirname(landingDir));
-  const baseUrl = liveUrl || `${dashboardUrl}/products/${productDir}/landing`;
+  if (!liveUrl) return;
+  const baseUrl = liveUrl;
   const today = new Date().toISOString().split('T')[0];
 
   const robotsTxt = `User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`;
@@ -1107,7 +1205,7 @@ async function checkAndSpawnLandingPage(today, state) {
     // Auto-inject tracking if not already present
     injectLandingTracking(landingDir, slug);
     // Fill in SEO defaults for any unfilled OG/Twitter card placeholders
-    injectSEODefaults(landingDir, slug, dayState.topProduct || slug);
+    injectSEODefaults(landingDir, slug, dayState.topProduct || slug, dayState.deploy && dayState.deploy.liveUrl);
     // Inject retargeting pixels (FB Pixel + GA4) if configured
     injectRetargetingPixels(landingDir, slug);
     // Generate sitemap.xml and robots.txt
@@ -1508,6 +1606,11 @@ Deployed successfully. Render will auto-build from the GitHub repo.
     dayState.deploy.githubRepo = `https://github.com/${ghUser}/${repoName}`;
     dayState.deploy.renderServiceId = renderData && renderData.service ? renderData.service.id : null;
     dayState.deploy.file = `builds/${today}-${slug}/DEPLOY-REPORT.md`;
+    const landingDir = path.join(BASE_DIR, 'products', `${today}-${slug}`, 'landing');
+    if (fs.existsSync(path.join(landingDir, 'index.html'))) {
+      injectSEODefaults(landingDir, slug, productName, liveUrl);
+      generateSitemapAndRobots(landingDir, slug, liveUrl);
+    }
     const deployVerification = buildDeployVerificationArtifact({
       today,
       slug,
@@ -2117,6 +2220,8 @@ Go.`;
 }
 
 module.exports = {
+  injectSEODefaults,
+  generateSitemapAndRobots,
   checkAndSpawnResearch,
   checkAndSpawnSpec,
   checkAndSpawnBuildAndResearch,

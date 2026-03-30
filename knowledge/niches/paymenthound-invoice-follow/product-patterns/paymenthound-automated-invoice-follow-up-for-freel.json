@@ -1,0 +1,24 @@
+{
+  "name": "PaymentHound — Automated Invoice Follow-Up for Freelancers",
+  "solves_pain_point_ids": [
+    "pp-paymenthound-automated-invoice-follow-up-for-freel"
+  ],
+  "required_features": [],
+  "likely_data_model": "",
+  "likely_integrations": [
+    "Email sending API (SendGrid/AWS SES)",
+    "calendar/scheduling system",
+    "payment status tracking",
+    "basic CRM for client history"
+  ],
+  "auth_needs": "email_only",
+  "billing_model": "subscription",
+  "risk_flags": [],
+  "acceptance_checks": [],
+  "confidence": 0.5,
+  "slug": "paymenthound-automated-invoice-follow-up-for-freel",
+  "id": "prd-paymenthound-automated-invoice-follow-up-for-freel",
+  "niche_id": "niche-paymenthound-invoice-follow",
+  "created_at": "2026-03-30T19:19:44.763Z",
+  "updated_at": "2026-03-30T19:19:44.763Z"
+}

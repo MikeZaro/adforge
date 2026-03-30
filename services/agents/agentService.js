@@ -13,7 +13,26 @@ const {
   recordAgentRunCost
 } = require('../analytics/factoryCostTelemetry');
 
+function resolveModel(label, model) {
+  try {
+    const configPath = path.join(BASE_DIR, 'config', 'model-config.json');
+    if (fs.existsSync(configPath)) {
+      const mc = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      // Match label prefix to config key (e.g. "marketing-plan-2026-03-28" → "marketing-plan")
+      for (const [key, val] of Object.entries(mc.agents || {})) {
+        if (label.startsWith(key)) return val;
+      }
+      // Check keep_sonnet list
+      for (const key of (mc.keep_sonnet || [])) {
+        if (label.startsWith(key)) return mc.default || 'claude-sonnet-4-6';
+      }
+    }
+  } catch (e) { /* fall through to passed model */ }
+  return model;
+}
+
 async function spawnAgent(label, model, timeout, taskPrompt, agentType, thinking) {
+  model = resolveModel(label, model);
   thinking = thinking || 'medium';
 
   // Inject available skills into the task prompt

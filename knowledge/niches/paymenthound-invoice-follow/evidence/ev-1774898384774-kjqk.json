@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/CustomerSuccess/comments/1nzge9f/whats_the_hardest_part_of_client_onboarding_to/",
+  "source_name": "Reddit r/CustomerSuccess",
+  "quote_or_summary": "\"Meeting Agent transcribes recording, auto-summarizes transcripts... another agent handles the repetitive stuff (collecting docs via forms, answering FAQs, helping clients with next steps, sending reminders)\"",
+  "date_found": "2026-03-30T19:19:44.774Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-onboardflow-automated-agency-client-onboarding"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898384774-kjqk",
+  "created_at": "2026-03-30T19:19:44.774Z"
+}

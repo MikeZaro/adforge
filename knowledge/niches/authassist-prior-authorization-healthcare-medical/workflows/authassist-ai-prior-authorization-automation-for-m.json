@@ -1,0 +1,31 @@
+{
+  "name": "AuthAssist — AI Prior Authorization Automation for Medical Practices Current Workflow",
+  "steps": [
+    "Connects to practice EHR (Epic, Cerner, Allscripts) via API or HL7",
+    "2. When physician orders a service requiring PA, AI automatically pulls patient chart data",
+    "3. Agent matches order to payer requirements (900+ payer rule sets)",
+    "4. Auto-fills PA forms with clinical justification, diagnosis codes, supporting documentation",
+    "5. Submits electronically via payer portals or fax",
+    "6. Monitors status, sends reminders, alerts when approved/denied",
+    "7. For denials: drafts appeal letter with clinical evidence"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "EHR integrations (FHIR APIs)",
+    "payer portal automation (RPA)",
+    "medical coding database",
+    "GPT-4 for clinical justification generation"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "Connects to practice EHR (Epic, Cerner, Allscripts) via API or HL7",
+    "2. When physician orders a service requiring PA, AI automatically pulls patient chart data",
+    "3. Agent matches order to payer requirements (900+ payer rule sets)"
+  ],
+  "slug": "authassist-ai-prior-authorization-automation-for-m",
+  "id": "wf-authassist-ai-prior-authorization-automation-for-m",
+  "niche_id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.051Z",
+  "updated_at": "2026-03-30T19:19:45.051Z"
+}

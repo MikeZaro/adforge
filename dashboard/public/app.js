@@ -2665,6 +2665,7 @@ function renderCpDeployVerification(plan, run, result, memory, diagnostics, agen
   const primaryAction = memory && memory.recommendedAction ? memory.recommendedAction : 'run_verification';
   const checks = result && Array.isArray(result.checks) ? result.checks : [];
   const history = memory && Array.isArray(memory.history) ? memory.history : [];
+  const recoveryOutcome = memory && memory.recoveryOutcome ? memory.recoveryOutcome : null;
   const controls = product && product.date && product.slug ? `
     <div class="cp-inline-actions">
       ${primaryAction === 'inspect_product'
@@ -2690,6 +2691,11 @@ function renderCpDeployVerification(plan, run, result, memory, diagnostics, agen
       ${result && result.preview ? `<div class="cp-strategy-note"><strong>Result:</strong> ${esc(result.preview)}</div>` : ''}
       ${checks.length ? `<div class="cp-signals">${checks.map((check) => `<span>${esc(check)}</span>`).join('')}</div>` : ''}
       ${result && result.notes ? `<div class="cp-strategy-note">${esc(result.notes)}</div>` : ''}
+      ${recoveryOutcome ? `<div class="cp-strategy-note"><strong>Recovery outcome:</strong> ${esc(recoveryOutcome.summary)}</div>` : ''}
+      ${recoveryOutcome && (recoveryOutcome.queuedAt || recoveryOutcome.status) ? `<div class="cp-theme-kpis">
+        ${recoveryOutcome.queuedAt ? `<span><strong>queued</strong> ${esc(elapsed(recoveryOutcome.queuedAt))} ago</span>` : ''}
+        ${recoveryOutcome.status ? `<span><strong>status</strong> ${esc(String(recoveryOutcome.status).replace(/_/g, ' '))}</span>` : ''}
+      </div>` : ''}
       ${history.length ? `<div class="cp-theme-history compact">${history.map((entry) => `<span title="${esc(`${entry.type} ${entry.outcome}${entry.notes ? `: ${entry.notes}` : ''}`)}">${esc(entry.type === 'result' ? entry.outcome : `run ${entry.outcome}`)}</span>`).join('')}</div>` : ''}
       ${renderCpDeployDiagnostics(diagnostics, agentLogs)}
       ${plan.file ? `<div class="cp-strategy-note">${esc(plan.file)}</div>` : ''}

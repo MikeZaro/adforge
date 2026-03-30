@@ -1,0 +1,33 @@
+{
+  "title": "BidBuilder — AI-Powered RFP Response Automation",
+  "slug": "bidbuilder-ai-powered-rfp-response-automation",
+  "summary": "Sales engineers and proposal teams spend massive bandwidth responding to RFPs (Request for Proposals) and RFQs (Request for Quotation). Each response requires: reading a 50-200 page RFP document, extracting questions, searching internal knowledge bases for answers (past proposals, product docs, case studies, compliance certs), writing tailored responses, coordinating with SMEs (legal, security, product), and formatting the final submission. One sales engineer described RFPs as \"tedious,\" another",
+  "triggering_event": "",
+  "current_workflow": "Sales engineers and proposal teams spend massive bandwidth responding to RFPs (Request for Proposals) and RFQs (Request for Quotation). Each response requires: reading a 50-200 page RFP document, extracting questions, searching internal knowledge bases for answers (past proposals, product docs, case",
+  "failure_points": [],
+  "severity": 8,
+  "frequency": "weekly",
+  "willingness_to_pay": "Existing RFP tools $200-500/user/mo (enterprise); SMB tool at $99-149/mo = accessible",
+  "automation_fit": 7,
+  "evidence_refs": [
+    "ev-1774898385206-iil2",
+    "ev-1774898385207-nt2x",
+    "ev-1774898385208-igzs",
+    "ev-1774898385210-jyzv"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-28-pain-points.md",
+  "source_rank": 5,
+  "scores": {
+    "pain": 8,
+    "market": 7,
+    "aiFit": 7,
+    "buildSpeed": 6,
+    "revenue": 7,
+    "composite": 7.1
+  },
+  "id": "pp-bidbuilder-ai-powered-rfp-response-automation",
+  "niche_id": "niche-crmautosync-crm-data-sales-b2b",
+  "created_at": "2026-03-30T19:19:45.203Z",
+  "updated_at": "2026-03-30T19:19:45.212Z"
+}

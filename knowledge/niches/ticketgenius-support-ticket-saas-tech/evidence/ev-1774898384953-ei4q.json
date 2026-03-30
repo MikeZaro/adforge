@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/smallbusiness/comments/1noa6lt/anyone_else_lose_their_mind_doing_bookkeeping/",
+  "source_name": "Reddit r/smallbusiness",
+  "quote_or_summary": "\"I was annoyed with the same thing and started building InvoiceRadar to solve this... doing bookkeeping every month has now been way more joyful than before.\"",
+  "date_found": "2026-03-30T19:19:44.953Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-reconcilebot-ai-bookkeeping-transaction-categoriza"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898384953-ei4q",
+  "created_at": "2026-03-30T19:19:44.953Z"
+}

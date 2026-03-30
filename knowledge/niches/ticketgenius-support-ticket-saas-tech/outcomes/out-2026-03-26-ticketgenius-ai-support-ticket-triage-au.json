@@ -1,0 +1,20 @@
+{
+  "id": "out-2026-03-26-ticketgenius-ai-support-ticket-triage-au",
+  "product_pattern_id": "prd-ticketgenius-ai-support-ticket-triage-auto-respons",
+  "pain_point_id": "pp-ticketgenius-ai-support-ticket-triage-auto-respons",
+  "niche_id": "niche-ticketgenius-support-ticket-saas-tech",
+  "built_product_slug": "ticketgenius-ai-support-ticket-triage-au",
+  "pipeline_date": "2026-03-26",
+  "deployed": false,
+  "signups": 1,
+  "qualified_leads": 0,
+  "conversion_rate": 0,
+  "retention_signal": null,
+  "support_burden": 0,
+  "demand_score": 0,
+  "funnel_stage_reached": "build",
+  "cull_reason": null,
+  "lessons": [],
+  "created_at": "2026-03-30T19:19:45.253Z",
+  "updated_at": "2026-03-30T19:19:45.253Z"
+}

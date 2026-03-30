@@ -1,0 +1,39 @@
+{
+  "name": "BidBuilder — AI-Powered RFP Response Automation Current Workflow",
+  "steps": [
+    "User uploads RFP document (PDF, Word, Excel)",
+    "2. AI parses RFP: extracts all questions, compliance requirements, submission format, deadline",
+    "3. Searches internal knowledge base:",
+    "- Past RFP responses (successful wins)",
+    "- Product documentation",
+    "- Case studies",
+    "- Compliance certifications (SOC 2, ISO 27001, GDPR)",
+    "- Team bios",
+    "4. For each question, AI generates draft response:",
+    "- Pulls relevant boilerplate from past responses",
+    "- Tailors language to this specific RFP (references client's industry, pain points)",
+    "- Flags questions requiring SME input (legal, security, custom feature requests)",
+    "5. Outputs formatted proposal draft (Word, PDF)",
+    "6. Proposal manager reviews, edits, coordinates SME input, finalizes",
+    "7. System tracks: response time, win rate, commonly asked questions (for future automation)"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "PDF parsing (complex RFP documents)",
+    "RAG system for knowledge base search",
+    "GPT-4 for response generation",
+    "Word/PDF export"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "User uploads RFP document (PDF, Word, Excel)",
+    "2. AI parses RFP: extracts all questions, compliance requirements, submission format, deadline",
+    "3. Searches internal knowledge base:"
+  ],
+  "slug": "bidbuilder-ai-powered-rfp-response-automation-curr",
+  "id": "wf-bidbuilder-ai-powered-rfp-response-automation-curr",
+  "niche_id": "niche-crmautosync-crm-data-sales-b2b",
+  "created_at": "2026-03-30T19:19:45.213Z",
+  "updated_at": "2026-03-30T19:19:45.213Z"
+}

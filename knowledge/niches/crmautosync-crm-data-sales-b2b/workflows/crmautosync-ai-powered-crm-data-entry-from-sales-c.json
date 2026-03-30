@@ -1,0 +1,32 @@
+{
+  "name": "CRMAutoSync — AI-Powered CRM Data Entry from Sales Calls Current Workflow",
+  "steps": [
+    "Integrates with phone system (Zoom, Teams, RingCentral, dialers) to capture call audio",
+    "2. Transcribes call in real-time (Whisper or Deepgram)",
+    "3. AI extracts structured data: deal stage changes, next steps, pain points discussed, objections, budget mentioned, decision timeline",
+    "4. Automatically writes CRM note summary (2-3 sentences capturing key points)",
+    "5. Updates CRM fields via API (Salesforce, HubSpot, Pipedrive)",
+    "6. Sends Slack notification: \"CRM updated for [Lead Name]. Review here if changes needed.\"",
+    "7. Rep can approve or edit within Slack, changes sync back to CRM"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "Call recording integrations (Zoom/Teams SDKs)",
+    "speech-to-text (Whisper/Deepgram)",
+    "GPT-4 for structured extraction",
+    "CRM APIs (Salesforce/HubSpot)",
+    "Slack/Teams notification system"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "Integrates with phone system (Zoom, Teams, RingCentral, dialers) to capture call audio",
+    "2. Transcribes call in real-time (Whisper or Deepgram)",
+    "3. AI extracts structured data: deal stage changes, next steps, pain points discussed, objections, budget mentioned, decision timeline"
+  ],
+  "slug": "crmautosync-ai-powered-crm-data-entry-from-sales-c",
+  "id": "wf-crmautosync-ai-powered-crm-data-entry-from-sales-c",
+  "niche_id": "niche-crmautosync-crm-data-sales-b2b",
+  "created_at": "2026-03-30T19:19:45.151Z",
+  "updated_at": "2026-03-30T19:19:45.151Z"
+}

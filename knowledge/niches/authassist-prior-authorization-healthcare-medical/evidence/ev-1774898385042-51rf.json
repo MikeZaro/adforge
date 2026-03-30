@@ -1,0 +1,14 @@
+{
+  "source_type": "web",
+  "source_url": "https://www.rand.org/pubs/commentary/2025/07/the-health-care-system-is-broken-and-prior-authorization.html",
+  "source_name": "RAND Report July 2025",
+  "quote_or_summary": "\"On average, physicians complete 43 prior authorizations per week, dedicating over 16 hours filling out forms\"",
+  "date_found": "2026-03-30T19:19:45.042Z",
+  "credibility_score": 0.85,
+  "linked_pain_point_ids": [
+    "pp-authassist-ai-prior-authorization-automation-for-m"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898385042-51rf",
+  "created_at": "2026-03-30T19:19:45.042Z"
+}

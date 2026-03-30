@@ -35,6 +35,11 @@ function loadSocialConfig() {
   }
 }
 
+function canDirectPostToTwitter() {
+  loadSocialConfig();
+  return isSocialPostingEnabled() && !!(socialConfig && socialConfig.twitter && socialConfig.twitter.api_key);
+}
+
 async function postToTwitter(tweets) {
   if (!isSocialPostingEnabled()) return [];
   if (!socialConfig || !socialConfig.twitter || !socialConfig.twitter.api_key) return [];
@@ -270,6 +275,54 @@ function saveDrafts(contentDir, draftsData) {
   fs.writeFileSync(getDraftsPath(contentDir), JSON.stringify(draftsData, null, 2), 'utf8');
 }
 
+function savePostedIds(contentDir, platform, sectionId, type, postedAt, urls = []) {
+  const postedIdsFile = path.join(contentDir, 'POSTED-IDS.json');
+  let postedIds = [];
+  if (fs.existsSync(postedIdsFile)) {
+    try { postedIds = JSON.parse(fs.readFileSync(postedIdsFile, 'utf8')); } catch (e) { /* ignore */ }
+  }
+  for (const url of urls) {
+    const tweetMatch = String(url || '').match(/status\/(\d+)/);
+    if (tweetMatch && !postedIds.some((p) => p.id === tweetMatch[1])) {
+      postedIds.push({ id: tweetMatch[1], platform, section: sectionId, type, postedAt });
+    }
+  }
+  if (postedIds.length > 0) {
+    fs.writeFileSync(postedIdsFile, JSON.stringify(postedIds, null, 2), 'utf8');
+  }
+}
+
+function buildDraftRecord(item, productName, slug, landingUrl, now, contentDir) {
+  let content;
+  if (item.platform === 'twitter' && item.type === 'thread') {
+    content = item._content
+      .split(/\n+(?=\*{0,2}Tweet\s*\d|\d+[.)]\s)/)
+      .map(t => t.replace(/^\*{0,2}Tweet\s*\d+\s*(?:\([^)]*\))?:?\*{0,2}\s*/i, '').replace(/^---\s*$/gm, '').trim())
+      .filter(t => t.length > 10 && !t.startsWith('|') && !t.startsWith('#'));
+    if (content.length === 0) content = [item._content.substring(0, 280)];
+  } else if (item.platform === 'reddit') {
+    const redditPost = parseRedditContent(contentDir, item.contentRef || item.section);
+    content = redditPost || { title: productName, body: item._content, subreddit: 'entrepreneur' };
+  } else if (item.platform === 'linkedin') {
+    content = parseLinkedInContent(contentDir) || item._content;
+  } else {
+    content = item._content;
+  }
+
+  return {
+    id: item.section,
+    platform: item.platform,
+    type: item.type || 'post',
+    content,
+    slug,
+    productName,
+    landingUrl: landingUrl || null,
+    scheduledFor: `${item.date}T${item.time}:00`,
+    status: 'pending',
+    createdAt: now.toISOString()
+  };
+}
+
 /**
  * Load all pending drafts across all products.
  */
@@ -335,6 +388,7 @@ async function checkAndPostSocial(date, state) {
   const productName = dayState.topProduct || slug;
   const landingUrl = dayState.landingPage && dayState.landingPage.liveUrl;
   let newDrafts = 0;
+  let directPosts = 0;
 
   // Prepare all ready items (scheduled time has passed, not already drafted/posted)
   const readyItems = schedule.filter(item => {
@@ -348,48 +402,46 @@ async function checkAndPostSocial(date, state) {
     return true;
   });
 
-  // Inject UTM links and save as drafts
+  // Inject UTM links and publish directly to Twitter when possible; otherwise save drafts.
   for (const item of readyItems) {
     if (landingUrl) {
       item._content = injectUtmLinks(item._content, landingUrl, item.platform, item.type, slug, item.section);
     }
 
-    // Parse content into platform-specific format
-    let content;
-    if (item.platform === 'twitter' && item.type === 'thread') {
-      content = item._content
-        .split(/\n+(?=\*{0,2}Tweet\s*\d|\d+[.)]\s)/)
-        .map(t => t.replace(/^\*{0,2}Tweet\s*\d+\s*(?:\([^)]*\))?:?\*{0,2}\s*/i, '').replace(/^---\s*$/gm, '').trim())
-        .filter(t => t.length > 10 && !t.startsWith('|') && !t.startsWith('#'));
-      if (content.length === 0) content = [item._content.substring(0, 280)];
-    } else if (item.platform === 'reddit') {
-      const redditPost = parseRedditContent(contentDir, item.contentRef || item.section);
-      content = redditPost || { title: productName, body: item._content, subreddit: 'entrepreneur' };
-    } else if (item.platform === 'linkedin') {
-      content = parseLinkedInContent(contentDir) || item._content;
-    } else {
-      content = item._content;
+    const draftRecord = buildDraftRecord(item, productName, slug, landingUrl, now, contentDir);
+    if (item.platform === 'twitter' && canDirectPostToTwitter()) {
+      const tweets = Array.isArray(draftRecord.content)
+        ? draftRecord.content
+        : [String(draftRecord.content || '').substring(0, 280)];
+      const posted = await postToTwitter(tweets);
+      const urls = posted.filter((r) => r.url).map((r) => r.url);
+      if (urls.length > 0) {
+        const postedAt = new Date().toISOString();
+        dayState.socialPost.posted.push(item.section);
+        savePostedIds(contentDir, 'twitter', item.section, item.type || 'post', postedAt, urls);
+        directPosts++;
+        console.log(`[social] Auto-posted twitter/${item.section} for ${productName}`);
+        continue;
+      }
+      draftRecord.lastError = posted.map((r) => r.error).filter(Boolean).join(', ') || 'Twitter auto-post failed';
+      draftRecord.autoPostAttemptedAt = new Date().toISOString();
     }
 
-    draftsData.drafts.push({
-      id: item.section,
-      platform: item.platform,
-      type: item.type || 'post',
-      content,
-      slug,
-      productName,
-      landingUrl: landingUrl || null,
-      scheduledFor: `${item.date}T${item.time}:00`,
-      status: 'pending',
-      createdAt: now.toISOString()
-    });
+    draftsData.drafts.push(draftRecord);
     newDrafts++;
   }
 
-  if (newDrafts > 0) {
+  if (newDrafts > 0 || directPosts > 0) {
     saveDrafts(contentDir, draftsData);
-    dayState.socialPost.status = 'drafts_ready';
     dayState.socialPost.pendingDrafts = draftsData.drafts.filter(d => d.status === 'pending').length;
+    dayState.socialPost.status = dayState.socialPost.pendingDrafts > 0 ? 'drafts_ready' : 'active';
+  }
+
+  if (directPosts > 0) {
+    console.log(`[social] ${directPosts} twitter post(s) published directly for ${productName}`);
+  }
+
+  if (newDrafts > 0) {
     console.log(`[social] ${newDrafts} draft(s) saved for ${productName} — awaiting approval`);
 
     // Send email notification
@@ -609,6 +661,8 @@ module.exports = {
   publishGrowthDraftSet,
   buildUtmUrl,
   injectUtmLinks,
+  canDirectPostToTwitter,
+  buildDraftRecord,
   getAllPendingDrafts,
   postApprovedDraft,
   editDraft,

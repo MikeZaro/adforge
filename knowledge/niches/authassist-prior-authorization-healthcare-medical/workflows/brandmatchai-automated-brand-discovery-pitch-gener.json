@@ -1,0 +1,34 @@
+{
+  "name": "BrandMatchAI — Automated Brand Discovery & Pitch Generation for Content Creators Current Workflow",
+  "steps": [
+    "Creator connects YouTube/Instagram/TikTok analytics (OAuth)",
+    "2. AI analyzes their niche, audience demographics, engagement rate, content themes",
+    "3. Agent searches for brands in their niche (web scraping, LinkedIn, Product Hunt, Crunchbase)",
+    "4. Filters brands by: active sponsorship history, marketing budget indicators, brand-creator fit score",
+    "5. Finds contact emails (LinkedIn scraping, Hunter.io, company website crawling)",
+    "6. Generates personalized pitch email: references brand's recent campaigns, explains audience fit, proposes collaboration ideas",
+    "7. Sends pitches (or queues for creator approval), tracks opens/replies, auto-follows up after 7 days",
+    "8. Dashboard shows: pitches sent, reply rate, meetings booked, deals closed"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "Social media API integrations",
+    "web scraping (brand discovery)",
+    "email finder APIs",
+    "GPT-4 for pitch generation",
+    "email tracking (Mailtrack",
+    "SendGrid)"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "Creator connects YouTube/Instagram/TikTok analytics (OAuth)",
+    "2. AI analyzes their niche, audience demographics, engagement rate, content themes",
+    "3. Agent searches for brands in their niche (web scraping, LinkedIn, Product Hunt, Crunchbase)"
+  ],
+  "slug": "brandmatchai-automated-brand-discovery-pitch-gener",
+  "id": "wf-brandmatchai-automated-brand-discovery-pitch-gener",
+  "niche_id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.069Z",
+  "updated_at": "2026-03-30T19:19:45.069Z"
+}

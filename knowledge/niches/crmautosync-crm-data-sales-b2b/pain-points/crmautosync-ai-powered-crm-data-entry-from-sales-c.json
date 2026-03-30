@@ -1,0 +1,31 @@
+{
+  "title": "CRMAutoSync — AI-Powered CRM Data Entry from Sales Calls",
+  "slug": "crmautosync-ai-powered-crm-data-entry-from-sales-c",
+  "summary": "Sales reps hate updating CRMs after every call. It's tedious, breaks their flow, and feels pointless — yet sales leaders need accurate data to forecast and manage pipelines. The typical workflow: after a 30-minute call, reps spend 5-10 minutes typing notes, updating deal stage, logging next steps, and filling out custom fields. Sales leaders estimate \"2 hours/day on CRM admin,\" but reps say \"15-30 minutes/day\" — the disconnect shows reps are underlogging. Result: 80% of CRM data is incomplete or",
+  "triggering_event": "",
+  "current_workflow": "Sales reps hate updating CRMs after every call. It's tedious, breaks their flow, and feels pointless — yet sales leaders need accurate data to forecast and manage pipelines. The typical workflow: after a 30-minute call, reps spend 5-10 minutes typing notes, updating deal stage, logging next steps, a",
+  "failure_points": [],
+  "severity": 8,
+  "frequency": "weekly",
+  "willingness_to_pay": "Existing CRM tools $50-150/user/mo; call recording tools $50-100/user/mo; AI auto-update would justify $50-100/mo addon",
+  "automation_fit": 9,
+  "evidence_refs": [
+    "ev-1774898385145-xtgr",
+    "ev-1774898385148-q8ct"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-28-pain-points.md",
+  "source_rank": 1,
+  "scores": {
+    "pain": 8,
+    "market": 10,
+    "aiFit": 9,
+    "buildSpeed": 6,
+    "revenue": 8,
+    "composite": 8.3
+  },
+  "id": "pp-crmautosync-ai-powered-crm-data-entry-from-sales-c",
+  "niche_id": "niche-crmautosync-crm-data-sales-b2b",
+  "created_at": "2026-03-30T19:19:45.142Z",
+  "updated_at": "2026-03-30T19:19:45.149Z"
+}

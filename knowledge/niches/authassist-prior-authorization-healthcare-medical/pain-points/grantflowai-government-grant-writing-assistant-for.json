@@ -1,0 +1,33 @@
+{
+  "title": "GrantFlowAI — Government Grant Writing Assistant for Nonprofits",
+  "slug": "grantflowai-government-grant-writing-assistant-for",
+  "summary": "Nonprofit grant writers spend 10-15 hours per government grant application, and one frustrated writer called them \"so tedious!\" The process involves: reading 50+ page RFP documents, extracting requirements, pulling boilerplate from past proposals, tailoring content to the specific funder, ensuring compliance with formatting/word limits, coordinating with program staff for data, and proofreading. Government grants are especially painful due to strict compliance requirements. Many small nonprofits",
+  "triggering_event": "",
+  "current_workflow": "Nonprofit grant writers spend 10-15 hours per government grant application, and one frustrated writer called them \"so tedious!\" The process involves: reading 50+ page RFP documents, extracting requirements, pulling boilerplate from past proposals, tailoring content to the specific funder, ensuring c",
+  "failure_points": [],
+  "severity": 8,
+  "frequency": "weekly",
+  "willingness_to_pay": "Existing tools $99-299/mo; a government-grant-specific tool at $149-249/mo could differentiate",
+  "automation_fit": 8,
+  "evidence_refs": [
+    "ev-1774898385098-xdtt",
+    "ev-1774898385100-1tlb",
+    "ev-1774898385102-96jb",
+    "ev-1774898385103-3owy"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-27-pain-points.md",
+  "source_rank": 4,
+  "scores": {
+    "pain": 8,
+    "market": 7,
+    "aiFit": 8,
+    "buildSpeed": 6,
+    "revenue": 7,
+    "composite": 7.4
+  },
+  "id": "pp-grantflowai-government-grant-writing-assistant-for",
+  "niche_id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.096Z",
+  "updated_at": "2026-03-30T19:19:45.104Z"
+}

@@ -1,0 +1,31 @@
+{
+  "name": "TicketGenius Support Ticket (SaaS/Tech)",
+  "description": "**Top Opportunity: AI Support Ticket Triage & Auto-Response for SMB SaaS.** Small SaaS companies report 20%+ of their support volume consists of the same repetitive questions. Current tools are either enterprise-priced ($1000+/mo) or require complex setup. An AI agent that reads incoming tickets, au",
+  "target_users": [
+    "Support Manager, CS Lead",
+    "Small Business Owner, Bookkeeper",
+    "In-house Recruiter, HR Generalist",
+    "Contractor, PM",
+    "Proposal Manager, BD Lead"
+  ],
+  "common_tools": [
+    "Zendesk AI",
+    "Intercom Fin",
+    "Freshdesk (all $500-2000+/mo for AI features)",
+    "eesel AI",
+    "Crisp (emerging players)",
+    "QBO auto-categorization (often wrong)",
+    "Botkeeper ($500+/mo)",
+    "Uncat",
+    "Vic.ai (enterprise)",
+    "Calendly (scheduling only"
+  ],
+  "compliance_flags": [],
+  "monetization_patterns": [
+    "subscription"
+  ],
+  "slug": "ticketgenius-support-ticket-saas-tech",
+  "id": "niche-ticketgenius-support-ticket-saas-tech",
+  "created_at": "2026-03-30T19:19:44.918Z",
+  "updated_at": "2026-03-30T19:19:44.918Z"
+}

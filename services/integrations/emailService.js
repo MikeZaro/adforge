@@ -76,20 +76,25 @@ async function sendLifecycleEmail({ to, subject, body, productName, replyTag }) 
     const safeProduct = productName || 'Mamba';
     const fromName = safeProduct;
     const replySuffix = replyTag ? `+${replyTag}` : '';
-    const html = String(body || '')
-      .split('\n')
-      .map(line => `<p>${line}</p>`)
-      .join('');
+
+    // If body already contains HTML tags, use it as-is. Otherwise wrap in <p> tags.
+    const isHtml = String(body || '').includes('<') && String(body || '').includes('>');
+    const html = isHtml ? body : String(body || '').split('\n').map(line => `<p>${line}</p>`).join('');
+    const text = isHtml ? String(body || '').replace(/<[^>]+>/g, '') : body || '';
 
     await emailTransport.sendMail({
       from: `"${fromName}" <${emailConfig.defaults.smtp_user}>`,
       replyTo: `"${fromName} Support" <${emailConfig.defaults.smtp_user.replace('@', `${replySuffix}@`)}>`,
       to,
       subject: subject || `Update from ${safeProduct}`,
-      text: body || '',
+      text,
       html
     });
     console.log(`[email] Lifecycle email sent to ${to} for ${safeProduct}`);
+
+    // Track email send for analytics
+    try { trackEmailSend(to, subject, safeProduct); } catch (te) { /* non-critical */ }
+
     return true;
   } catch (e) {
     console.error('[email] Lifecycle send failed:', e.message);
@@ -97,6 +102,106 @@ async function sendLifecycleEmail({ to, subject, body, productName, replyTag }) 
   }
 }
 
+// ---------------------------------------------------------------------------
+// Email Performance Tracking
+// ---------------------------------------------------------------------------
+
+const EMAIL_METRICS_PATH = path.join(BASE_DIR, 'knowledge', 'email-metrics.json');
+
+function loadEmailMetrics() {
+  try { if (fs.existsSync(EMAIL_METRICS_PATH)) return JSON.parse(fs.readFileSync(EMAIL_METRICS_PATH, 'utf8')); } catch (e) { /* ignore */ }
+  return { sends: [], performance: {}, updatedAt: null };
+}
+
+function saveEmailMetrics(metrics) {
+  metrics.updatedAt = new Date().toISOString();
+  try { fs.writeFileSync(EMAIL_METRICS_PATH, JSON.stringify(metrics, null, 2), 'utf8'); } catch (e) { /* ignore */ }
+}
+
+function trackEmailSend(to, subject, productName) {
+  const metrics = loadEmailMetrics();
+  metrics.sends.push({
+    to,
+    subject,
+    product: productName,
+    sentAt: new Date().toISOString(),
+    replied: false,
+    clicked: false
+  });
+  // Keep last 500 sends
+  if (metrics.sends.length > 500) metrics.sends = metrics.sends.slice(-500);
+  saveEmailMetrics(metrics);
+}
+
+/**
+ * Record that a user replied to an email (called from email reply processor).
+ */
+function trackEmailReply(email) {
+  const metrics = loadEmailMetrics();
+  const recent = metrics.sends.filter(s => s.to === email).reverse();
+  if (recent.length > 0 && !recent[0].replied) {
+    recent[0].replied = true;
+    recent[0].repliedAt = new Date().toISOString();
+    saveEmailMetrics(metrics);
+  }
+}
+
+/**
+ * Get email performance intelligence for agent prompts.
+ * Analyzes which subject lines and drip steps get replies.
+ */
+function getEmailIntelligence() {
+  const metrics = loadEmailMetrics();
+  if (metrics.sends.length < 5) return '';
+
+  const total = metrics.sends.length;
+  const replies = metrics.sends.filter(s => s.replied).length;
+  const replyRate = ((replies / total) * 100).toFixed(1);
+
+  // Find best-performing subject patterns
+  const subjectPerf = {};
+  for (const send of metrics.sends) {
+    // Normalize subject to pattern (strip product names, numbers)
+    const pattern = (send.subject || '').replace(/[A-Z][a-zA-Z]+(?:[\s-][A-Z][a-zA-Z]+)*/g, '[Product]').replace(/\d+/g, 'N');
+    if (!subjectPerf[pattern]) subjectPerf[pattern] = { sent: 0, replied: 0 };
+    subjectPerf[pattern].sent++;
+    if (send.replied) subjectPerf[pattern].replied++;
+  }
+
+  const bestSubjects = Object.entries(subjectPerf)
+    .filter(([, v]) => v.sent >= 3)
+    .map(([pattern, v]) => ({ pattern, rate: v.replied / v.sent, sent: v.sent }))
+    .sort((a, b) => b.rate - a.rate)
+    .slice(0, 3);
+
+  let intel = `EMAIL PERFORMANCE (${total} sent, ${replyRate}% reply rate):\n`;
+  if (bestSubjects.length > 0) {
+    intel += 'Best subject patterns:\n';
+    for (const s of bestSubjects) {
+      intel += `- "${s.pattern}" — ${(s.rate * 100).toFixed(0)}% reply rate (${s.sent} sent)\n`;
+    }
+  }
+
+  // Per-product performance
+  const byProduct = {};
+  for (const send of metrics.sends) {
+    const p = send.product || 'unknown';
+    if (!byProduct[p]) byProduct[p] = { sent: 0, replied: 0 };
+    byProduct[p].sent++;
+    if (send.replied) byProduct[p].replied++;
+  }
+
+  const products = Object.entries(byProduct).filter(([, v]) => v.sent >= 2);
+  if (products.length > 0) {
+    intel += 'By product:\n';
+    for (const [name, v] of products) {
+      intel += `- ${name}: ${v.replied}/${v.sent} replies (${((v.replied / v.sent) * 100).toFixed(0)}%)\n`;
+    }
+  }
+
+  return intel;
+}
+
 function getEmailConfig() { return emailConfig; }
 
-module.exports = { initEmail, sendConfirmationEmail, sendLifecycleEmail, canSendEmail, getEmailConfig };
+module.exports = { initEmail, sendConfirmationEmail, sendLifecycleEmail, canSendEmail, getEmailConfig, trackEmailReply, getEmailIntelligence, loadEmailMetrics };

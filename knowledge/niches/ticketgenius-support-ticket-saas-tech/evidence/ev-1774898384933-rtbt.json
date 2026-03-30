@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/automation/comments/1o2s7vz/has_anyone_automated_customer_support_completely/",
+  "source_name": "Reddit r/automation",
+  "quote_or_summary": "\"AI handles repetitive queries, while teams focus on more nuanced conversations.\"",
+  "date_found": "2026-03-30T19:19:44.933Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-ticketgenius-ai-support-ticket-triage-auto-respons"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898384933-rtbt",
+  "created_at": "2026-03-30T19:19:44.933Z"
+}

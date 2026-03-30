@@ -1,0 +1,30 @@
+{
+  "name": "ReviewPilot — Multi-Location Google Review Response Automation Current Workflow",
+  "steps": [
+    "Agent monitors Google Business Profile API for new reviews across all locations (real-time webhooks)",
+    "2. AI analyzes review sentiment and key points (positive: service quality, negative: wait time, staff behavior)",
+    "3. Generates personalized response in brand voice (configurable: formal, friendly, professional)",
+    "4. Auto-posts response to Google (or queues for human approval if negative/complex)",
+    "5. Flags critical issues (1-2 star reviews mentioning safety, fraud, legal) for immediate human attention",
+    "6. Dashboard shows response rate, sentiment trends, location performance"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "Google Business Profile API",
+    "sentiment analysis (GPT-4)",
+    "response generation with brand voice tuning",
+    "webhook monitoring"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "Agent monitors Google Business Profile API for new reviews across all locations (real-time webhooks)",
+    "2. AI analyzes review sentiment and key points (positive: service quality, negative: wait time, staff behavior)",
+    "3. Generates personalized response in brand voice (configurable: formal, friendly, professional)"
+  ],
+  "slug": "reviewpilot-multi-location-google-review-response-",
+  "id": "wf-reviewpilot-multi-location-google-review-response-",
+  "niche_id": "niche-paymenthound-invoice-follow",
+  "created_at": "2026-03-30T19:19:44.801Z",
+  "updated_at": "2026-03-30T19:19:44.801Z"
+}

@@ -39,6 +39,7 @@ app.get('/favicon.ico', (req, res) => res.status(204).end());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/builds', express.static(path.join(BASE_DIR, 'builds')));
 app.use('/products', express.static(path.join(BASE_DIR, 'products')));
+app.use('/legal', express.static(path.join(BASE_DIR, 'legal')));
 
 // --- Routes ---
 const statusRoutes = require('./routes/status');

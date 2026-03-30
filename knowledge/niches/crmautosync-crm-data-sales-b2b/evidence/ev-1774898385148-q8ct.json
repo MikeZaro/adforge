@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/SaaS/comments/1qk7y04/i_automated_my_expense_tracking_with_an_ai/",
+  "source_name": "Multiple SaaS",
+  "quote_or_summary": "Pattern of \"tedious\" manual data entry tasks being prime automation targets",
+  "date_found": "2026-03-30T19:19:45.148Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-crmautosync-ai-powered-crm-data-entry-from-sales-c"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898385148-q8ct",
+  "created_at": "2026-03-30T19:19:45.148Z"
+}

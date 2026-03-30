@@ -1,0 +1,40 @@
+{
+  "name": "StatusFlow — AI-Powered Consultant Status Report Generator Current Workflow",
+  "steps": [
+    "Integrates with calendar (Google/Outlook) to track client meetings",
+    "2. Joins Zoom/Teams calls automatically, records audio (with permission)",
+    "3. AI transcribes and extracts:",
+    "- Key decisions made",
+    "- Action items assigned (with owners)",
+    "- Blockers/risks raised",
+    "- Client feedback/concerns",
+    "- Next meeting agenda items",
+    "4. Every Friday, AI generates status report for each client:",
+    "- **This Week:** Summary of meetings, decisions, progress on deliverables",
+    "- **Next Week:** Planned activities, upcoming milestones",
+    "- **Blockers:** Issues needing client input or escalation",
+    "- **Metrics:** Hours billed, deliverables completed",
+    "5. Consultant reviews, edits, approves",
+    "6. Auto-sends via email or uploads to project management system (Asana, Monday, SharePoint)"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "Calendar integrations",
+    "Zoom/Teams call recording",
+    "speech-to-text",
+    "GPT-4 for summarization",
+    "email/PM tool integrations"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "Integrates with calendar (Google/Outlook) to track client meetings",
+    "2. Joins Zoom/Teams calls automatically, records audio (with permission)",
+    "3. AI transcribes and extracts:"
+  ],
+  "slug": "statusflow-ai-powered-consultant-status-report-gen",
+  "id": "wf-statusflow-ai-powered-consultant-status-report-gen",
+  "niche_id": "niche-crmautosync-crm-data-sales-b2b",
+  "created_at": "2026-03-30T19:19:45.195Z",
+  "updated_at": "2026-03-30T19:19:45.195Z"
+}

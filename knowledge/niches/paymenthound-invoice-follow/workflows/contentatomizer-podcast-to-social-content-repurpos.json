@@ -1,0 +1,35 @@
+{
+  "name": "ContentAtomizer — Podcast-to-Social Content Repurposing Engine Current Workflow",
+  "steps": [
+    "User uploads podcast episode (audio/video file or RSS feed link)",
+    "2. AI transcribes with speaker labels (Whisper API or Deepgram)",
+    "3. Agent analyzes transcript for key moments: insights, stories, data points, controversial takes, actionable tips",
+    "4. Generates 20+ assets:",
+    "- 5-8 short video clips (15-90 sec) with animated captions",
+    "- 10-15 text quote cards for LinkedIn/Twitter",
+    "- 1 long-form blog post (SEO-optimized with headers)",
+    "- 5 tweet threads",
+    "- 3 LinkedIn posts",
+    "- Audiogram snippets",
+    "5. Outputs organized in folders by platform with suggested posting schedule"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "Whisper/Deepgram transcription",
+    "GPT-4 for moment analysis",
+    "video editing API (FFmpeg + caption overlay)",
+    "image generation for quote cards"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "User uploads podcast episode (audio/video file or RSS feed link)",
+    "2. AI transcribes with speaker labels (Whisper API or Deepgram)",
+    "3. Agent analyzes transcript for key moments: insights, stories, data points, controversial takes, actionable tips"
+  ],
+  "slug": "contentatomizer-podcast-to-social-content-repurpos",
+  "id": "wf-contentatomizer-podcast-to-social-content-repurpos",
+  "niche_id": "niche-paymenthound-invoice-follow",
+  "created_at": "2026-03-30T19:19:44.817Z",
+  "updated_at": "2026-03-30T19:19:44.817Z"
+}

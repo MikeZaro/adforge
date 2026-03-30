@@ -1,0 +1,32 @@
+{
+  "title": "MaintenanceFlow — AI Maintenance Coordinator for Property Managers",
+  "slug": "maintenanceflow-ai-maintenance-coordinator-for-pro",
+  "summary": "Small landlords (5-50 units) spend 5-10 hours per week coordinating maintenance requests between tenants and contractors. The process involves: receiving tenant complaint, assessing urgency, contacting multiple contractors for availability, scheduling, updating tenant on status, and following up on completion. This back-and-forth communication is repetitive, time-consuming, and easy to drop — leading to frustrated tenants and property damage from delayed repairs.",
+  "triggering_event": "",
+  "current_workflow": "Small landlords (5-50 units) spend 5-10 hours per week coordinating maintenance requests between tenants and contractors. The process involves: receiving tenant complaint, assessing urgency, contacting multiple contractors for availability, scheduling, updating tenant on status, and following up on ",
+  "failure_points": [],
+  "severity": 8,
+  "frequency": "weekly",
+  "willingness_to_pay": "PM software charges $9-49/mo; a focused AI coordination tool could charge $29-79/mo per property portfolio",
+  "automation_fit": 8,
+  "evidence_refs": [
+    "ev-1774898384853-jtii",
+    "ev-1774898384854-pzcj",
+    "ev-1774898384855-idfu"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-25-pain-points.md",
+  "source_rank": 2,
+  "scores": {
+    "pain": 8,
+    "market": 8,
+    "aiFit": 8,
+    "buildSpeed": 7,
+    "revenue": 8,
+    "composite": 7.9
+  },
+  "id": "pp-maintenanceflow-ai-maintenance-coordinator-for-pro",
+  "niche_id": "niche-leadscout-cold-outreach",
+  "created_at": "2026-03-30T19:19:44.851Z",
+  "updated_at": "2026-03-30T19:19:44.857Z"
+}

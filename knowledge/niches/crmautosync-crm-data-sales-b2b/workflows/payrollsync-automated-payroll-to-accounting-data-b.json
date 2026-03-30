@@ -1,0 +1,35 @@
+{
+  "name": "PayrollSync — Automated Payroll-to-Accounting Data Bridge Current Workflow",
+  "steps": [
+    "Connects to payroll system (Patriot, Gusto, ADP) via API or automated browser login",
+    "2. After each pay run, AI pulls payroll report: total gross pay, deductions (taxes, benefits), net pay, per-employee breakdown",
+    "3. Maps payroll categories to accounting categories (QuickBooks chart of accounts)",
+    "4. Auto-creates journal entries in QuickBooks:",
+    "- Debit: Payroll Expense (by employee or department)",
+    "- Credit: Bank Account (net pay), Payroll Liabilities (taxes withheld)",
+    "5. Sends Slack notification: \"Payroll synced to QuickBooks. Review journal entries here.\"",
+    "6. Bookkeeper reviews once, approves, data locked",
+    "7. Year-end: one-click report export for tax prep"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "Payroll system APIs (Gusto",
+    "ADP",
+    "Patriot)",
+    "QuickBooks API",
+    "category mapping system",
+    "Slack notifications"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "Connects to payroll system (Patriot, Gusto, ADP) via API or automated browser login",
+    "2. After each pay run, AI pulls payroll report: total gross pay, deductions (taxes, benefits), net pay, per-employee breakdown",
+    "3. Maps payroll categories to accounting categories (QuickBooks chart of accounts)"
+  ],
+  "slug": "payrollsync-automated-payroll-to-accounting-data-b",
+  "id": "wf-payrollsync-automated-payroll-to-accounting-data-b",
+  "niche_id": "niche-crmautosync-crm-data-sales-b2b",
+  "created_at": "2026-03-30T19:19:45.181Z",
+  "updated_at": "2026-03-30T19:19:45.181Z"
+}

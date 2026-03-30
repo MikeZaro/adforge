@@ -1,0 +1,30 @@
+{
+  "name": "HireFlow — AI Interview Scheduling & Resume Pre-Screening",
+  "solves_pain_point_ids": [
+    "pp-hireflow-ai-interview-scheduling-resume-pre-screen"
+  ],
+  "required_features": [
+    "**Resume Screening:** Connects to ATS (Greenhouse, Lever, Workday) or email inbox",
+    "2. AI parses resumes, extracts key qualifications, scores against job requirements",
+    "3. Auto-rejects clear mismatches (with polite template), queues borderline for human review",
+    "4. **Interview Scheduling:** Syncs with interviewer calendars (Google, Outlook)",
+    "5. Sends candidates self-scheduling links with available slots"
+  ],
+  "likely_data_model": "",
+  "likely_integrations": [
+    "ATS integrations",
+    "calendar APIs",
+    "resume parsing (PDF extraction + NER)",
+    "conversational AI for scheduling"
+  ],
+  "auth_needs": "email_only",
+  "billing_model": "usage_based",
+  "risk_flags": [],
+  "acceptance_checks": [],
+  "confidence": 0.5,
+  "slug": "hireflow-ai-interview-scheduling-resume-pre-screen",
+  "id": "prd-hireflow-ai-interview-scheduling-resume-pre-screen",
+  "niche_id": "niche-ticketgenius-support-ticket-saas-tech",
+  "created_at": "2026-03-30T19:19:44.981Z",
+  "updated_at": "2026-03-30T19:19:44.981Z"
+}

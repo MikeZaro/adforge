@@ -1,0 +1,31 @@
+{
+  "name": "CRMAutoSync CRM Data (Sales/B2B)",
+  "description": "**Top Opportunity: CRMAutoSync — AI-Powered CRM Data Entry from Sales Calls.** Sales reps spend 15-30 minutes daily on tedious CRM admin, breaking their flow and creating data quality issues (80% incomplete/wrong data). The pain is quantified, recurring, and currently solved manually or with generic",
+  "target_users": [
+    "Sales Rep, Sales Manager, RevOps",
+    "Procurement Manager, CFO, Operations",
+    "Bookkeeper, Small Business Owner",
+    "Independent Consultant, Fractional Exec, Consulting Firm",
+    "Sales Engineer, Proposal Manager, Bid Team"
+  ],
+  "common_tools": [
+    "Native CRM fields (manual)",
+    "Gong/Chorus (call recording + insights but not auto-CRM-update)",
+    "generic AI copilots (suggest updates but require manual approval)",
+    "Excel spreadsheets (manual)",
+    "FreshService (basic vendor tracking)",
+    "SourceNow (enterprise VMS)",
+    "Oncomply (compliance-focused)",
+    "Native integrations (Gusto↔QuickBooks",
+    "ADP↔Xero) exist but cost $$$",
+    "Zapier (requires manual mapping and breaks)"
+  ],
+  "compliance_flags": [],
+  "monetization_patterns": [
+    "subscription"
+  ],
+  "slug": "crmautosync-crm-data-sales-b2b",
+  "id": "niche-crmautosync-crm-data-sales-b2b",
+  "created_at": "2026-03-30T19:19:45.133Z",
+  "updated_at": "2026-03-30T19:19:45.133Z"
+}

@@ -1,0 +1,33 @@
+{
+  "title": "LeadScout — AI-Powered Cold Outreach Research & Personalization",
+  "slug": "leadscout-ai-powered-cold-outreach-research-person",
+  "summary": "B2B sales professionals and agency owners spend 10-30 minutes researching each prospect before crafting a personalized cold email. This includes scanning LinkedIn profiles, reading company news, checking recent social posts, and identifying mutual connections or pain points. For teams sending 50+ cold emails per day, this research phase becomes an impossible bottleneck — leading to either generic emails that get ignored or severely limited outreach volume.",
+  "triggering_event": "",
+  "current_workflow": "B2B sales professionals and agency owners spend 10-30 minutes researching each prospect before crafting a personalized cold email. This includes scanning LinkedIn profiles, reading company news, checking recent social posts, and identifying mutual connections or pain points. For teams sending 50+ co",
+  "failure_points": [],
+  "severity": 9,
+  "frequency": "weekly",
+  "willingness_to_pay": "Current tools charge $49-149/mo per seat; a focused AI research tool could charge $49-99/mo for unlimited prospect research",
+  "automation_fit": 9,
+  "evidence_refs": [
+    "ev-1774898384837-wrk3",
+    "ev-1774898384840-xdkk",
+    "ev-1774898384841-kvxi",
+    "ev-1774898384842-qxx2"
+  ],
+  "status": "shipped",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-25-pain-points.md",
+  "source_rank": 1,
+  "scores": {
+    "pain": 9,
+    "market": 8,
+    "aiFit": 9,
+    "buildSpeed": 7,
+    "revenue": 8,
+    "composite": 8.2
+  },
+  "id": "pp-leadscout-ai-powered-cold-outreach-research-person",
+  "niche_id": "niche-leadscout-cold-outreach",
+  "created_at": "2026-03-30T19:19:44.835Z",
+  "updated_at": "2026-03-30T19:19:45.230Z"
+}

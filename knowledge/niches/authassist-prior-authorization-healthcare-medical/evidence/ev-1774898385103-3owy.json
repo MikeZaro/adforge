@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/nonprofit/comments/1jwo4ld/is_ai_being_used_to_write_grants_now/",
+  "source_name": "Reddit r/nonprofit",
+  "quote_or_summary": "\"Create a specific LLM, feed it all of your nonprofit info: website, previous grant applications, tell it to draft the initial report based on parameters. Saves hours of work\"",
+  "date_found": "2026-03-30T19:19:45.103Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-grantflowai-government-grant-writing-assistant-for"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898385103-3owy",
+  "created_at": "2026-03-30T19:19:45.103Z"
+}

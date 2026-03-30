@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/CustomerSuccess/comments/1r94d8b/has_anyone_actually_solved_customer_support_with/",
+  "source_name": "Reddit r/CustomerSuccess",
+  "quote_or_summary": "\"The biggest win I've seen is AI drafting replies that agents review before sending. It removes the repetitive typing without giving up control.\"",
+  "date_found": "2026-03-30T19:19:44.930Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-ticketgenius-ai-support-ticket-triage-auto-respons"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898384930-o4rl",
+  "created_at": "2026-03-30T19:19:44.930Z"
+}

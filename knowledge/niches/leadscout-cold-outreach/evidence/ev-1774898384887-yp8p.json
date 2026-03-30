@@ -1,0 +1,14 @@
+{
+  "source_type": "web",
+  "source_url": "https://www.gainsight.com/blog/predicting-and-preventing-churn-with-ai/",
+  "source_name": "Gainsight Blog",
+  "quote_or_summary": "\"AI can generate hyper-relevant messaging based on individual customer data... addressing a specific pain point or recommending an underutilized feature\"",
+  "date_found": "2026-03-30T19:19:44.887Z",
+  "credibility_score": 0.85,
+  "linked_pain_point_ids": [
+    "pp-churnsentry-proactive-customer-health-monitoring-f"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898384887-yp8p",
+  "created_at": "2026-03-30T19:19:44.887Z"
+}

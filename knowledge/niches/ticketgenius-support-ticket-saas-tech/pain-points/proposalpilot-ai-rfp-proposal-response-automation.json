@@ -1,0 +1,33 @@
+{
+  "title": "ProposalPilot — AI RFP & Proposal Response Automation",
+  "slug": "proposalpilot-ai-rfp-proposal-response-automation",
+  "summary": "Government contractors, agencies, and B2B service firms spend 20-40 hours per RFP response — researching requirements, pulling boilerplate from past proposals, tailoring content to the specific client, formatting to compliance specs, and coordinating SME input. It's \"so time-consuming and labor-intensive to start from scratch every single time.\" Many small firms can't compete because they lack the bandwidth to respond to enough RFPs. Win rates are often 10-20%, meaning 80-90% of proposal effort ",
+  "triggering_event": "",
+  "current_workflow": "Government contractors, agencies, and B2B service firms spend 20-40 hours per RFP response — researching requirements, pulling boilerplate from past proposals, tailoring content to the specific client, formatting to compliance specs, and coordinating SME input. It's \"so time-consuming and labor-inte",
+  "failure_points": [],
+  "severity": 8,
+  "frequency": "weekly",
+  "willingness_to_pay": "Enterprise tools $500-2000+/mo; SMB-focused AI proposal tool at $149-299/mo = underserved segment",
+  "automation_fit": 8,
+  "evidence_refs": [
+    "ev-1774898385003-41ov",
+    "ev-1774898385004-g0ha",
+    "ev-1774898385006-6uun",
+    "ev-1774898385008-iw5c"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-26-pain-points.md",
+  "source_rank": 5,
+  "scores": {
+    "pain": 8,
+    "market": 7,
+    "aiFit": 8,
+    "buildSpeed": 6,
+    "revenue": 7,
+    "composite": 7.4
+  },
+  "id": "pp-proposalpilot-ai-rfp-proposal-response-automation",
+  "niche_id": "niche-ticketgenius-support-ticket-saas-tech",
+  "created_at": "2026-03-30T19:19:45.001Z",
+  "updated_at": "2026-03-30T19:19:45.010Z"
+}

@@ -1,0 +1,32 @@
+{
+  "title": "ContentAtomizer — Podcast-to-Social Content Repurposing Engine",
+  "slug": "contentatomizer-podcast-to-social-content-repurpos",
+  "summary": "Podcast creators and video content producers spend 5-10 hours per episode manually repurposing long-form content into social media clips, blog posts, quotes, and audiograms for distribution across platforms. Gary Vaynerchuk's \"atomization\" strategy (1 podcast → 100+ micro-content pieces) is proven effective but labor-intensive, requiring a team or VA to execute.",
+  "triggering_event": "",
+  "current_workflow": "Podcast creators and video content producers spend 5-10 hours per episode manually repurposing long-form content into social media clips, blog posts, quotes, and audiograms for distribution across platforms. Gary Vaynerchuk's \"atomization\" strategy (1 podcast → 100+ micro-content pieces) is proven e",
+  "failure_points": [],
+  "severity": 6,
+  "frequency": "weekly",
+  "willingness_to_pay": "$29-79/mo for automated atomization OR usage-based $5-15/episode",
+  "automation_fit": 8,
+  "evidence_refs": [
+    "ev-1774898384808-ewi6",
+    "ev-1774898384810-z5ot",
+    "ev-1774898384812-st56"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-24-pain-points.md",
+  "source_rank": 5,
+  "scores": {
+    "pain": 6,
+    "market": 7,
+    "aiFit": 8,
+    "buildSpeed": 6,
+    "revenue": 7,
+    "composite": 6.8
+  },
+  "id": "pp-contentatomizer-podcast-to-social-content-repurpos",
+  "niche_id": "niche-paymenthound-invoice-follow",
+  "created_at": "2026-03-30T19:19:44.806Z",
+  "updated_at": "2026-03-30T19:19:44.816Z"
+}

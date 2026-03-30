@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/ITManagers/comments/1eypvne/vendor_management_software_is_that_a_thing/",
+  "source_name": "Reddit r/ITManagers Aug 2024",
+  "quote_or_summary": "\"It at least can remind me when software is up for renewal.\"",
+  "date_found": "2026-03-30T19:19:45.161Z",
+  "credibility_score": 0.85,
+  "linked_pain_point_ids": [
+    "pp-contractguard-smart-contract-renewal-alert-system"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898385161-82ld",
+  "created_at": "2026-03-30T19:19:45.161Z"
+}

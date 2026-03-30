@@ -1,0 +1,38 @@
+{
+  "name": "ShowFlowAI — Trade Show Lead Capture & Intelligent Follow-Up Current Workflow",
+  "steps": [
+    "At booth: Sales rep scans business card via mobile app OR visitor scans QR code for self-registration",
+    "2. App prompts rep: \"What did you discuss?\" (voice note or quick text)",
+    "3. AI captures: contact info, conversation context, pain points mentioned, interest level (hot/warm/cold)",
+    "4. Data instantly syncs to CRM (Salesforce, HubSpot)",
+    "5. Post-show: AI prioritizes leads (hot = mention budget/timeline; warm = general interest; cold = just browsing)",
+    "6. Generates personalized follow-up emails for each lead tier:",
+    "- Hot: \"You mentioned needing to solve [specific pain point] by Q3. Let's schedule a demo this week.\"",
+    "- Warm: \"Great chatting about [topic]. Here's the case study I mentioned.\"",
+    "- Cold: \"Thanks for visiting our booth. Here's a resource on [topic].\"",
+    "7. Schedules sends: hot within 24 hours, warm within 3 days, cold within 1 week",
+    "8. Tracks opens, replies, meetings booked; auto-follows up if no response"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "Mobile app (React Native)",
+    "business card OCR",
+    "voice transcription (Whisper)",
+    "CRM integrations (Salesforce",
+    "HubSpot APIs)",
+    "email generation (GPT-4)",
+    "email tracking (SendGrid)"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "At booth: Sales rep scans business card via mobile app OR visitor scans QR code for self-registration",
+    "2. App prompts rep: \"What did you discuss?\" (voice note or quick text)",
+    "3. AI captures: contact info, conversation context, pain points mentioned, interest level (hot/warm/cold)"
+  ],
+  "slug": "showflowai-trade-show-lead-capture-intelligent-fol",
+  "id": "wf-showflowai-trade-show-lead-capture-intelligent-fol",
+  "niche_id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.123Z",
+  "updated_at": "2026-03-30T19:19:45.123Z"
+}

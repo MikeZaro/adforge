@@ -1,0 +1,32 @@
+{
+  "title": "OnboardFlow — Automated Agency Client Onboarding",
+  "slug": "onboardflow-automated-agency-client-onboarding",
+  "summary": "Digital agencies and freelancers spend 4+ hours per client on repetitive onboarding setup: creating project boards, custom views, permissions, custom fields, folder structures. By the time setup is complete, managers question if a spreadsheet would've been simpler. The process is identical for each client but entirely manual.",
+  "triggering_event": "",
+  "current_workflow": "Digital agencies and freelancers spend 4+ hours per client on repetitive onboarding setup: creating project boards, custom views, permissions, custom fields, folder structures. By the time setup is complete, managers question if a spreadsheet would've been simpler. The process is identical for each ",
+  "failure_points": [],
+  "severity": 8,
+  "frequency": "weekly",
+  "willingness_to_pay": "Agencies charge $500-2000 setup fees OR absorb cost. A tool at $49-99/mo could pay for itself with 1-2 hours saved per client",
+  "automation_fit": 8,
+  "evidence_refs": [
+    "ev-1774898384771-7sym",
+    "ev-1774898384772-rc02",
+    "ev-1774898384774-kjqk"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-24-pain-points.md",
+  "source_rank": 2,
+  "scores": {
+    "pain": 8,
+    "market": 8,
+    "aiFit": 8,
+    "buildSpeed": 7,
+    "revenue": 8,
+    "composite": 7.8
+  },
+  "id": "pp-onboardflow-automated-agency-client-onboarding",
+  "niche_id": "niche-paymenthound-invoice-follow",
+  "created_at": "2026-03-30T19:19:44.768Z",
+  "updated_at": "2026-03-30T19:19:44.774Z"
+}

@@ -1,0 +1,30 @@
+{
+  "name": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+  "solves_pain_point_ids": [
+    "pp-ticketgenius-ai-support-ticket-triage-auto-respons"
+  ],
+  "required_features": [
+    "Connects to existing helpdesk (Zendesk, Freshdesk, Intercom, HelpScout) via API",
+    "2. Ingests company docs, FAQs, previous ticket responses to build knowledge base",
+    "3. When new ticket arrives, AI analyzes content, matches to known patterns",
+    "4. For high-confidence matches (password reset, billing inquiry): auto-drafts and sends response OR auto-drafts for 1-click human approval",
+    "5. For complex/sensitive tickets: routes to human with suggested response + relevant context"
+  ],
+  "likely_data_model": "",
+  "likely_integrations": [
+    "Helpdesk API integrations",
+    "RAG system for knowledge base",
+    "GPT-4 for response generation",
+    "simple web dashboard"
+  ],
+  "auth_needs": "email_only",
+  "billing_model": "subscription",
+  "risk_flags": [],
+  "acceptance_checks": [],
+  "confidence": 0.4,
+  "slug": "ticketgenius-ai-support-ticket-triage-auto-respons",
+  "id": "prd-ticketgenius-ai-support-ticket-triage-auto-respons",
+  "niche_id": "niche-ticketgenius-support-ticket-saas-tech",
+  "created_at": "2026-03-30T19:19:44.944Z",
+  "updated_at": "2026-03-30T19:19:45.266Z"
+}

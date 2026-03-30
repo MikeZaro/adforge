@@ -1,0 +1,24 @@
+{
+  "type": "object",
+  "required": ["id", "built_product_slug"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^out-" },
+    "product_pattern_id": { "type": ["string", "null"] },
+    "pain_point_id": { "type": ["string", "null"] },
+    "niche_id": { "type": ["string", "null"] },
+    "built_product_slug": { "type": "string" },
+    "pipeline_date": { "type": "string" },
+    "deployed": { "type": "boolean" },
+    "signups": { "type": "integer" },
+    "qualified_leads": { "type": "integer" },
+    "conversion_rate": { "type": "number" },
+    "retention_signal": { "type": ["string", "null"], "enum": [null, "none", "weak", "moderate", "strong"] },
+    "support_burden": { "type": "integer" },
+    "demand_score": { "type": "number" },
+    "funnel_stage_reached": { "type": "string", "enum": ["research", "validate", "build", "deploy", "iterate", "graveyard"] },
+    "cull_reason": { "type": ["string", "null"] },
+    "lessons": { "type": "array", "items": { "type": "string" } },
+    "created_at": { "type": "string" },
+    "updated_at": { "type": "string" }
+  }
+}

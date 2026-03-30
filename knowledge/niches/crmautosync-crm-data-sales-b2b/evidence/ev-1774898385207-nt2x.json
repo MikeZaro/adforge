@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/OpenAI/comments/169js5o/automating_rfp_responses_using_llms/",
+  "source_name": "Reddit r/OpenAI Sep 2023",
+  "quote_or_summary": "\"**Feed the program the RFP, an example response to a prior RFP worked on (think like a template) and a series of questions and answers that are common in RFPs (the tedious part)**.\"",
+  "date_found": "2026-03-30T19:19:45.207Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-bidbuilder-ai-powered-rfp-response-automation"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898385207-nt2x",
+  "created_at": "2026-03-30T19:19:45.207Z"
+}

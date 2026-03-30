@@ -1,0 +1,33 @@
+{
+  "title": "SocialGenius — AI Social Media Content Engine for Local Businesses",
+  "slug": "socialgenius-ai-social-media-content-engine-for-lo",
+  "summary": "Small business owners (restaurants, salons, retail, service providers) waste 5-10 hours per week on social media with mediocre results. They know they need to post consistently but lack the time, creativity, and expertise to do it well. They cycle between: posting sporadically, hiring expensive agencies ($1000+/mo), or delegating to an employee who doesn't know what they're doing. The result is inconsistent branding, low engagement, and frustration.",
+  "triggering_event": "",
+  "current_workflow": "Small business owners (restaurants, salons, retail, service providers) waste 5-10 hours per week on social media with mediocre results. They know they need to post consistently but lack the time, creativity, and expertise to do it well. They cycle between: posting sporadically, hiring expensive agen",
+  "failure_points": [],
+  "severity": 7,
+  "frequency": "weekly",
+  "willingness_to_pay": "Scheduling tools $29-99/mo; agencies $500-2000/mo; AI content engine at $49-99/mo fills the gap",
+  "automation_fit": 8,
+  "evidence_refs": [
+    "ev-1774898384899-foyj",
+    "ev-1774898384903-qblf",
+    "ev-1774898384905-1dql",
+    "ev-1774898384907-vqfv"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-25-pain-points.md",
+  "source_rank": 5,
+  "scores": {
+    "pain": 7,
+    "market": 9,
+    "aiFit": 8,
+    "buildSpeed": 6,
+    "revenue": 7,
+    "composite": 7.3
+  },
+  "id": "pp-socialgenius-ai-social-media-content-engine-for-lo",
+  "niche_id": "niche-leadscout-cold-outreach",
+  "created_at": "2026-03-30T19:19:44.897Z",
+  "updated_at": "2026-03-30T19:19:44.908Z"
+}

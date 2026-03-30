@@ -1,0 +1,33 @@
+{
+  "title": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+  "slug": "ticketgenius-ai-support-ticket-triage-auto-respons",
+  "summary": "SMB SaaS companies (5-50 employees) are drowning in repetitive support tickets. Teams report that 20%+ of their ticket volume asks the exact same basic questions — password resets, billing inquiries, feature how-tos — that already have answers in documentation. Support reps spend 3-5 hours per day copy-pasting the same responses or typing out variations. Enterprise tools like Zendesk AI and Intercom exist but cost $1000+/mo and require significant setup. SMBs cobble together chatbots that frustr",
+  "triggering_event": "",
+  "current_workflow": "SMB SaaS companies (5-50 employees) are drowning in repetitive support tickets. Teams report that 20%+ of their ticket volume asks the exact same basic questions — password resets, billing inquiries, feature how-tos — that already have answers in documentation. Support reps spend 3-5 hours per day c",
+  "failure_points": [],
+  "severity": 9,
+  "frequency": "weekly",
+  "willingness_to_pay": "Enterprise tools $1000+/mo; SMB-focused AI tool at $99-199/mo fills a massive gap",
+  "automation_fit": 9,
+  "evidence_refs": [
+    "ev-1774898384928-z7fw",
+    "ev-1774898384930-o4rl",
+    "ev-1774898384933-rtbt",
+    "ev-1774898384937-an55"
+  ],
+  "status": "built",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-26-pain-points.md",
+  "source_rank": 1,
+  "scores": {
+    "pain": 9,
+    "market": 8,
+    "aiFit": 9,
+    "buildSpeed": 8,
+    "revenue": 8,
+    "composite": 8.4
+  },
+  "id": "pp-ticketgenius-ai-support-ticket-triage-auto-respons",
+  "niche_id": "niche-ticketgenius-support-ticket-saas-tech",
+  "created_at": "2026-03-30T19:19:44.926Z",
+  "updated_at": "2026-03-30T19:19:45.255Z"
+}

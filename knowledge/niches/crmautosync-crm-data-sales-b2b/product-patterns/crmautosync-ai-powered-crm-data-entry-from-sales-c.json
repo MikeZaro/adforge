@@ -1,0 +1,31 @@
+{
+  "name": "CRMAutoSync — AI-Powered CRM Data Entry from Sales Calls",
+  "solves_pain_point_ids": [
+    "pp-crmautosync-ai-powered-crm-data-entry-from-sales-c"
+  ],
+  "required_features": [
+    "Integrates with phone system (Zoom, Teams, RingCentral, dialers) to capture call audio",
+    "2. Transcribes call in real-time (Whisper or Deepgram)",
+    "3. AI extracts structured data: deal stage changes, next steps, pain points discussed, objections, budget mentioned, decision timeline",
+    "4. Automatically writes CRM note summary (2-3 sentences capturing key points)",
+    "5. Updates CRM fields via API (Salesforce, HubSpot, Pipedrive)"
+  ],
+  "likely_data_model": "",
+  "likely_integrations": [
+    "Call recording integrations (Zoom/Teams SDKs)",
+    "speech-to-text (Whisper/Deepgram)",
+    "GPT-4 for structured extraction",
+    "CRM APIs (Salesforce/HubSpot)",
+    "Slack/Teams notification system"
+  ],
+  "auth_needs": "email_only",
+  "billing_model": "subscription",
+  "risk_flags": [],
+  "acceptance_checks": [],
+  "confidence": 0.5,
+  "slug": "crmautosync-ai-powered-crm-data-entry-from-sales-c",
+  "id": "prd-crmautosync-ai-powered-crm-data-entry-from-sales-c",
+  "niche_id": "niche-crmautosync-crm-data-sales-b2b",
+  "created_at": "2026-03-30T19:19:45.153Z",
+  "updated_at": "2026-03-30T19:19:45.153Z"
+}

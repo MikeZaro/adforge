@@ -1,0 +1,30 @@
+{
+  "name": "AuthAssist — AI Prior Authorization Automation for Medical Practices",
+  "solves_pain_point_ids": [
+    "pp-authassist-ai-prior-authorization-automation-for-m"
+  ],
+  "required_features": [
+    "Connects to practice EHR (Epic, Cerner, Allscripts) via API or HL7",
+    "2. When physician orders a service requiring PA, AI automatically pulls patient chart data",
+    "3. Agent matches order to payer requirements (900+ payer rule sets)",
+    "4. Auto-fills PA forms with clinical justification, diagnosis codes, supporting documentation",
+    "5. Submits electronically via payer portals or fax"
+  ],
+  "likely_data_model": "",
+  "likely_integrations": [
+    "EHR integrations (FHIR APIs)",
+    "payer portal automation (RPA)",
+    "medical coding database",
+    "GPT-4 for clinical justification generation"
+  ],
+  "auth_needs": "email_only",
+  "billing_model": "subscription",
+  "risk_flags": [],
+  "acceptance_checks": [],
+  "confidence": 0.5,
+  "slug": "authassist-ai-prior-authorization-automation-for-m",
+  "id": "prd-authassist-ai-prior-authorization-automation-for-m",
+  "niche_id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.053Z",
+  "updated_at": "2026-03-30T19:19:45.053Z"
+}

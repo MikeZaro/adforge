@@ -7,5 +7,6 @@
   "promotionScoreThreshold": 40,
   "promotionMinHardMins": 2,
   "cullZeroTractionDays": 30,
-  "displacementScoreMargin": 10
+  "displacementScoreMargin": 10,
+  "researchFrequencyDays": 7
 }

@@ -1,0 +1,14 @@
+{
+  "source_type": "web",
+  "source_url": "https://www.ama-assn.org/practice-management/prior-authorization/fixing-prior-auth-nearly-40-prior-authorizations-week-way",
+  "source_name": "AMA Survey 2025",
+  "quote_or_summary": "\"Physicians reported completing an average of 39 prior authorization requests per week, requiring 13 hours of staff time\"",
+  "date_found": "2026-03-30T19:19:45.039Z",
+  "credibility_score": 0.85,
+  "linked_pain_point_ids": [
+    "pp-authassist-ai-prior-authorization-automation-for-m"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898385039-mc8s",
+  "created_at": "2026-03-30T19:19:45.039Z"
+}

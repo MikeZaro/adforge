@@ -1,0 +1,31 @@
+{
+  "title": "ReviewPilot — Multi-Location Google Review Response Automation",
+  "slug": "reviewpilot-multi-location-google-review-response-",
+  "summary": "Multi-location businesses (franchises, retail chains, service businesses) receive 3-5 Google reviews per day per location. Manually responding to all reviews across 5-10+ locations is impossible, yet response rate directly impacts local SEO and customer trust. Businesses either ignore reviews (hurting rankings) or hire VAs ($15-25/hr) to respond with generic templates.",
+  "triggering_event": "",
+  "current_workflow": "Multi-location businesses (franchises, retail chains, service businesses) receive 3-5 Google reviews per day per location. Manually responding to all reviews across 5-10+ locations is impossible, yet response rate directly impacts local SEO and customer trust. Businesses either ignore reviews (hurti",
+  "failure_points": [],
+  "severity": 7,
+  "frequency": "weekly",
+  "willingness_to_pay": "$49-99/mo for AI-powered responses across unlimited locations would disrupt market",
+  "automation_fit": 8,
+  "evidence_refs": [
+    "ev-1774898384798-0hp6",
+    "ev-1774898384799-54iy"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-24-pain-points.md",
+  "source_rank": 4,
+  "scores": {
+    "pain": 7,
+    "market": 8,
+    "aiFit": 8,
+    "buildSpeed": 6,
+    "revenue": 7,
+    "composite": 7.2
+  },
+  "id": "pp-reviewpilot-multi-location-google-review-response-",
+  "niche_id": "niche-paymenthound-invoice-follow",
+  "created_at": "2026-03-30T19:19:44.796Z",
+  "updated_at": "2026-03-30T19:19:44.800Z"
+}

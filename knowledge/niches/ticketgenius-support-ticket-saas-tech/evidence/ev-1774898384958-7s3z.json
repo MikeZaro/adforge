@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/Bookkeeping/comments/1gebuby/cpa_charging_800m_for_bank_reconciliation/",
+  "source_name": "Reddit r/Bookkeeping",
+  "quote_or_summary": "\"It might take 2 hours to do 40 transactions.\"",
+  "date_found": "2026-03-30T19:19:44.958Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-reconcilebot-ai-bookkeeping-transaction-categoriza"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898384958-7s3z",
+  "created_at": "2026-03-30T19:19:44.958Z"
+}

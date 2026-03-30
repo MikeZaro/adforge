@@ -1,0 +1,33 @@
+{
+  "title": "StatusFlow — AI-Powered Consultant Status Report Generator",
+  "slug": "statusflow-ai-powered-consultant-status-report-gen",
+  "summary": "Consultants spend 70% of their day stuck in client calls (scheduled + ad-hoc), leaving little time to actually finish deliverables. At week's end, they scramble to write status reports summarizing what was discussed, decisions made, and next steps — often working nights/weekends to catch up. The pain: status reports are necessary (clients demand visibility, internal teams need coordination) but feel like duplicate work since \"I already said all this in meetings.\" Junior consultants struggle the ",
+  "triggering_event": "",
+  "current_workflow": "Consultants spend 70% of their day stuck in client calls (scheduled + ad-hoc), leaving little time to actually finish deliverables. At week's end, they scramble to write status reports summarizing what was discussed, decisions made, and next steps — often working nights/weekends to catch up. The pai",
+  "failure_points": [],
+  "severity": 7,
+  "frequency": "weekly",
+  "willingness_to_pay": "Meeting note tools $10-30/user/mo; an AI status report generator at $49-79/mo = time savings justify cost",
+  "automation_fit": 8,
+  "evidence_refs": [
+    "ev-1774898385187-xkeh",
+    "ev-1774898385189-whor",
+    "ev-1774898385191-o2st",
+    "ev-1774898385192-z331"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-28-pain-points.md",
+  "source_rank": 4,
+  "scores": {
+    "pain": 7,
+    "market": 7,
+    "aiFit": 8,
+    "buildSpeed": 7,
+    "revenue": 7,
+    "composite": 7.3
+  },
+  "id": "pp-statusflow-ai-powered-consultant-status-report-gen",
+  "niche_id": "niche-crmautosync-crm-data-sales-b2b",
+  "created_at": "2026-03-30T19:19:45.186Z",
+  "updated_at": "2026-03-30T19:19:45.194Z"
+}

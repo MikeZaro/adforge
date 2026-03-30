@@ -285,6 +285,68 @@ function getDripSummary(slug) {
   };
 }
 
+/**
+ * Generate product-specific drip emails using the drip-writer agent.
+ * Injects email performance intelligence so the agent learns from past results.
+ */
+async function generateProductDripEmails(slug, date) {
+  const { spawnAgent } = require('../agents/agentService');
+  const productDir = path.join(BASE_DIR, 'products', `${date}-${slug}`);
+  const dripDir = path.join(productDir, 'content', 'drip-emails');
+
+  // Skip if product-specific drip emails already exist
+  if (fs.existsSync(path.join(dripDir, 'day-2-pain.html'))) return null;
+
+  const agentPromptPath = path.join(BASE_DIR, 'agents', 'drip-writer', 'AGENT.md');
+  if (!fs.existsSync(agentPromptPath)) return null;
+
+  const agentPrompt = fs.readFileSync(agentPromptPath, 'utf8');
+
+  // Gather email intelligence
+  let emailIntel = '';
+  try {
+    const { getEmailIntelligence } = require('../integrations/emailService');
+    emailIntel = getEmailIntelligence();
+  } catch (e) { /* ignore */ }
+
+  let playbook = '';
+  try {
+    const { getMarketingPlaybook } = require('../pipeline/marketingIntelligence');
+    playbook = getMarketingPlaybook();
+  } catch (e) { /* ignore */ }
+
+  const task = `${agentPrompt}
+
+---
+
+## CONTEXT FOR THIS PRODUCT
+
+Read these files for product details:
+- ${path.join(productDir, 'MARKETING-PLAN.md').replace(/\\/g, '/')}
+- ${path.join(productDir, 'PRODUCT-BRIEF.md').replace(/\\/g, '/')}
+- ${path.join(BASE_DIR, 'research', `${date}-pain-points.md`).replace(/\\/g, '/')}
+
+Write all 5 email files to: ${dripDir.replace(/\\/g, '/')}
+
+${emailIntel ? `## EMAIL PERFORMANCE DATA (learn from this)\n${emailIntel}\nUse the best-performing subject patterns. Avoid patterns with low reply rates.\n` : ''}
+${playbook ? `## MARKETING PLAYBOOK\n${playbook}\n` : ''}
+Go.`;
+
+  if (!fs.existsSync(dripDir)) fs.mkdirSync(dripDir, { recursive: true });
+
+  const runId = await spawnAgent(
+    `drip-writer-${date}-${slug.substring(0, 20)}`,
+    'claude-haiku-4-5',
+    600,
+    task,
+    'content',
+    'low'
+  );
+
+  if (runId) console.log(`[drip] Product-specific drip emails spawned for ${slug}`);
+  return runId;
+}
+
 module.exports = {
   processDripQueue,
   initDripState,
@@ -292,6 +354,7 @@ module.exports = {
   getDripSummary,
   getSequenceForTier,
   findDateForSlug,
+  generateProductDripEmails,
   DEFAULT_SEQUENCE,
   HOT_SEQUENCE,
   COLD_SEQUENCE

@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/smallbusiness/comments/1l8dtj3/anyone_using_quickbooks_and_patriot_payroll/",
+  "source_name": "Reddit r/smallbusiness Jun 2025",
+  "quote_or_summary": "\"My book keeper **manually enters the payroll amount deducted from our checking account into Quickbooks** and also has to **manually enter the payroll amount for each employee every week** that Patriot calculates also into Quickbooks. **So it's a bit tedious every week** but we only have 7 employees so it doesn't take very long.\"",
+  "date_found": "2026-03-30T19:19:45.172Z",
+  "credibility_score": 0.85,
+  "linked_pain_point_ids": [
+    "pp-payrollsync-automated-payroll-to-accounting-data-b"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898385172-c2kw",
+  "created_at": "2026-03-30T19:19:45.172Z"
+}

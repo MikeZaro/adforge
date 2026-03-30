@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "required": ["id", "source_type"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^ev-" },
+    "source_type": { "type": "string", "enum": ["reddit", "twitter", "producthunt", "indiehackers", "linkedin", "hackernews", "web", "unknown"] },
+    "source_url": { "type": "string" },
+    "source_name": { "type": "string" },
+    "quote_or_summary": { "type": "string" },
+    "date_found": { "type": "string" },
+    "credibility_score": { "type": "number", "minimum": 0, "maximum": 1 },
+    "linked_pain_point_ids": { "type": "array", "items": { "type": "string" } },
+    "outcome_validated": { "type": ["boolean", "null"] },
+    "created_at": { "type": "string" }
+  }
+}

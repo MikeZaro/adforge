@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/agency/comments/1lo5vtt/4hrs_in_client_onboarding_setup_every_stupid_damn/",
+  "source_name": "Reddit r/agency",
+  "quote_or_summary": "\"New client closed, time to onboard, cool. Except now I have to spend 4 hrs on setting up their project, custom views, permissions, custom fields etc. By the time I'm done with this setup, I always wonder if I could've just managed it in a fucking spreadsheet.\"",
+  "date_found": "2026-03-30T19:19:44.771Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-onboardflow-automated-agency-client-onboarding"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898384771-7sym",
+  "created_at": "2026-03-30T19:19:44.771Z"
+}

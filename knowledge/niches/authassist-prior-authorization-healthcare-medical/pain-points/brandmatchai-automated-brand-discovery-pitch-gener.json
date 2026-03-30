@@ -1,0 +1,33 @@
+{
+  "title": "BrandMatchAI — Automated Brand Discovery & Pitch Generation for Content Creators",
+  "slug": "brandmatchai-automated-brand-discovery-pitch-gener",
+  "summary": "Small to mid-size content creators (5K-100K followers) waste 10-20 hours per month manually researching brands to pitch for sponsorships. The process includes: finding brands that align with their niche, hunting for the right contact email (marketing manager, partnerships lead), researching the brand's values and past collaborations, and crafting personalized pitch emails. One creator described it as \"hours of manual research just to find the right email addresses,\" and another noted that \"track",
+  "triggering_event": "",
+  "current_workflow": "Small to mid-size content creators (5K-100K followers) waste 10-20 hours per month manually researching brands to pitch for sponsorships. The process includes: finding brands that align with their niche, hunting for the right contact email (marketing manager, partnerships lead), researching the bran",
+  "failure_points": [],
+  "severity": 7,
+  "frequency": "weekly",
+  "willingness_to_pay": "Existing tools pricing unclear; $29-79/mo for automated brand discovery + pitch generation = accessible",
+  "automation_fit": 9,
+  "evidence_refs": [
+    "ev-1774898385058-v1lq",
+    "ev-1774898385060-d22x",
+    "ev-1774898385062-qshk",
+    "ev-1774898385065-1cbv"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-27-pain-points.md",
+  "source_rank": 2,
+  "scores": {
+    "pain": 7,
+    "market": 8,
+    "aiFit": 9,
+    "buildSpeed": 7,
+    "revenue": 7,
+    "composite": 7.8
+  },
+  "id": "pp-brandmatchai-automated-brand-discovery-pitch-gener",
+  "niche_id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.056Z",
+  "updated_at": "2026-03-30T19:19:45.067Z"
+}

@@ -1,0 +1,34 @@
+{
+  "name": "ReturnFlowAI — Intelligent E-commerce Returns Processing Automation Current Workflow",
+  "steps": [
+    "Customer submits return via email, chat, or portal (\"I want to return item XYZ, it's too small\")",
+    "2. AI reads return request, extracts: order number, item, reason, photos (if attached)",
+    "3. Checks return eligibility: within return window? eligible product? original condition?",
+    "4. Auto-generates RMA number, emails customer with prepaid shipping label and instructions",
+    "5. When package arrives, AI analyzes photos of returned item (GPT-4 Vision) for damage/wear",
+    "6. If acceptable: auto-processes refund in Shopify/Stripe, updates inventory",
+    "7. If damaged/not eligible: escalates to human with suggested resolution (partial refund, store credit)",
+    "8. Dashboard shows: returns processed, refund amounts, top return reasons, fraud flags"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "Shopify/WooCommerce API",
+    "email parsing",
+    "GPT-4 Vision for item inspection",
+    "Stripe API for refunds",
+    "shipping label generation (ShipStation",
+    "EasyPost)"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "Customer submits return via email, chat, or portal (\"I want to return item XYZ, it's too small\")",
+    "2. AI reads return request, extracts: order number, item, reason, photos (if attached)",
+    "3. Checks return eligibility: within return window? eligible product? original condition?"
+  ],
+  "slug": "returnflowai-intelligent-e-commerce-returns-proces",
+  "id": "wf-returnflowai-intelligent-e-commerce-returns-proces",
+  "niche_id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.090Z",
+  "updated_at": "2026-03-30T19:19:45.090Z"
+}

@@ -1027,6 +1027,12 @@ async function runPipelineForDate(date, state) {
       if (dayState.socialPost && (dayState.socialPost.status === 'active' || dayState.socialPost.status === 'complete' || dayState.socialPost.status === 'drafts_ready')) {
         await checkAndIterateContent(date, state);
       }
+
+      // Generate product-specific drip emails (once, after content is ready)
+      try {
+        const { generateProductDripEmails } = require('../marketing/dripEngine');
+        await generateProductDripEmails(dayState.slug, date);
+      } catch (e) { /* drip generation is non-critical */ }
     }
   }
 
@@ -1047,7 +1053,7 @@ async function runPipelineForDate(date, state) {
 
   // === FUNNEL: Check promotion for validate-stage products ===
   if (dayState.funnelStage === 'validate' && dayState.socialPost && dayState.socialPost.status !== 'pending') {
-    const decision = evaluatePromotion(dayState);
+    const decision = evaluatePromotion(dayState, state);
     if (decision === 'promote') {
       dayState.funnelStage = 'build';
       dayState.funnelStageChangedAt = new Date().toISOString();
@@ -1062,8 +1068,9 @@ async function runPipelineForDate(date, state) {
       return; // stop processing this product
     } else if (decision === 'extend' && !dayState._validationExtended) {
       const config = loadFunnelConfig();
+      const maturity = computeValidationMaturity(state, config);
       dayState._validationExtended = true;
-      dayState.validationWindowDays = (dayState.validationWindowDays || 14) + (config.validationExtensionDays || 7);
+      dayState.validationWindowDays = (dayState.validationWindowDays || maturity.validationWindowDays) + (config.validationExtensionDays || 7);
       console.log(`[funnel] EXTENDED: ${dayState.topProduct || date} validation to ${dayState.validationWindowDays}d`);
     }
   }
@@ -1159,6 +1166,12 @@ async function runPipelineForDate(date, state) {
   dayState.funnelStage = 'deploy';
   dayState.funnelStageChangedAt = new Date().toISOString();
 
+  // Record outcome in niche intelligence
+  try {
+    const { recordOutcome } = require('../knowledge/learningLoop');
+    recordOutcome(date, dayState);
+  } catch (e) { /* non-fatal */ }
+
   await checkAndSpawnIterate(date, state);
 
   // Update funnel stage to iterate once iteration starts
@@ -1173,11 +1186,106 @@ async function runPipelineForDate(date, state) {
 // ---------------------------------------------------------------------------
 
 function loadFunnelConfig() {
+  const defaults = {
+    batchResearchSize: 3,
+    minResearchScore: 7.0,
+    maxRenderDeploys: 5,
+    validationWindowDays: 14,
+    validationExtensionDays: 7,
+    promotionScoreThreshold: 40,
+    promotionMinHardMins: 2,
+    cullZeroTractionDays: 30,
+    displacementScoreMargin: 10,
+    validationMaturity: {
+      mode: 'adaptive',
+      bootstrapUntilBuilt: 3,
+      learningUntilBuilt: 8,
+      bootstrap: {
+        promotionScoreThreshold: 18,
+        promotionMinHardMins: 1,
+        validationWindowDays: 7,
+        minSignups: 3,
+        minConversionRate: 0.03,
+        minHighIntentResponses: 1,
+        minQualifiedLeads: 1
+      },
+      learning: {
+        promotionScoreThreshold: 28,
+        promotionMinHardMins: 2,
+        validationWindowDays: 10,
+        minSignups: 6,
+        minConversionRate: 0.04,
+        minHighIntentResponses: 2,
+        minQualifiedLeads: 1
+      },
+      scale: {
+        promotionScoreThreshold: 40,
+        promotionMinHardMins: 2,
+        validationWindowDays: 14,
+        minSignups: 10,
+        minConversionRate: 0.05,
+        minHighIntentResponses: 3,
+        minQualifiedLeads: 2
+      }
+    }
+  };
   try {
     const configPath = path.join(BASE_DIR, 'config', 'funnel-config.json');
-    if (fs.existsSync(configPath)) return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    if (fs.existsSync(configPath)) {
+      const fileConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      return {
+        ...defaults,
+        ...fileConfig,
+        validationMaturity: {
+          ...defaults.validationMaturity,
+          ...(fileConfig.validationMaturity || {}),
+          bootstrap: {
+            ...defaults.validationMaturity.bootstrap,
+            ...((fileConfig.validationMaturity && fileConfig.validationMaturity.bootstrap) || {})
+          },
+          learning: {
+            ...defaults.validationMaturity.learning,
+            ...((fileConfig.validationMaturity && fileConfig.validationMaturity.learning) || {})
+          },
+          scale: {
+            ...defaults.validationMaturity.scale,
+            ...((fileConfig.validationMaturity && fileConfig.validationMaturity.scale) || {})
+          }
+        }
+      };
+    }
   } catch (e) { /* ignore */ }
-  return { batchResearchSize: 3, minResearchScore: 7.0, maxRenderDeploys: 5, validationWindowDays: 14, validationExtensionDays: 7, promotionScoreThreshold: 40, promotionMinHardMins: 2, cullZeroTractionDays: 30, displacementScoreMargin: 10 };
+  return defaults;
+}
+
+function computeValidationMaturity(state, config = loadFunnelConfig()) {
+  const maturity = config.validationMaturity || {};
+  const entries = Object.values(state || {}).filter(Boolean);
+  const builtCount = entries.filter((dayState) => dayState.build && dayState.build.status === 'complete').length;
+  const deployedCount = entries.filter((dayState) => dayState.deploy && dayState.deploy.status === 'complete').length;
+  const paidCount = entries.filter((dayState) => Number(dayState.billing && dayState.billing.activeSubscriptions || 0) > 0).length;
+
+  let stage = 'scale';
+  if (maturity.mode === 'bootstrap') stage = 'bootstrap';
+  else if (maturity.mode === 'learning') stage = 'learning';
+  else if (maturity.mode === 'scale') stage = 'scale';
+  else if (builtCount < Number(maturity.bootstrapUntilBuilt || 3)) stage = 'bootstrap';
+  else if (builtCount < Number(maturity.learningUntilBuilt || 8) || paidCount < 2) stage = 'learning';
+
+  const stageConfig = maturity[stage] || {};
+  return {
+    stage,
+    builtCount,
+    deployedCount,
+    paidCount,
+    promotionScoreThreshold: Number(stageConfig.promotionScoreThreshold || config.promotionScoreThreshold || 40),
+    promotionMinHardMins: Number(stageConfig.promotionMinHardMins || config.promotionMinHardMins || 2),
+    validationWindowDays: Number(stageConfig.validationWindowDays || config.validationWindowDays || 14),
+    minSignups: Number(stageConfig.minSignups ?? 10),
+    minConversionRate: Number(stageConfig.minConversionRate ?? 0.05),
+    minHighIntentResponses: Number(stageConfig.minHighIntentResponses ?? 3),
+    minQualifiedLeads: Number(stageConfig.minQualifiedLeads ?? 2)
+  };
 }
 
 /**
@@ -1248,8 +1356,9 @@ function expandResearchToBatch(date, state) {
 /**
  * Evaluate whether a validate-stage product should be promoted or culled.
  */
-function evaluatePromotion(dayState) {
+function evaluatePromotion(dayState, state = {}) {
   const config = loadFunnelConfig();
+  const maturity = computeValidationMaturity(state, config);
   const monitor = dayState.monitor || {};
   const score = monitor.demandScore || 0;
 
@@ -1257,11 +1366,18 @@ function evaluatePromotion(dayState) {
   if (monitor.reviewStatus === 'approved' || monitor.forceBuild) return 'promote';
 
   // Check hard minimums
-  const { result } = evaluateHardMinimums(monitor);
+  const monitorThresholds = {
+    ...monitor,
+    minSignups: maturity.minSignups,
+    minConversionRate: maturity.minConversionRate,
+    minHighIntentResponses: maturity.minHighIntentResponses,
+    minQualifiedLeads: maturity.minQualifiedLeads
+  };
+  const { result } = evaluateHardMinimums(monitorThresholds);
   const hardMinsPassed = result === 'pass' ? 4 : (result === 'review' ? 2 : 0);
 
   // Auto-promote: score >= threshold AND enough hard minimums
-  if (score >= (config.promotionScoreThreshold || 40) && hardMinsPassed >= (config.promotionMinHardMins || 2)) {
+  if (score >= maturity.promotionScoreThreshold && hardMinsPassed >= maturity.promotionMinHardMins) {
     return 'promote';
   }
 
@@ -1269,11 +1385,11 @@ function evaluatePromotion(dayState) {
   const stageStart = dayState.funnelStageChangedAt || dayState.approvedAt;
   if (!stageStart) return 'wait';
   const daysSinceValidation = (Date.now() - new Date(stageStart).getTime()) / (1000 * 60 * 60 * 24);
-  const window = dayState.validationWindowDays || config.validationWindowDays || 14;
+  const window = dayState.validationWindowDays || maturity.validationWindowDays;
 
   if (daysSinceValidation >= window) {
     if (score < 10) return 'cull';
-    if (score < (config.promotionScoreThreshold || 40)) {
+    if (score < maturity.promotionScoreThreshold) {
       // Some signal but not enough — extend once
       if (!dayState._validationExtended) return 'extend';
       return 'cull';
@@ -1345,6 +1461,12 @@ async function teardownDeployedProduct(dateKey, dayState, reason) {
   dayState.culledAt = new Date().toISOString();
   dayState.cullReason = reason;
 
+  // Record outcome in niche intelligence
+  try {
+    const { recordOutcome } = require('../knowledge/learningLoop');
+    recordOutcome(dateKey, dayState);
+  } catch (e) { /* non-fatal */ }
+
   // Log via security audit
   try {
     const { logSecurityEvent } = require('../selfmod/contentSanitizer');
@@ -1375,7 +1497,7 @@ async function runFunnelSweep() {
         dayState.monitor.scoreBreakdown = breakdown;
       }
 
-      const decision = evaluatePromotion(dayState);
+      const decision = evaluatePromotion(dayState, state);
       if (decision === 'promote') {
         dayState.funnelStage = 'build';
         dayState.funnelStageChangedAt = new Date().toISOString();
@@ -1391,7 +1513,8 @@ async function runFunnelSweep() {
         changes++;
       } else if (decision === 'extend') {
         dayState._validationExtended = true;
-        dayState.validationWindowDays = (dayState.validationWindowDays || config.validationWindowDays || 14) + (config.validationExtensionDays || 7);
+        const maturity = computeValidationMaturity(state, config);
+        dayState.validationWindowDays = (dayState.validationWindowDays || maturity.validationWindowDays) + (config.validationExtensionDays || 7);
         console.log(`[funnel] EXTENDED: ${dayState.topProduct || key} validation window to ${dayState.validationWindowDays} days`);
         changes++;
       }
@@ -1439,14 +1562,41 @@ async function checkPipeline() {
 
   const state = loadPipelineState();
 
-  // === FUNNEL: Research today + expand into batch products ===
-  await runPipelineForDate(today, state); // runs research for today
-  expandResearchToBatch(today, state);
+  // === FUNNEL: Research throttle — only start new research per researchFrequencyDays ===
+  const funnelCfg = loadFunnelConfig();
+  const researchFreq = funnelCfg.researchFrequencyDays || 7;
+  let shouldResearchToday = true;
+
+  if (researchFreq > 1 && !state[today]) {
+    // Find the most recent research date
+    const researchDates = Object.keys(state)
+      .filter(k => state[k] && state[k].research && state[k].research.status === 'complete' && k !== today)
+      .sort()
+      .reverse();
+
+    if (researchDates.length > 0) {
+      const lastResearchDate = new Date(researchDates[0] + 'T00:00:00');
+      const daysSinceLast = (new Date(today + 'T00:00:00') - lastResearchDate) / (1000 * 60 * 60 * 24);
+      if (daysSinceLast < researchFreq) {
+        shouldResearchToday = false;
+      }
+    }
+  }
+
+  if (shouldResearchToday) {
+    await runPipelineForDate(today, state); // runs research for today
+    expandResearchToBatch(today, state);
+  }
 
   // === FUNNEL: Process all active batch products for today ===
   const todayBatchKeys = getBatchKeysForDate(today, state).filter(k => k !== today);
   for (const batchKey of todayBatchKeys) {
     await runPipelineForDate(batchKey, state);
+  }
+
+  // === FUNNEL: Continue processing today's product if it exists (even on non-research days) ===
+  if (!shouldResearchToday && state[today]) {
+    await runPipelineForDate(today, state);
   }
 
   // === FUNNEL: Process validation-stage products from previous days ===
@@ -1577,6 +1727,7 @@ module.exports = {
   runFunnelSweep,
   expandResearchToBatch,
   evaluatePromotion,
+  computeValidationMaturity,
   enforceDeployCap,
   teardownDeployedProduct,
   loadFunnelConfig

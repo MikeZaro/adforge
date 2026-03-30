@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "required": ["id", "name", "slug"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^niche-" },
+    "slug": { "type": "string" },
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "target_users": { "type": "array", "items": { "type": "string" } },
+    "common_tools": { "type": "array", "items": { "type": "string" } },
+    "compliance_flags": { "type": "array", "items": { "type": "string" } },
+    "monetization_patterns": { "type": "array", "items": { "type": "string" } },
+    "created_at": { "type": "string" },
+    "updated_at": { "type": "string" }
+  }
+}

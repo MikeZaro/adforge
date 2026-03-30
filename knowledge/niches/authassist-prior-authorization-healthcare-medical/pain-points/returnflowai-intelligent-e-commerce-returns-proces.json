@@ -1,0 +1,33 @@
+{
+  "title": "ReturnFlowAI — Intelligent E-commerce Returns Processing Automation",
+  "slug": "returnflowai-intelligent-e-commerce-returns-proces",
+  "summary": "E-commerce businesses processing 20+ returns per week waste 5+ hours manually handling return requests, issuing RMA numbers, coordinating with logistics, inspecting returned items, processing refunds, and restocking inventory. The Zendesk/Shopify workflow requires: customer emails → support agent reads email → manually creates RMA in admin panel → emails customer instructions → waits for package → inspects → processes refund in Stripe → updates inventory. One source notes \"at 20 returns per week",
+  "triggering_event": "",
+  "current_workflow": "E-commerce businesses processing 20+ returns per week waste 5+ hours manually handling return requests, issuing RMA numbers, coordinating with logistics, inspecting returned items, processing refunds, and restocking inventory. The Zendesk/Shopify workflow requires: customer emails → support agent re",
+  "failure_points": [],
+  "severity": 7,
+  "frequency": "weekly",
+  "willingness_to_pay": "Existing tools $29-199/mo; a focused AI returns processing tool at $79-149/mo = competitive",
+  "automation_fit": 8,
+  "evidence_refs": [
+    "ev-1774898385078-alfn",
+    "ev-1774898385080-15tg",
+    "ev-1774898385082-k3dh",
+    "ev-1774898385085-iz45"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-27-pain-points.md",
+  "source_rank": 3,
+  "scores": {
+    "pain": 7,
+    "market": 9,
+    "aiFit": 8,
+    "buildSpeed": 6,
+    "revenue": 7,
+    "composite": 7.6
+  },
+  "id": "pp-returnflowai-intelligent-e-commerce-returns-proces",
+  "niche_id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.076Z",
+  "updated_at": "2026-03-30T19:19:45.088Z"
+}

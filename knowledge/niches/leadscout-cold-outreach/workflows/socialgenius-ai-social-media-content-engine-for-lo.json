@@ -1,0 +1,32 @@
+{
+  "name": "SocialGenius — AI Social Media Content Engine for Local Businesses Current Workflow",
+  "steps": [
+    "Business owner inputs weekly updates: \"New menu item this week, hosting live music Saturday, 10% off for first-time customers\"",
+    "2. AI generates 7-14 posts optimized for each platform (Instagram, Facebook, TikTok, LinkedIn)",
+    "3. Creates images using brand colors/fonts + AI image generation",
+    "4. Schedules posts at optimal times based on audience analytics",
+    "5. Automatically responds to common comments with branded replies",
+    "6. Weekly report: engagement stats, best performing content, suggestions"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "Multi-platform APIs (Meta",
+    "TikTok",
+    "LinkedIn)",
+    "AI copywriting",
+    "image generation (Flux/DALL-E)",
+    "scheduling engine"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "Business owner inputs weekly updates: \"New menu item this week, hosting live music Saturday, 10% off for first-time customers\"",
+    "2. AI generates 7-14 posts optimized for each platform (Instagram, Facebook, TikTok, LinkedIn)",
+    "3. Creates images using brand colors/fonts + AI image generation"
+  ],
+  "slug": "socialgenius-ai-social-media-content-engine-for-lo",
+  "id": "wf-socialgenius-ai-social-media-content-engine-for-lo",
+  "niche_id": "niche-leadscout-cold-outreach",
+  "created_at": "2026-03-30T19:19:44.909Z",
+  "updated_at": "2026-03-30T19:19:44.909Z"
+}

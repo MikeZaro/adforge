@@ -1,0 +1,25 @@
+{
+  "name": "PaymentHound Invoice Follow",
+  "description": "**Top Opportunity: Freelancer invoice follow-up automation.** 85% of freelancers experience late payments (Remote 2025 report), with 21% paid late more than half the time. Current accounting suites bury this feature, creating opportunity for a focused AI agent that automatically sends escalating pay",
+  "target_users": [],
+  "common_tools": [
+    "Wave",
+    "FreshBooks",
+    "Zoho Invoice (bundled with full accounting)",
+    "generic and rarely configured properly",
+    "ClickUp",
+    "Asana",
+    "Monday.com (manual setup each time)",
+    "some agencies build custom tools (expensive",
+    "time-consuming)",
+    "Expensify ($5-18/mo per user)"
+  ],
+  "compliance_flags": [],
+  "monetization_patterns": [
+    "subscription"
+  ],
+  "slug": "paymenthound-invoice-follow",
+  "id": "niche-paymenthound-invoice-follow",
+  "created_at": "2026-03-30T19:19:44.741Z",
+  "updated_at": "2026-03-30T19:19:44.743Z"
+}

@@ -1,0 +1,30 @@
+{
+  "name": "QuoteFlash — Instant Service Quote Generation for Trade Contractors Current Workflow",
+  "steps": [
+    "Contractor takes photos of the job site + describes work needed (voice or text)",
+    "2. AI analyzes photos (GPT-4 Vision) to identify equipment, condition, scope",
+    "3. References pricing database for local materials and labor rates",
+    "4. Generates itemized quote with good/better/best options",
+    "5. Outputs professional PDF proposal ready to send to homeowner",
+    "6. Tracks quotes sent, follow-up reminders, win/loss tracking"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "GPT-4 Vision for job site analysis",
+    "materials pricing database",
+    "PDF generation",
+    "local labor rate data"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "Contractor takes photos of the job site + describes work needed (voice or text)",
+    "2. AI analyzes photos (GPT-4 Vision) to identify equipment, condition, scope",
+    "3. References pricing database for local materials and labor rates"
+  ],
+  "slug": "quoteflash-instant-service-quote-generation-for-tr",
+  "id": "wf-quoteflash-instant-service-quote-generation-for-tr",
+  "niche_id": "niche-leadscout-cold-outreach",
+  "created_at": "2026-03-30T19:19:44.873Z",
+  "updated_at": "2026-03-30T19:19:44.873Z"
+}

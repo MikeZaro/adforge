@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/OperationsResearch/comments/1lnj67m/anyone_figured_out_how_to_automate_contract/",
+  "source_name": "Reddit r/OperationsResearch Jun 2025",
+  "quote_or_summary": "\"**We missed a couple of vendor contract renewals and got stuck with bad terms.** Wondering if there's a way to set up a simple system that flags upcoming renewals.\"",
+  "date_found": "2026-03-30T19:19:45.156Z",
+  "credibility_score": 0.85,
+  "linked_pain_point_ids": [
+    "pp-contractguard-smart-contract-renewal-alert-system"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898385156-hd7o",
+  "created_at": "2026-03-30T19:19:45.156Z"
+}

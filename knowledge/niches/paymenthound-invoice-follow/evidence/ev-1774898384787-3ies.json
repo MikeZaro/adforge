@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/SaaS/comments/1qk7y04/i_automated_my_expense_tracking_with_an_ai/",
+  "source_name": "Reddit r/SaaS",
+  "quote_or_summary": "\"After spending countless hours manually entering receipts into spreadsheets (and losing track of way too many expenses), I built ReceiptSync... People are saving 5-10 hours per month on expense tracking.\"",
+  "date_found": "2026-03-30T19:19:44.787Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-receiptbot-ai-receipt-scanner-expense-automator"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898384787-3ies",
+  "created_at": "2026-03-30T19:19:44.787Z"
+}

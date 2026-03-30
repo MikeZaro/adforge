@@ -1,0 +1,22 @@
+{
+  "id": "out-2026-03-25-leadscout-ai-powered-cold-outreach-resea",
+  "product_pattern_id": "prd-leadscout-ai-powered-cold-outreach-research-person",
+  "pain_point_id": "pp-leadscout-ai-powered-cold-outreach-research-person",
+  "niche_id": "niche-leadscout-cold-outreach",
+  "built_product_slug": "leadscout-ai-powered-cold-outreach-resea",
+  "pipeline_date": "2026-03-25",
+  "deployed": true,
+  "signups": 0,
+  "qualified_leads": 0,
+  "conversion_rate": 0,
+  "retention_signal": null,
+  "support_burden": 0,
+  "demand_score": 0,
+  "funnel_stage_reached": "iterate",
+  "cull_reason": null,
+  "lessons": [
+    "Score 8.2/10 overestimated demand (only 0 signups)"
+  ],
+  "created_at": "2026-03-30T19:19:45.227Z",
+  "updated_at": "2026-03-30T19:19:45.227Z"
+}

@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "required": ["id", "niche_id", "title", "status"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^pp-" },
+    "niche_id": { "type": "string" },
+    "title": { "type": "string" },
+    "slug": { "type": "string" },
+    "summary": { "type": "string" },
+    "triggering_event": { "type": "string" },
+    "current_workflow": { "type": "string" },
+    "failure_points": { "type": "array", "items": { "type": "string" } },
+    "severity": { "type": "number", "minimum": 1, "maximum": 10 },
+    "frequency": { "type": "string", "enum": ["daily", "weekly", "monthly", "quarterly", "event_driven"] },
+    "willingness_to_pay": { "type": "string" },
+    "automation_fit": { "type": "number", "minimum": 1, "maximum": 10 },
+    "evidence_refs": { "type": "array", "items": { "type": "string" } },
+    "status": { "type": "string", "enum": ["raw", "validated", "invalidated", "built", "shipped", "abandoned"] },
+    "source_research_file": { "type": "string" },
+    "source_rank": { "type": "integer" },
+    "scores": {
+      "type": "object",
+      "properties": {
+        "pain": { "type": "number" },
+        "market": { "type": "number" },
+        "aiFit": { "type": "number" },
+        "buildSpeed": { "type": "number" },
+        "revenue": { "type": "number" },
+        "composite": { "type": "number" }
+      }
+    },
+    "created_at": { "type": "string" },
+    "updated_at": { "type": "string" }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "title": "AuthAssist — AI Prior Authorization Automation for Medical Practices",
+  "slug": "authassist-ai-prior-authorization-automation-for-m",
+  "summary": "Medical practices are drowning in prior authorization paperwork. The average physician completes 43 prior authorizations per week, requiring 13-16 hours of staff time just to fill out forms, call insurance companies, and chase approvals. This administrative burden directly contributes to physician burnout, delays patient care, and costs practices thousands in lost productivity. A Reddit user described it as \"administratively a pain in the ass,\" and with a new CMS mandate expanding prior auth req",
+  "triggering_event": "",
+  "current_workflow": "Medical practices are drowning in prior authorization paperwork. The average physician completes 43 prior authorizations per week, requiring 13-16 hours of staff time just to fill out forms, call insurance companies, and chase approvals. This administrative burden directly contributes to physician b",
+  "failure_points": [],
+  "severity": 9,
+  "frequency": "weekly",
+  "willingness_to_pay": "Enterprise tools $500-2000+/mo; SMB practices can't afford these. A focused tool at $99-299/mo = huge gap",
+  "automation_fit": 9,
+  "evidence_refs": [
+    "ev-1774898385039-mc8s",
+    "ev-1774898385042-51rf",
+    "ev-1774898385043-5vdk",
+    "ev-1774898385046-igiz"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-27-pain-points.md",
+  "source_rank": 1,
+  "scores": {
+    "pain": 9,
+    "market": 9,
+    "aiFit": 9,
+    "buildSpeed": 7,
+    "revenue": 9,
+    "composite": 8.7
+  },
+  "id": "pp-authassist-ai-prior-authorization-automation-for-m",
+  "niche_id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.037Z",
+  "updated_at": "2026-03-30T19:19:45.048Z"
+}

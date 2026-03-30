@@ -1,0 +1,22 @@
+{
+  "id": "out-2026-03-28-2-contractguard-smart-contract-renewal-ale",
+  "product_pattern_id": "prd-contractguard-smart-contract-renewal-alert-system",
+  "pain_point_id": "pp-contractguard-smart-contract-renewal-alert-system",
+  "niche_id": "niche-crmautosync-crm-data-sales-b2b",
+  "built_product_slug": "contractguard-smart-contract-renewal-ale",
+  "pipeline_date": "2026-03-28-2",
+  "deployed": false,
+  "signups": 0,
+  "qualified_leads": 0,
+  "conversion_rate": 0,
+  "retention_signal": null,
+  "support_burden": 0,
+  "demand_score": 0,
+  "funnel_stage_reached": "graveyard",
+  "cull_reason": "premature_batch_expansion",
+  "lessons": [
+    "Product culled: premature_batch_expansion"
+  ],
+  "created_at": "2026-03-30T19:19:45.273Z",
+  "updated_at": "2026-03-30T19:19:45.273Z"
+}

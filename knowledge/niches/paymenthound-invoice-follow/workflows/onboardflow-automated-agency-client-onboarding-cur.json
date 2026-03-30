@@ -1,0 +1,31 @@
+{
+  "name": "OnboardFlow — Automated Agency Client Onboarding Current Workflow",
+  "steps": [
+    "Agent receives client details (name, industry, service type, team size) via form or CRM integration",
+    "2. Automatically creates project workspace with pre-configured templates (folders, tasks, milestones, permissions)",
+    "3. Sends automated welcome sequence to client with intake forms, document requests, scheduling links",
+    "4. Collects responses and populates project management system",
+    "5. Notifies team when onboarding is complete"
+  ],
+  "inputs": [],
+  "outputs": [],
+  "systems_involved": [
+    "Integrations with ClickUp",
+    "Asana",
+    "Monday.com APIs",
+    "form builder",
+    "email automation",
+    "template engine"
+  ],
+  "human_decisions_required": [],
+  "automation_candidates": [
+    "Agent receives client details (name, industry, service type, team size) via form or CRM integration",
+    "2. Automatically creates project workspace with pre-configured templates (folders, tasks, milestones, permissions)",
+    "3. Sends automated welcome sequence to client with intake forms, document requests, scheduling links"
+  ],
+  "slug": "onboardflow-automated-agency-client-onboarding-cur",
+  "id": "wf-onboardflow-automated-agency-client-onboarding-cur",
+  "niche_id": "niche-paymenthound-invoice-follow",
+  "created_at": "2026-03-30T19:19:44.777Z",
+  "updated_at": "2026-03-30T19:19:44.777Z"
+}

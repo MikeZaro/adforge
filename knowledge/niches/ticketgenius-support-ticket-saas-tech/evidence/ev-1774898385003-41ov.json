@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/govcon/comments/1lmr98g/we_built_an_ai_proposal_writing_agent_because_i/",
+  "source_name": "Reddit r/govcon",
+  "quote_or_summary": "\"It was just so time-consuming and labor-intensive to start from scratch every single time tailoring it to different RFPs with different requirements and then taking into account the regulations and compliance.\"",
+  "date_found": "2026-03-30T19:19:45.003Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-proposalpilot-ai-rfp-proposal-response-automation"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898385003-41ov",
+  "created_at": "2026-03-30T19:19:45.003Z"
+}

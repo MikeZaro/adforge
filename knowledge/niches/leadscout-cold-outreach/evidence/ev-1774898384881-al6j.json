@@ -1,0 +1,14 @@
+{
+  "source_type": "reddit",
+  "source_url": "https://www.reddit.com/r/startups/comments/1r985cq/saas_founders_do_you_have_any_system_to_reduce/",
+  "source_name": "Reddit r/startups",
+  "quote_or_summary": "\"Churn usually happens because users do not reach value fast enough. I focus on activation first.\"",
+  "date_found": "2026-03-30T19:19:44.881Z",
+  "credibility_score": 0.95,
+  "linked_pain_point_ids": [
+    "pp-churnsentry-proactive-customer-health-monitoring-f"
+  ],
+  "outcome_validated": null,
+  "id": "ev-1774898384881-al6j",
+  "created_at": "2026-03-30T19:19:44.881Z"
+}

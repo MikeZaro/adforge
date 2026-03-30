@@ -1,0 +1,30 @@
+{
+  "name": "ReceiptBot — AI Receipt Scanner & Expense Automator",
+  "solves_pain_point_ids": [
+    "pp-receiptbot-ai-receipt-scanner-expense-automator"
+  ],
+  "required_features": [
+    "User snaps photo of receipt via mobile app or emails receipt to dedicated address",
+    "2. AI (OCR + GPT-4 Vision) extracts merchant, date, amount, tax, line items, category",
+    "3. Data automatically syncs to Google Sheets, Airtable, or accounting software (QuickBooks, Xero)",
+    "4. Agent categorizes expenses based on historical patterns and flags duplicates",
+    "5. Monthly summary report generated for tax prep"
+  ],
+  "likely_data_model": "",
+  "likely_integrations": [
+    "OCR (Tesseract or Google Vision API)",
+    "GPT-4 Vision for complex receipts",
+    "Google Sheets API",
+    "mobile app (React Native)"
+  ],
+  "auth_needs": "email_only",
+  "billing_model": "usage_based",
+  "risk_flags": [],
+  "acceptance_checks": [],
+  "confidence": 0.5,
+  "slug": "receiptbot-ai-receipt-scanner-expense-automator",
+  "id": "prd-receiptbot-ai-receipt-scanner-expense-automator",
+  "niche_id": "niche-paymenthound-invoice-follow",
+  "created_at": "2026-03-30T19:19:44.792Z",
+  "updated_at": "2026-03-30T19:19:44.792Z"
+}

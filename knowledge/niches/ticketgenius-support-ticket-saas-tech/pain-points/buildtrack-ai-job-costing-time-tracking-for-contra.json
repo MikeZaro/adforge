@@ -1,0 +1,33 @@
+{
+  "title": "BuildTrack — AI Job Costing & Time Tracking for Contractors",
+  "slug": "buildtrack-ai-job-costing-time-tracking-for-contra",
+  "summary": "Small construction contractors (1-20 employees) lose money because they can't accurately track job costs. They use spreadsheets, paper timesheets, or \"gut instinct\" to estimate profitability — and often realize they underbid or overspent only after the job is complete. The challenge: getting field workers to log time accurately to specific job phases, tracking material purchases across multiple projects, and reconciling everything to see true profit per job. This directly impacts whether the bus",
+  "triggering_event": "",
+  "current_workflow": "Small construction contractors (1-20 employees) lose money because they can't accurately track job costs. They use spreadsheets, paper timesheets, or \"gut instinct\" to estimate profitability — and often realize they underbid or overspent only after the job is complete. The challenge: getting field w",
+  "failure_points": [],
+  "severity": 8,
+  "frequency": "weekly",
+  "willingness_to_pay": "Enterprise PM tools expensive and complex; simple AI job costing at $79-149/mo for the whole team = sweet spot",
+  "automation_fit": 7,
+  "evidence_refs": [
+    "ev-1774898384987-2r89",
+    "ev-1774898384989-k6ui",
+    "ev-1774898384991-8dbn",
+    "ev-1774898384992-tnl5"
+  ],
+  "status": "raw",
+  "source_research_file": "C:\\Users\\zarom\\adforge\\research\\2026-03-26-pain-points.md",
+  "source_rank": 4,
+  "scores": {
+    "pain": 8,
+    "market": 8,
+    "aiFit": 7,
+    "buildSpeed": 6,
+    "revenue": 8,
+    "composite": 7.6
+  },
+  "id": "pp-buildtrack-ai-job-costing-time-tracking-for-contra",
+  "niche_id": "niche-ticketgenius-support-ticket-saas-tech",
+  "created_at": "2026-03-30T19:19:44.985Z",
+  "updated_at": "2026-03-30T19:19:44.994Z"
+}

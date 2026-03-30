@@ -1,0 +1,33 @@
+{
+  "name": "ShowFlowAI — Trade Show Lead Capture & Intelligent Follow-Up",
+  "solves_pain_point_ids": [
+    "pp-showflowai-trade-show-lead-capture-intelligent-fol"
+  ],
+  "required_features": [
+    "At booth: Sales rep scans business card via mobile app OR visitor scans QR code for self-registration",
+    "2. App prompts rep: \"What did you discuss?\" (voice note or quick text)",
+    "3. AI captures: contact info, conversation context, pain points mentioned, interest level (hot/warm/cold)",
+    "4. Data instantly syncs to CRM (Salesforce, HubSpot)",
+    "5. Post-show: AI prioritizes leads (hot = mention budget/timeline; warm = general interest; cold = just browsing)"
+  ],
+  "likely_data_model": "",
+  "likely_integrations": [
+    "Mobile app (React Native)",
+    "business card OCR",
+    "voice transcription (Whisper)",
+    "CRM integrations (Salesforce",
+    "HubSpot APIs)",
+    "email generation (GPT-4)",
+    "email tracking (SendGrid)"
+  ],
+  "auth_needs": "email_only",
+  "billing_model": "usage_based",
+  "risk_flags": [],
+  "acceptance_checks": [],
+  "confidence": 0.5,
+  "slug": "showflowai-trade-show-lead-capture-intelligent-fol",
+  "id": "prd-showflowai-trade-show-lead-capture-intelligent-fol",
+  "niche_id": "niche-authassist-prior-authorization-healthcare-medical",
+  "created_at": "2026-03-30T19:19:45.124Z",
+  "updated_at": "2026-03-30T19:19:45.124Z"
+}

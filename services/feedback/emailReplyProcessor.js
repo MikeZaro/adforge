@@ -152,6 +152,12 @@ async function checkForReplies() {
                   }
                 });
 
+                // Track reply in email metrics for performance learning
+                try {
+                  const { trackEmailReply } = require('../integrations/emailService');
+                  trackEmailReply(senderEmail);
+                } catch (te) { /* non-critical */ }
+
                 processed++;
                 console.log(`[email-reply] Ingested reply from ${senderEmail} for ${slug}`);
               } catch (e) {

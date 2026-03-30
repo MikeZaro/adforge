@@ -1,0 +1,31 @@
+{
+  "name": "BuildTrack — AI Job Costing & Time Tracking for Contractors",
+  "solves_pain_point_ids": [
+    "pp-buildtrack-ai-job-costing-time-tracking-for-contra"
+  ],
+  "required_features": [
+    "**Time Tracking:** Mobile app with GPS; workers clock in/out with job + phase selection",
+    "2. AI suggests job/phase based on location and time patterns (learns their routes)",
+    "3. **Receipt Capture:** Snap photo of receipt; AI extracts vendor, amount, items, auto-assigns to job",
+    "4. **Job Costing:** Aggregates labor hours × rate + materials + subcontractors per job",
+    "5. Compares actual vs. estimate in real-time dashboard"
+  ],
+  "likely_data_model": "",
+  "likely_integrations": [
+    "Mobile app (React Native)",
+    "GPS",
+    "receipt OCR",
+    "QuickBooks integration",
+    "simple dashboard"
+  ],
+  "auth_needs": "email_only",
+  "billing_model": "subscription",
+  "risk_flags": [],
+  "acceptance_checks": [],
+  "confidence": 0.5,
+  "slug": "buildtrack-ai-job-costing-time-tracking-for-contra",
+  "id": "prd-buildtrack-ai-job-costing-time-tracking-for-contra",
+  "niche_id": "niche-ticketgenius-support-ticket-saas-tech",
+  "created_at": "2026-03-30T19:19:44.998Z",
+  "updated_at": "2026-03-30T19:19:44.998Z"
+}
