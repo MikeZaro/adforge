@@ -1,0 +1,127 @@
+{
+  "productName": "LeadScout",
+  "endpoints": [
+    {
+      "method": "POST",
+      "route": "/api/generate"
+    },
+    {
+      "method": "GET",
+      "route": "/api/generations"
+    },
+    {
+      "method": "GET",
+      "route": "/api/stats"
+    },
+    {
+      "method": "GET",
+      "route": "/dashboard"
+    }
+  ],
+  "pages": [
+    "/"
+  ],
+  "requestBodies": {
+    "POST /api/generate": {
+      "name": "John Smith",
+      "headline": "VP of Sales at Acme Corp | Helping B2B teams scale",
+      "company": "Acme Corp",
+      "location": "San Francisco Bay Area",
+      "about": "15 years in B2B sales. Passionate about...",
+      "currentRole": "VP of Sales",
+      "recentPosts": [
+        "Just closed our Series B!",
+        "Hiring 3 SDRs..."
+      ]
+    }
+  },
+  "uiControls": [
+    "Navigate to a LinkedIn profile"
+  ],
+  "uiKeywords": [
+    "chrome",
+    "extension",
+    "scrapes",
+    "visible",
+    "profile",
+    "current",
+    "linkedin",
+    "backend",
+    "takes",
+    "extracted",
+    "generates",
+    "personalized",
+    "opening",
+    "lines",
+    "generated",
+    "button",
+    "copies",
+    "clipboard",
+    "simple",
+    "showing",
+    "usage",
+    "stats",
+    "recent",
+    "generations"
+  ],
+  "successCriteria": [
+    "[ ] `npm install` completes without errors in the `leadscout/server` directory",
+    "[ ] `npm start` starts the server on port 3000 without errors",
+    "[ ] Server logs \"LeadScout API running on http://localhost:3000\"",
+    "[ ] `GET http://localhost:3000/api/stats` returns `{ \"today\": 0, \"allTime\": 0 }`",
+    "[ ] `POST /api/generate` with valid profile data returns 3 lines in correct format",
+    "[ ] `POST /api/generate` with missing `name` returns 400 error",
+    "[ ] `GET /api/generations` returns array of past generations",
+    "[ ] `GET /api/generations/:id` returns specific generation by ID",
+    "[ ] `GET /api/stats` shows incremented counts after generations",
+    "[ ] Extension loads in Chrome via `chrome://extensions` (Developer mode, Load unpacked)",
+    "[ ] Extension icon appears in Chrome toolbar",
+    "[ ] Clicking icon on non-LinkedIn page shows \"Navigate to a LinkedIn profile\"",
+    "[ ] Clicking icon on LinkedIn profile page extracts and displays profile data",
+    "[ ] \"Generate Lines\" button calls API and displays 3 results",
+    "[ ] Copy button copies line to clipboard (toast confirmation)",
+    "[ ] `GET http://localhost:3000/dashboard` returns HTML page",
+    "[ ] Dashboard displays today's count, all-time count",
+    "[ ] Dashboard lists recent generations with prospect names",
+    "[ ] Invalid JSON in request body returns 400",
+    "[ ] Missing OPENAI_API_KEY returns 500 with clear error",
+    "[ ] OpenAI API timeout (>30s) returns 504 with retry message"
+  ],
+  "uxStates": [],
+  "authBillingExpectations": [],
+  "coreFeatures": [
+    {
+      "name": "LinkedIn Profile Extraction",
+      "bullets": [
+        "**What:** Chrome extension scrapes visible profile data from the current LinkedIn page",
+        "**User flow:**",
+        "**Priority:** must-have"
+      ]
+    },
+    {
+      "name": "AI-Powered Opening Line Generation",
+      "bullets": [
+        "**What:** Backend API takes extracted profile data and generates 3 personalized opening lines",
+        "**User flow:**",
+        "**Priority:** must-have"
+      ]
+    },
+    {
+      "name": "One-Click Copy",
+      "bullets": [
+        "**What:** Each generated line has a copy button that copies to clipboard",
+        "**User flow:**",
+        "**Priority:** must-have"
+      ]
+    },
+    {
+      "name": "Usage Dashboard",
+      "bullets": [
+        "**What:** Simple web page showing usage stats and recent generations",
+        "**User flow:**",
+        "**Priority:** should-have (for validation/debugging)"
+      ]
+    }
+  ],
+  "scenarios": []
+}

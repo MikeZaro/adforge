@@ -1,5 +1,6 @@
 const fs = require('fs');
 const { PIPELINE_STATE_FILE } = require('../../shared/paths');
+const { ensureLifecycleState } = require('./pipelineIntegrity');
 
 let lastPipelineCheck = null;
 
@@ -77,6 +78,37 @@ function getPipelineDayState(state, date) {
         signupCount: 0,
         failureReason: null
       },
+      acquisition: {
+        status: 'pending',
+        channelsReady: false,
+        signups: 0,
+        qualifiedLeads: 0,
+        liveLanding: false,
+        lastUpdatedAt: null
+      },
+      monetization: {
+        status: 'pending',
+        billingReady: false,
+        activeSubscriptions: 0,
+        activeMrr: 0,
+        paymentFailures: 0,
+        lastUpdatedAt: null
+      },
+      retention: {
+        status: 'pending',
+        supportBacklog: 0,
+        churnRiskUsers: 0,
+        dormantUsers: 0,
+        cancellationRisk: false,
+        lastUpdatedAt: null
+      },
+      optimization: {
+        status: 'pending',
+        cadence: 'weekly',
+        lastReviewedAt: null,
+        nextReviewAt: null,
+        lastIterationDate: null
+      },
       // Funnel stage tracking
       funnelStage: 'research',
       funnelStageChangedAt: null,
@@ -96,6 +128,7 @@ function getPipelineDayState(state, date) {
   if (ds.validationWindowDays === undefined) ds.validationWindowDays = 14;
   if (ds.culledAt === undefined) ds.culledAt = null;
   if (ds.cullReason === undefined) ds.cullReason = null;
+  ensureLifecycleState(ds);
   return ds;
 }
 

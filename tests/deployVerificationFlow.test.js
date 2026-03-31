@@ -17,6 +17,8 @@ const {
   loadDeployAgentLogs,
   buildDeployRecoveryPlan,
   buildDeployVerificationStrategy,
+  buildDeployVerificationSnapshot,
+  buildDeployRecoveryOutcome,
   executeLiveVerificationProbe,
   discoverAuthBillingRoutesFromHtml
 } = require('../dashboard/routes/company.js').__test;
@@ -253,6 +255,47 @@ function runDeployVerificationHistoryTest() {
   assert.equal(memory.recommendedAction, 'inspect_product');
 }
 
+function runDeployVerificationSnapshotTest() {
+  const snapshot = buildDeployVerificationSnapshot({}, {
+    summary: 'Live deploy verification found weak product behavior.',
+    checks: ['live URL reachability'],
+    evidence: [
+      'spec keyword hits: 1/3',
+      'route probe /billing/checkout failed: network error'
+    ]
+  }, {
+    status: 'failed',
+    preview: 'failed • core workflow, auth'
+  });
+
+  assert.equal(snapshot.resultStatus, 'failed');
+  assert.equal(snapshot.runOutcome, 'failed');
+  assert.equal(snapshot.keywordMisses, 2);
+  assert.equal(snapshot.routeFailures, 1);
+  assert.ok(snapshot.score > 0);
+}
+
+function runDeployRecoveryOutcomeTest() {
+  const outcome = buildDeployRecoveryOutcome({
+    date: '2099-01-12',
+    slug: 'deploy-recovery-outcome-test',
+    deploy: {
+      recoveryTracking: {
+        queuedAt: '2099-01-12T10:00:00.000Z',
+        baseline: {
+          resultStatus: 'failed',
+          runOutcome: 'failed',
+          keywordMisses: 2,
+          routeFailures: 1
+        }
+      }
+    }
+  });
+
+  assert.equal(outcome.status, 'awaiting_verification');
+  assert.match(outcome.summary || '', /no follow-up deploy verification/i);
+}
+
 function runDeployVerificationStrategyEscalationTest() {
   const note = buildDeployVerificationStrategy({
     deploy: {
@@ -287,6 +330,31 @@ Live and responding
       statusText: 'Live and responding',
       notes: ['Render service healthy', 'Billing attached']
     }, null, 2));
+    fs.writeFileSync(path.join(buildDir, 'CONTRACT-STATUS.json'), JSON.stringify({
+      passed: false,
+      archetype: 'internal_workflow_app',
+      productName: 'Diagnostics Test',
+      requiredRoutes: ['POST /api/intake'],
+      requiredEntities: ['workflow_item'],
+      requiredUiStates: ['loading'],
+      requiredModules: ['auth', 'analytics'],
+      drift: {
+        missingRoutes: ['POST /api/intake'],
+        missingEntities: [],
+        missingUiStates: ['loading'],
+        missingUiElements: [],
+        otherIssues: []
+      }
+    }, null, 2));
+    fs.writeFileSync(path.join(buildDir, 'CONTRACT-STATUS.md'), `# Contract Status Report
+
+## Verdict
+FAIL
+
+## Drift Summary
+- Missing route: POST /api/intake
+- Missing UI state: loading
+`, 'utf8');
 
     const diagnostics = loadDeployDiagnostics(date, slug, {
       deploy: { liveUrl: 'https://example.test', renderServiceId: 'srv-test' },
@@ -297,6 +365,10 @@ Live and responding
     assert.match(diagnostics.reportPreview || '', /Live and responding/i);
     assert.equal(diagnostics.renderServiceId, 'srv-test');
     assert.match((diagnostics.complianceFindings || []).join(' '), /Missing edge case coverage/i);
+    assert.equal(diagnostics.contractStatusFile, `builds/${date}-${slug}/CONTRACT-STATUS.md`);
+    assert.equal(diagnostics.contractStatusJsonFile, `builds/${date}-${slug}/CONTRACT-STATUS.json`);
+    assert.equal(diagnostics.contractStatus.archetype, 'internal_workflow_app');
+    assert.match((diagnostics.contractStatus.requiredRoutes || []).join(' '), /POST \/api\/intake/);
   } finally {
     if (fs.existsSync(buildDir)) fs.rmSync(buildDir, { recursive: true, force: true });
   }
@@ -347,6 +419,8 @@ module.exports = {
   runDeployVerificationProbeTest,
   runAuthBillingRouteDiscoveryTest,
   runDeployVerificationHistoryTest,
+  runDeployVerificationSnapshotTest,
+  runDeployRecoveryOutcomeTest,
   runDeployVerificationStrategyEscalationTest,
   runDeployDiagnosticsLoaderTest,
   runDeployAgentLogsLoaderTest,

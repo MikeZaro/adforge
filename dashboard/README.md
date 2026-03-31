@@ -1,10 +1,10 @@
 # Mamba Dashboard
 
-Real-time web dashboard for monitoring Mamba's status, sub-agents, learning system, and work logs.
+Real-time web dashboard for monitoring Mamba, the AdForge factory, sub-agents, learning signals, and work logs.
 
 ## Features
 
-- **System Status** - Mamba online/offline, last update, uptime
+- **System Status** - Mamba and factory runtime status, last update, uptime
 - **Learning System** - Pending errors, critical issues, pending learnings, promotion rate
 - **Sub-Agents** - Status and quick spawn buttons (Debugger, Coder, Researcher)
 - **Today's Work** - Daily work summary from memory logs
@@ -28,16 +28,16 @@ The dashboard will be available at **http://localhost:3000**
 
 ### 3. What It Monitors
 
-The dashboard reads from your Mamba directories:
-- **SOUL.md, MAMBA-MISSION.md, AGENTS.md** - Configuration
-- **.learnings/ERRORS.md, LEARNINGS.md** - Learning system
-- **memory/YYYY-MM-DD.md** - Daily work logs
+The dashboard reads from the AdForge control-plane files:
+- `PROJECT-DIRECTION.md`, `SOUL.md`, `MAMBA-MISSION.md`, `AGENTS.md`
+- `.learnings/ERRORS.md`, `.learnings/LEARNINGS.md`
+- `memory/YYYY-MM-DD.md`
 
-No configuration needed—it works out of the box!
+No configuration needed - it works out of the box.
 
 ## API Endpoints
 
-- `GET /api/status` - Mamba system status
+- `GET /api/status` - Mamba and factory control-plane status
 - `GET /api/learnings` - Learning system statistics
 - `GET /api/logs` - Recent session logs
 - `GET /api/health` - System health (memory, uptime)
@@ -49,9 +49,9 @@ The dashboard automatically refreshes every 30 seconds. Click the **Refresh** bu
 
 ## Customization
 
-Edit `public/style.css` for colors and layout. The default theme is a dark "terminal" aesthetic with green accents.
+Edit `public/style.css` for colors and layout. The default theme is a dark terminal-style aesthetic with green accents.
 
 ---
 
 **Run from:** `C:/Users/zarom/adforge/dashboard`
-**Port:** 3000 (configurable in server.js)
+**Port:** 3000 (configurable in `server.js`)

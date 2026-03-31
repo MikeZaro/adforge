@@ -12,11 +12,11 @@
   "retention_signal": null,
   "support_burden": 0,
   "demand_score": 0,
-  "funnel_stage_reached": "iterate",
+  "funnel_stage_reached": "deploy",
   "cull_reason": null,
   "lessons": [
     "Score 8.2/10 overestimated demand (only 0 signups)"
   ],
-  "created_at": "2026-03-30T19:19:45.227Z",
-  "updated_at": "2026-03-30T19:19:45.227Z"
+  "created_at": "2026-03-30T21:21:16.960Z",
+  "updated_at": "2026-03-30T21:21:16.960Z"
 }

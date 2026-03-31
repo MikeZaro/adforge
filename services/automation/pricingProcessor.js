@@ -4,6 +4,7 @@ const { ensureDir, writeJson } = require('../../shared/fsUtils');
 const { loadPricingQueueState, savePricingQueueState, getPricingReliabilityConfig } = require('./pricingQueue');
 const { recordFactoryEvent } = require('../observability/factoryEvents');
 const { loadPipelineState, savePipelineState } = require('../pipeline/pipelineState');
+const { applyPricingExecutionFeedback } = require('./executionFeedback');
 const { appendPricingHistory } = require('../pricing/pricingIntelligence');
 const { isRetryEligible, buildRetryAfter } = require('./retryBackoff');
 
@@ -145,6 +146,7 @@ async function processQueuedPricingTasks(limit = 3) {
       const artifact = buildRunArtifact(state.actions[id], applyResult);
       const outputPath = path.join(RUNS_DIR, `${sanitizeName(id)}.json`);
       writeJson(outputPath, artifact);
+      applyPricingExecutionFeedback(state.actions[id], applyResult, outputPath);
 
       state.actions[id] = {
         ...state.actions[id],

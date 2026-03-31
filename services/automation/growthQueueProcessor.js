@@ -3,6 +3,7 @@ const { BASE_DIR } = require('../../shared/config');
 const { ensureDir, writeJson } = require('../../shared/fsUtils');
 const { loadGrowthQueueState, saveGrowthQueueState, getGrowthReliabilityConfig } = require('./growthQueue');
 const { executeGrowthTask } = require('./growthExecution');
+const { applyGrowthExecutionFeedback } = require('./executionFeedback');
 const { recordFactoryEvent } = require('../observability/factoryEvents');
 const { isRetryEligible, buildRetryAfter } = require('./retryBackoff');
 
@@ -139,6 +140,7 @@ async function processQueuedGrowthTasks(limit = 3) {
       const artifact = buildRunArtifact(state.actions[id], executionResult);
       const outputPath = path.join(RUNS_DIR, `${sanitizeName(id)}.json`);
       writeJson(outputPath, artifact);
+      applyGrowthExecutionFeedback(state.actions[id], executionResult, outputPath);
 
       state.actions[id] = {
         ...state.actions[id],

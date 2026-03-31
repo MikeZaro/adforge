@@ -1,7 +1,7 @@
 {
   "name": "mamba-dashboard",
   "version": "1.0.0",
-  "description": "Web dashboard for monitoring Mamba command center",
+  "description": "Web dashboard for monitoring the Mamba control plane and AdForge factory",
   "main": "server.js",
   "scripts": {
     "start": "set MAMBA_AUTOMATION=0&& node server.js",

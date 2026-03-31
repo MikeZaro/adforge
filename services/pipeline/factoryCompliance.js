@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { parseSpecContract } = require('../../shared/specAcceptance');
+const { readBuildContract, validateBuildContract } = require('../../shared/buildContract');
 
 function readFileSafe(filePath) {
   try {
@@ -12,6 +13,10 @@ function readFileSafe(filePath) {
 
 function includesAll(content, patterns) {
   return patterns.every(pattern => content.includes(pattern));
+}
+
+function matchesAll(content, patterns) {
+  return patterns.every((pattern) => pattern.test(content));
 }
 
 function parseSourceRoutes(buildDir) {
@@ -31,9 +36,7 @@ function parseSourceRoutes(buildDir) {
           while ((match = routeRegex.exec(src)) !== null) {
             const method = match[1].toUpperCase();
             const route = match[2];
-            if (!route.includes(':') && !route.includes('{')) {
-              routes.push({ method, route });
-            }
+            routes.push({ method, route });
           }
           routeRegex.lastIndex = 0;
         }
@@ -57,9 +60,138 @@ function routeExists(sourceRoutes, endpoint) {
   );
 }
 
+function normalizeRoutePath(route = '') {
+  return String(route || '').replace(/:[^/]+/g, '__param__');
+}
+
+function routeMatchesContract(sourceRoutes, endpoint) {
+  const expected = normalizeRoutePath(endpoint.path || endpoint.route || '');
+  const method = String(endpoint.method || '').toUpperCase();
+  return sourceRoutes.some((route) => {
+    const actual = normalizeRoutePath(route.route);
+    return route.method === method && (
+      actual === expected ||
+      actual === expected.replace(/^\/api/, '') ||
+      `/api${actual}` === expected
+    );
+  });
+}
+
+function summarizeContractDrift(findings = []) {
+  const summary = {
+    missingRoutes: [],
+    missingEntities: [],
+    missingUiStates: [],
+    missingUiElements: [],
+    otherIssues: []
+  };
+
+  for (const finding of findings) {
+    if (!finding || finding.area !== 'contract') continue;
+    const message = String(finding.message || '');
+
+    let match = message.match(/Build contract route not implemented:\s*(.+)$/i);
+    if (match) {
+      summary.missingRoutes.push(match[1].trim());
+      continue;
+    }
+
+    match = message.match(/Build contract entity not clearly represented in schema:\s*(.+)$/i);
+    if (match) {
+      summary.missingEntities.push(match[1].trim());
+      continue;
+    }
+
+    match = message.match(/Build contract UI state missing:\s*(.+)$/i);
+    if (match) {
+      summary.missingUiStates.push(match[1].trim());
+      continue;
+    }
+
+    match = message.match(/Build contract UI element missing.*:\s*(.+)$/i);
+    if (match) {
+      summary.missingUiElements.push(match[1].trim());
+      continue;
+    }
+
+    summary.otherIssues.push(message);
+  }
+
+  for (const key of Object.keys(summary)) {
+    summary[key] = Array.from(new Set(summary[key]));
+  }
+
+  return summary;
+}
+
+function buildContractStatusReport(buildContract, driftSummary, passed) {
+  const requiredRoutes = Array.isArray(buildContract && buildContract.requiredApiRoutes)
+    ? buildContract.requiredApiRoutes.map((route) => `${route.method} ${route.path}`)
+    : [];
+  const requiredEntities = Array.isArray(buildContract && buildContract.requiredEntities)
+    ? buildContract.requiredEntities.map((entity) => entity.name || entity.displayName).filter(Boolean)
+    : [];
+  const requiredUiStates = Array.isArray(buildContract && buildContract.requiredUiStates)
+    ? buildContract.requiredUiStates
+    : [];
+  const requiredModules = Array.isArray(buildContract && buildContract.requiredModules)
+    ? buildContract.requiredModules
+    : [];
+
+  const lines = [
+    '# Contract Status Report',
+    '',
+    `## Verdict`,
+    passed ? 'PASS' : 'FAIL',
+    '',
+    '## Build Contract',
+    `- Archetype: ${(buildContract && buildContract.archetype) || 'unknown'}`,
+    `- Product: ${(buildContract && buildContract.productName) || 'unknown'}`,
+    `- Required routes: ${requiredRoutes.length}`,
+    `- Required entities: ${requiredEntities.length}`,
+    `- Required UI states: ${requiredUiStates.length}`,
+    `- Required modules: ${requiredModules.length}`,
+    '',
+    '## Required Routes',
+    ...(requiredRoutes.length ? requiredRoutes.map((item) => `- ${item}`) : ['- none']),
+    '',
+    '## Required Entities',
+    ...(requiredEntities.length ? requiredEntities.map((item) => `- ${item}`) : ['- none']),
+    '',
+    '## Required UI States',
+    ...(requiredUiStates.length ? requiredUiStates.map((item) => `- ${item}`) : ['- none']),
+    '',
+    '## Required Modules',
+    ...(requiredModules.length ? requiredModules.map((item) => `- ${item}`) : ['- none']),
+    '',
+    '## Drift Summary',
+    ...(driftSummary.missingRoutes.length ? driftSummary.missingRoutes.map((item) => `- Missing route: ${item}`) : ['- Missing route: none']),
+    ...(driftSummary.missingEntities.length ? driftSummary.missingEntities.map((item) => `- Missing entity: ${item}`) : ['- Missing entity: none']),
+    ...(driftSummary.missingUiStates.length ? driftSummary.missingUiStates.map((item) => `- Missing UI state: ${item}`) : ['- Missing UI state: none']),
+    ...(driftSummary.missingUiElements.length ? driftSummary.missingUiElements.map((item) => `- Missing UI element: ${item}`) : ['- Missing UI element: none']),
+    ...(driftSummary.otherIssues.length ? driftSummary.otherIssues.map((item) => `- Other issue: ${item}`) : ['- Other issue: none']),
+    ''
+  ];
+
+  return lines.join('\n');
+}
+
 function validateFactoryCompliance(buildDir, options = {}) {
   const findings = [];
   const specContract = parseSpecContract(options.specPath);
+  const buildContract = options.buildContractPath
+    ? readBuildContract(options.buildContractPath)
+    : null;
+  if (buildContract) {
+    const contractValidation = validateBuildContract(buildContract);
+    if (!contractValidation.valid) {
+      findings.push({
+        severity: 'critical',
+        area: 'contract',
+        message: `Build contract invalid: ${contractValidation.issues.join('; ')}`
+      });
+    }
+  }
   const requiredFiles = [
     'src/index.js',
     'src/auth-server.js',
@@ -93,6 +225,7 @@ function validateFactoryCompliance(buildDir, options = {}) {
   const publicApp = readFileSafe(path.join(buildDir, 'public', 'app.js'));
   const envExample = readFileSafe(path.join(buildDir, '.env.example'));
   const pkg = readFileSafe(path.join(buildDir, 'package.json'));
+  const dbJs = readFileSafe(path.join(buildDir, 'src', 'models', 'db.js'));
   const sourceRoutes = parseSourceRoutes(buildDir);
 
   if (!includesAll(serverJs, [
@@ -146,9 +279,9 @@ function validateFactoryCompliance(buildDir, options = {}) {
     });
   }
 
-  if (!includesAll(waitlistJs, [
-    "router.post('/')",
-    "router.get('/count')"
+  if (!matchesAll(waitlistJs, [
+    /router\.post\(\s*['"`]\/['"`]/,
+    /router\.get\(\s*['"`]\/count['"`]/
   ])) {
     findings.push({
       severity: 'critical',
@@ -242,6 +375,70 @@ function validateFactoryCompliance(buildDir, options = {}) {
     }
   }
 
+  if (buildContract) {
+    for (const endpoint of (buildContract.requiredApiRoutes || [])) {
+      if (!routeMatchesContract(sourceRoutes, endpoint)) {
+        findings.push({
+          severity: 'critical',
+          area: 'contract',
+          message: `Build contract route not implemented: ${endpoint.method} ${endpoint.path}`
+        });
+      }
+    }
+
+    for (const page of (buildContract.requiredPages || [])) {
+      const requiredElements = Array.isArray(page.requiredElements) ? page.requiredElements : [];
+      for (const element of requiredElements) {
+        const probes = {
+          hero: /hero/i,
+          'main-form': /main-form/i,
+          'loading-state': /loading/i,
+          'error-state': /error/i,
+          'result-state': /results|result/i,
+          'stats-summary': /stats|summary/i
+        };
+        const pattern = probes[element];
+        if (pattern && !pattern.test(`${publicHtml}\n${publicApp}`)) {
+          findings.push({
+            severity: 'critical',
+            area: 'contract',
+            message: `Build contract UI element missing for ${page.path}: ${element}`
+          });
+        }
+      }
+    }
+
+    for (const entity of (buildContract.requiredEntities || [])) {
+      const entityName = String(entity.name || '');
+      if (entityName && !dbJs.toLowerCase().includes(entityName.toLowerCase())) {
+        findings.push({
+          severity: 'warning',
+          area: 'contract',
+          message: `Build contract entity not clearly represented in schema: ${entityName}`
+        });
+      }
+    }
+
+    const combinedUi = `${publicHtml}\n${publicApp}`.toLowerCase();
+    for (const state of (buildContract.requiredUiStates || [])) {
+      const uiStatePatterns = {
+        default_ready: /form|submit|input|start|generate|create|upload/,
+        loading: /loading|spinner|busy|processing/,
+        empty: /empty|no .*yet|no saved|no results|nothing yet/,
+        error: /error|retry|try again|alert/,
+        success_result: /result|success|complete|summary|output/
+      };
+      const pattern = uiStatePatterns[state];
+      if (pattern && !pattern.test(combinedUi)) {
+        findings.push({
+          severity: 'critical',
+          area: 'contract',
+          message: `Build contract UI state missing: ${state}`
+        });
+      }
+    }
+  }
+
   const combinedUi = `${publicHtml}\n${publicApp}`.toLowerCase();
   const matchedUiKeywords = specContract.uiKeywords.filter(keyword => combinedUi.includes(keyword));
   if (specContract.uiKeywords.length > 0 && matchedUiKeywords.length < Math.min(3, specContract.uiKeywords.length)) {
@@ -298,6 +495,7 @@ function validateFactoryCompliance(buildDir, options = {}) {
 
   const critical = findings.filter(finding => finding.severity === 'critical');
   const warnings = findings.filter(finding => finding.severity !== 'critical');
+  const contractDriftSummary = summarizeContractDrift(findings);
 
   const report = [
     '# Factory Compliance Report',
@@ -310,12 +508,34 @@ function validateFactoryCompliance(buildDir, options = {}) {
       : findings.map(finding => `- [${finding.severity.toUpperCase()}] ${finding.area}: ${finding.message}`))
   ].join('\n');
 
+  const contractStatus = buildContract
+    ? {
+        summary: contractDriftSummary,
+        report: buildContractStatusReport(buildContract, contractDriftSummary, critical.length === 0),
+        json: {
+          passed: critical.length === 0,
+          archetype: buildContract.archetype || null,
+          productName: buildContract.productName || null,
+          requiredRoutes: Array.isArray(buildContract.requiredApiRoutes)
+            ? buildContract.requiredApiRoutes.map((route) => `${route.method} ${route.path}`)
+            : [],
+          requiredEntities: Array.isArray(buildContract.requiredEntities)
+            ? buildContract.requiredEntities.map((entity) => entity.name || entity.displayName).filter(Boolean)
+            : [],
+          requiredUiStates: Array.isArray(buildContract.requiredUiStates) ? buildContract.requiredUiStates : [],
+          requiredModules: Array.isArray(buildContract.requiredModules) ? buildContract.requiredModules : [],
+          drift: contractDriftSummary
+        }
+      }
+    : null;
+
   return {
     passed: critical.length === 0,
     critical,
     warnings,
     findings,
-    report
+    report,
+    contractStatus
   };
 }
 

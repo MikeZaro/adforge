@@ -34,7 +34,7 @@ router.get('/api/status', (req, res) => {
       status: 'online',
       lastCheck: new Date().toISOString(),
       exists: exists,
-      message: exists ? 'Mamba is operational' : 'Mamba configuration missing',
+      message: exists ? 'Mamba control plane is operational' : 'Mamba control-plane configuration missing',
       pipeline: dayPipeline,
       lastPipelineCheck: getLastPipelineCheck(),
       worker

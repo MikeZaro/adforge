@@ -3,6 +3,9 @@ let lastHash = '';
 let companyHash = '';
 let currentProductDate = null;
 let knownAgents = {};  // track which agents we've rendered
+let companyDataCache = null;
+let buildHealthContractDriftOnly = false;
+let pendingProductFocus = null;
 
 const STEPS = ['research', 'marketingPlan', 'landingPage', 'content', 'monitor', 'spec', 'build', 'debug', 'deploy', 'iterate'];
 const STEP_LABELS = {
@@ -92,7 +95,7 @@ function switchTab(tabId) {
   if (tabId === 'funnel') loadFunnelPage();
 }
 
-function openProduct(date) {
+function openProduct(date, focusSection) {
   document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.sidebar-tabs .tab').forEach(t => t.classList.remove('active'));
   document.getElementById('tab-product-detail').classList.add('active');
@@ -100,7 +103,24 @@ function openProduct(date) {
   const sp = document.getElementById(`sp-${date}`);
   if (sp) sp.classList.add('active');
   currentProductDate = date;
+  pendingProductFocus = focusSection || null;
   loadProductDetail(date);
+}
+
+function focusProductSection(sectionId) {
+  if (!sectionId) return;
+  const target = document.getElementById(sectionId);
+  if (!target) return;
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function openProductRepair(date) {
+  openProduct(date, 'pd-contract-anchor');
+}
+
+async function queueContractRepair(date) {
+  await retryPipelineStep(date, 'debug');
+  openProduct(date, 'pd-contract-anchor');
 }
 
 // ================================================================
@@ -379,7 +399,7 @@ async function submitFeedbackFromCard() {
       });
       const text = input.value.trim();
       input.value = '';
-      input.placeholder = 'Sent! Mamba will address this next.';
+      input.placeholder = 'Sent! The control plane will route this next.';
       activityEntries.push({
         key: `feedback-${Date.now()}`,
         time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),
@@ -452,7 +472,7 @@ function renderCurrentTask(pipeline) {
             ${iterating ? `<button onclick="iteratePause('${pipeline.date}')" class="pd-btn secondary" style="color:var(--muted)">Pause</button>` : ''}
           </div>
           <div class="iterate-feedback">
-            <textarea id="feedbackInput" placeholder="Tell Mamba what to fix or improve..." rows="2"></textarea>
+            <textarea id="feedbackInput" placeholder="Describe what the factory should fix or improve..." rows="2"></textarea>
             <button onclick="submitFeedback('${pipeline.date}')" class="pd-btn primary" style="font-size:0.8em">Send Feedback</button>
           </div>
         </div>`;
@@ -1080,7 +1100,10 @@ async function loadProductDetail(date) {
     const deployVerificationRun = (companyPriority && companyPriority.deployVerificationRun) || (companyProduct && companyProduct.deployVerificationRun) || null;
     const deployVerificationResult = (companyPriority && companyPriority.deployVerificationResult) || (companyProduct && companyProduct.deployVerificationResult) || null;
     const deployVerificationMemory = (companyPriority && companyPriority.deployVerificationMemory) || (companyProduct && companyProduct.deployVerificationMemory) || null;
-    const deployDiagnostics = (companyPriority && companyPriority.deployDiagnostics) || (companyProduct && companyProduct.deployDiagnostics) || null;
+    const deployDiagnosticsBase = (companyPriority && companyPriority.deployDiagnostics) || (companyProduct && companyProduct.deployDiagnostics) || null;
+    const deployDiagnostics = deployDiagnosticsBase ? { ...deployDiagnosticsBase, date } : null;
+    const buildContract = (companyPriority && companyPriority.buildContract) || (companyProduct && companyProduct.buildContract) || null;
+    const buildContractDrift = (companyPriority && companyPriority.buildContractDrift) || (companyProduct && companyProduct.buildContractDrift) || null;
     const deployAgentLogs = (companyPriority && companyPriority.deployAgentLogs) || (companyProduct && companyProduct.deployAgentLogs) || [];
     const revenueSignal = (companyPriority && companyPriority.revenue) || (companyProduct && companyProduct.revenueSignal) || { count: 0, mrr: 0 };
     const lifecycle = (companyPriority && companyPriority.lifecycle) || (companyProduct && companyProduct.lifecycle) || null;
@@ -1127,7 +1150,7 @@ async function loadProductDetail(date) {
         </div>
         <div class="pd-actions" id="pd-actions-${date}">${actions}</div>
       </div>
-      <div class="pd-theme-card">
+      <div class="pd-theme-card" id="pd-contract-anchor">
         <div class="pd-theme-top">
           <span class="pd-theme-label">Iteration Theme</span>
           ${renderCpActionClass(iterationTheme)}
@@ -1145,6 +1168,7 @@ async function loadProductDetail(date) {
         ${renderCpPricingPriorityImpact(pricingImpact, pricingImpactSignal)}
         ${['pricing_optimization', 'pricing_recovery'].includes(iterationTheme) ? renderCpPricingDraft(pricingDraft) : ''}
         ${iterationTheme === 'architecture_redesign' ? renderCpRedesignPlan(redesignPlan) : ''}
+        ${renderCpContractStatus(buildContract, buildContractDrift, deployDiagnostics, false)}
         ${day.deploy && day.deploy.status === 'complete' ? renderCpDeployVerification(deployVerification, deployVerificationRun, deployVerificationResult, deployVerificationMemory, deployDiagnostics, deployAgentLogs, { date, slug, name }) : ''}
         ${usage ? `<div class="pd-theme-note">Feature Usage</div>${renderCpFeatureUsage(usage.featureUsage)}` : ''}
         ${renderCpThemeChecklist(iterationTheme)}
@@ -1156,6 +1180,12 @@ async function loadProductDetail(date) {
         ${tabs.map((t,i) => `<button class="pd-tab ${i===0?'active':''}" onclick="showPdPanel('${date}','${t.id}',this)">${t.label}</button>`).join('')}
       </div>
       ${tabs.map((t,i) => `<div class="pd-panel ${i===0?'active':''}" id="pd-${date}-${t.id}"></div>`).join('')}`;
+
+    if (pendingProductFocus) {
+      const sectionId = pendingProductFocus;
+      pendingProductFocus = null;
+      setTimeout(() => focusProductSection(sectionId), 0);
+    }
 
     // Load first panel
     loadPdResearch(date);
@@ -1485,7 +1515,7 @@ async function submitFeedback(date) {
     body: JSON.stringify({ feedback: input.value.trim() })
   });
   input.value = '';
-  input.placeholder = 'Feedback sent! Mamba will address it in the next review.';
+  input.placeholder = 'Feedback sent! The control plane will route it in the next review.';
   lastHash = '';
 }
 
@@ -1677,6 +1707,7 @@ async function loadCompanyPanel(forceRender) {
     const hash = JSON.stringify(data);
     if (!forceRender && hash === companyHash) return;
     companyHash = hash;
+    companyDataCache = data;
     renderCompanyPanel(el, data);
   } catch (e) {
     el.innerHTML = '<p class="muted">Failed to load company overview</p>';
@@ -1710,7 +1741,13 @@ function renderCompanyPanel(el, data) {
       <div class="card"><div class="card-header"><span class="card-title">Usage Funnel</span></div>${renderCpUsage(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Retention & Churn</span></div>${renderCpRetention(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Validation Scoreboard</span></div>${renderCpValidation(products)}</div>
-      <div class="card"><div class="card-header"><span class="card-title">Build Health</span></div>${renderCpBuildHealth(products)}</div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Build Health</span>
+          <button class="cp-inline-btn" onclick="toggleBuildHealthContractFilter()">${buildHealthContractDriftOnly ? 'Show All Builds' : 'Show Drift Only'}</button>
+        </div>
+        ${renderCpBuildHealth(products)}
+      </div>
       <div class="card"><div class="card-header"><span class="card-title">Post-Launch Loop</span></div>${renderCpPostLaunch(products)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Iteration Priority</span></div>${renderCpIterationPriority(iterationPriority)}</div>
       <div class="card"><div class="card-header"><span class="card-title">Portfolio Allocation</span></div>${renderCpPortfolioAllocations(portfolioAllocations)}</div>
@@ -1723,6 +1760,14 @@ function renderCompanyPanel(el, data) {
       <div class="card"><div class="card-header"><span class="card-title">Revenue & Pilots</span></div>${renderCpRevenue(data)}</div>
     </div>
   `;
+}
+
+function toggleBuildHealthContractFilter() {
+  buildHealthContractDriftOnly = !buildHealthContractDriftOnly;
+  const el = document.getElementById('companyPage');
+  if (el && companyDataCache) {
+    renderCompanyPanel(el, companyDataCache);
+  }
 }
 
 function renderCpAutomationHealth(health, deadLetterReview, agentRunIssueReview, runtimeHealth, recoveryRecommendations, recoveryHistory, acknowledgedIncidents) {
@@ -2658,6 +2703,68 @@ function renderCpRedesignPlan(plan) {
   `;
 }
 
+function renderCpContractStatus(buildContract, buildContractDrift, diagnostics, compact) {
+  const contract = buildContract || (diagnostics && diagnostics.contractStatus) || null;
+  const drift = buildContractDrift || (diagnostics && diagnostics.contractStatus && diagnostics.contractStatus.driftSummary) || null;
+  if (!contract && !drift && !(diagnostics && (diagnostics.contractStatusFile || diagnostics.contractStatusJsonFile))) return '';
+
+  const archetype = contract && (contract.archetype || (contract.summary && contract.summary.archetype));
+  const requiredRoutes = contract && (contract.requiredRoutes || contract.requiredApiRoutes || (contract.summary && contract.summary.requiredRoutes)) || [];
+  const requiredEntities = contract && (contract.requiredEntities || (contract.summary && contract.summary.requiredEntities)) || [];
+  const requiredStates = contract && (contract.requiredUiStates || (contract.summary && contract.summary.requiredUiStates)) || [];
+  const requiredModules = contract && (contract.requiredModules || (contract.summary && contract.summary.requiredModules)) || [];
+  const routeDrift = drift && Array.isArray(drift.missingRoutes) ? drift.missingRoutes : [];
+  const entityDrift = drift && Array.isArray(drift.missingEntities) ? drift.missingEntities : [];
+  const stateDrift = drift && Array.isArray(drift.missingUiStates) ? drift.missingUiStates : [];
+  const elementDrift = drift && Array.isArray(drift.missingUiElements) ? drift.missingUiElements : [];
+  const otherDrift = drift && Array.isArray(drift.other) ? drift.other : [];
+  const totalDrift = routeDrift.length + entityDrift.length + stateDrift.length + elementDrift.length + otherDrift.length;
+  const verdict = totalDrift > 0 ? 'drift' : 'aligned';
+  const badgeClass = totalDrift > 0 ? 'failed' : 'complete';
+  const bodyClass = compact ? ' compact' : '';
+  const chips = [];
+
+  if (archetype) chips.push(`<span>${esc(String(archetype).replace(/_/g, ' '))}</span>`);
+  if (requiredRoutes.length) chips.push(`<span>${requiredRoutes.length} route${requiredRoutes.length === 1 ? '' : 's'}</span>`);
+  if (requiredEntities.length) chips.push(`<span>${requiredEntities.length} entit${requiredEntities.length === 1 ? 'y' : 'ies'}</span>`);
+  if (requiredStates.length) chips.push(`<span>${requiredStates.length} UI state${requiredStates.length === 1 ? '' : 's'}</span>`);
+  if (requiredModules.length && !compact) chips.push(`<span>${requiredModules.length} module${requiredModules.length === 1 ? '' : 's'}</span>`);
+
+  const driftChips = [];
+  if (routeDrift.length) driftChips.push(`<span>${routeDrift.length} missing route${routeDrift.length === 1 ? '' : 's'}</span>`);
+  if (entityDrift.length) driftChips.push(`<span>${entityDrift.length} missing entit${entityDrift.length === 1 ? 'y' : 'ies'}</span>`);
+  if (stateDrift.length) driftChips.push(`<span>${stateDrift.length} missing state${stateDrift.length === 1 ? '' : 's'}</span>`);
+  if (elementDrift.length) driftChips.push(`<span>${elementDrift.length} missing element${elementDrift.length === 1 ? '' : 's'}</span>`);
+  if (otherDrift.length && !compact) driftChips.push(`<span>${otherDrift.length} other issue${otherDrift.length === 1 ? '' : 's'}</span>`);
+
+  const artifactFiles = diagnostics ? [diagnostics.contractStatusFile, diagnostics.contractStatusJsonFile].filter(Boolean) : [];
+  const repairAction = !compact && totalDrift > 0 && diagnostics && diagnostics.date
+    ? `<div class="cp-signals" style="margin-top:10px"><button class="cp-inline-btn" onclick="queueContractRepair('${diagnostics.date}')">Queue Contract Repair</button></div>`
+    : '';
+
+  return `
+    <div class="cp-contract-card${bodyClass}">
+      <div class="cp-contract-top">
+        <div class="cp-pricing-draft-title">${compact ? 'Contract' : 'Build Contract'}</div>
+        <span class="cp-badge ${badgeClass}">${esc(verdict)}</span>
+      </div>
+      ${chips.length ? `<div class="cp-contract-chips">${chips.join('')}</div>` : ''}
+      ${driftChips.length ? `<div class="cp-contract-drift">${driftChips.join('')}</div>` : ''}
+      ${!compact && totalDrift > 0 ? `
+        <div class="cp-pricing-trail">
+          ${routeDrift.slice(0, 3).map((item) => `<div><strong>Route:</strong> ${esc(item)}</div>`).join('')}
+          ${entityDrift.slice(0, 3).map((item) => `<div><strong>Entity:</strong> ${esc(item)}</div>`).join('')}
+          ${stateDrift.slice(0, 3).map((item) => `<div><strong>State:</strong> ${esc(item)}</div>`).join('')}
+          ${elementDrift.slice(0, 2).map((item) => `<div><strong>Element:</strong> ${esc(item)}</div>`).join('')}
+          ${otherDrift.slice(0, 2).map((item) => `<div><strong>Other:</strong> ${esc(item)}</div>`).join('')}
+        </div>
+      ` : ''}
+      ${!compact && artifactFiles.length ? `<div class="cp-contract-files">${artifactFiles.map((file) => `<div>${esc(file)}</div>`).join('')}</div>` : ''}
+      ${repairAction}
+    </div>
+  `;
+}
+
 function renderCpDeployVerification(plan, run, result, memory, diagnostics, agentLogs, product) {
   if (!plan) return '';
   const status = result && result.status ? result.status : 'pending';
@@ -2717,6 +2824,7 @@ function renderCpDeployDiagnostics(diagnostics, agentLogs) {
         ${diagnostics.liveUrl ? `<span>${esc(diagnostics.liveUrl)}</span>` : ''}
         ${diagnostics.renderServiceId ? `<span>render ${esc(diagnostics.renderServiceId)}</span>` : ''}
       </div>` : ''}
+      ${renderCpContractStatus(diagnostics.contractStatus || null, diagnostics.contractStatus && diagnostics.contractStatus.driftSummary ? diagnostics.contractStatus.driftSummary : null, diagnostics, true)}
       ${diagnostics.reportPreview ? `<div class="cp-strategy-note">${esc(diagnostics.reportPreview)}</div>` : ''}
       ${notes.length ? `<div class="cp-pricing-trail">${notes.map((note) => `<div>${esc(note)}</div>`).join('')}</div>` : ''}
       ${blockers.length ? `<div class="cp-pricing-trail">${blockers.slice(0, 3).map((item) => `<div>${esc(item)}</div>`).join('')}</div>` : ''}
@@ -2759,6 +2867,58 @@ function renderCpPricingHistory(history, recommendation) {
         const target = entry.targetPrice ? ` -> $${entry.targetPrice}/mo` : '';
         const note = entry.strategyNote || '';
         return `<div><strong>${esc(label + switchText)}</strong>${esc(target)}${note ? ` - ${esc(note)}` : ''}</div>`;
+      }).join('')}</div>` : ''}
+    </div>
+  `;
+}
+
+function renderCpAutomationState(automationState, verification, stageRequirements) {
+  const state = automationState || {};
+  const growthTask = state.latestGrowthTask || null;
+  const customerOpsTask = state.latestCustomerOpsTask || null;
+  const pricingTask = state.latestPricingTask || null;
+  const queueSignals = [];
+  if (growthTask && growthTask.status) queueSignals.push(`growth ${growthTask.status}`);
+  if (customerOpsTask && customerOpsTask.status) queueSignals.push(`customer ops ${customerOpsTask.status}`);
+  if (pricingTask && pricingTask.status) queueSignals.push(`pricing ${pricingTask.status}`);
+
+  const verificationSignals = [];
+  if (verification && verification.deployVerificationStatus) verificationSignals.push(`deploy verify ${verification.deployVerificationStatus}`);
+  if (verification && verification.billingVerificationStatus) verificationSignals.push(`billing ${verification.billingVerificationStatus}`);
+
+  const blockerSignals = stageRequirements && Array.isArray(stageRequirements.blockers)
+    ? stageRequirements.blockers.slice(0, 3)
+    : [];
+
+  const growthHistory = Array.isArray(state.growthHistory) ? state.growthHistory : [];
+  const customerOpsHistory = Array.isArray(state.customerOpsHistory) ? state.customerOpsHistory : [];
+  const pricingHistory = Array.isArray(state.pricingHistory) ? state.pricingHistory : [];
+  const executionOutcomes = Array.isArray(state.executionOutcomes) ? state.executionOutcomes : [];
+
+  if (!queueSignals.length && !verificationSignals.length && !blockerSignals.length && !growthHistory.length && !customerOpsHistory.length && !pricingHistory.length && !executionOutcomes.length) {
+    return '';
+  }
+
+  return `
+    <div class="cp-kpi-impact compact">
+      ${queueSignals.length ? `<div class="cp-theme-kpis">${queueSignals.map((item) => `<span>${esc(item)}</span>`).join('')}</div>` : ''}
+      ${verificationSignals.length ? `<div class="cp-signals">${verificationSignals.map((item) => `<span>${esc(item)}</span>`).join('')}</div>` : ''}
+      ${executionOutcomes.length ? `<div class="cp-theme-kpis">${executionOutcomes.map((item) => {
+        const badgeClass = item.status === 'improved' ? 'complete' : (item.status === 'stalled' ? 'pending' : 'failed');
+        return `<span><span class="cp-badge ${badgeClass}">${esc(item.label)} ${esc(item.status)}</span> ${esc(item.deltaLabel)}</span>`;
+      }).join('')}</div>` : ''}
+      ${blockerSignals.length ? `<div class="cp-strategy-note"><strong>Blockers:</strong> ${esc(blockerSignals.join(' | '))}</div>` : ''}
+      ${growthHistory.length ? `<div class="cp-theme-history compact">${growthHistory.map((entry) => {
+        const switchText = entry.switchedFrom ? ` from ${String(entry.switchedFrom).replace(/_/g, ' ')}` : '';
+        return `<span title="${esc((entry.action || 'growth') + switchText)}">${esc(String(entry.action || 'growth').replace(/_/g, ' '))}</span>`;
+      }).join('')}</div>` : ''}
+      ${customerOpsHistory.length ? `<div class="cp-theme-history compact">${customerOpsHistory.map((entry) => {
+        const switchText = entry.switchedFrom ? ` from ${String(entry.switchedFrom).replace(/_/g, ' ')}` : '';
+        return `<span title="${esc((entry.type || 'customer_ops') + switchText)}">${esc(String(entry.type || 'customer_ops').replace(/_/g, ' '))}</span>`;
+      }).join('')}</div>` : ''}
+      ${pricingHistory.length ? `<div class="cp-theme-history compact">${pricingHistory.map((entry) => {
+        const switchText = entry.switchedFrom ? ` from ${String(entry.switchedFrom).replace(/_/g, ' ')}` : '';
+        return `<span title="${esc((entry.band || 'pricing') + switchText)}">${esc(String(entry.band || 'pricing').replace(/_/g, ' '))}</span>`;
       }).join('')}</div>` : ''}
     </div>
   `;
@@ -3104,11 +3264,26 @@ function renderCpScoreBar(value, max) {
 }
 
 function renderCpBuildHealth(products) {
-  const ranked = [...products].sort((a, b) => (b.factoryScore || 0) - (a.factoryScore || 0));
+  const ranked = [...products]
+    .filter((product) => {
+      if (!buildHealthContractDriftOnly) return true;
+      const drift = product.buildContractDrift || null;
+      if (!drift) return false;
+      return ['missingRoutes', 'missingEntities', 'missingUiStates', 'missingUiElements', 'other']
+        .some((key) => Array.isArray(drift[key]) && drift[key].length > 0);
+    })
+    .sort((a, b) => (b.factoryScore || 0) - (a.factoryScore || 0));
+  if (!ranked.length) {
+    return `
+      <div style="padding:16px">
+        <div class="cp-empty">${buildHealthContractDriftOnly ? 'No products currently have contract drift.' : 'No build health data yet.'}</div>
+      </div>
+    `;
+  }
   return `
     <div class="cp-table-wrap">
       <table class="cp-table">
-        <thead><tr><th>Product</th><th>Factory Score</th><th>Build</th><th>Debug</th><th>Iterate</th><th>Blockers</th></tr></thead>
+        <thead><tr><th>Product</th><th>Factory Score</th><th>Build</th><th>Debug</th><th>Iterate</th><th>Contract</th><th>Blockers</th></tr></thead>
         <tbody>${ranked.map(product => `
           <tr>
             <td><a class="cp-link" onclick="openProduct('${product.date}')">${esc(product.name)}</a></td>
@@ -3116,7 +3291,8 @@ function renderCpBuildHealth(products) {
             <td><span class="cp-badge ${esc(product.buildStatus)}">${esc(product.buildStatus)}</span></td>
             <td><span class="cp-badge ${esc((product.steps.find(s => s.key === 'debug') || {}).status || 'pending')}">${esc((product.steps.find(s => s.key === 'debug') || {}).status || 'pending')}</span></td>
             <td><span class="cp-badge ${esc((product.steps.find(s => s.key === 'iterate') || {}).status || 'pending')}">${esc((product.steps.find(s => s.key === 'iterate') || {}).status || 'pending')}</span></td>
-            <td>${renderCpBlockers(product)}</td>
+            <td>${renderCpContractStatus(product.buildContract, product.buildContractDrift, product.deployDiagnostics, true)}</td>
+            <td>${renderCpBlockers(product)}${hasContractDrift(product) ? `<div style="margin-top:8px" class="cp-signals"><button class="cp-inline-btn" onclick="openProductRepair('${product.date}')">Inspect</button><button class="cp-inline-btn" onclick="queueContractRepair('${product.date}')">Queue Contract Repair</button></div>` : ''}</td>
           </tr>
         `).join('')}</tbody>
       </table>
@@ -3131,6 +3307,13 @@ function renderCpBlockers(product) {
   }
   if (!blockers.length) return '<span class="cp-badge complete">None</span>';
   return `<div class="cp-signals">${blockers.slice(0, 2).map(item => `<span>${esc(item)}</span>`).join('')}</div>`;
+}
+
+function hasContractDrift(product) {
+  const drift = product && product.buildContractDrift ? product.buildContractDrift : null;
+  if (!drift) return false;
+  return ['missingRoutes', 'missingEntities', 'missingUiStates', 'missingUiElements', 'other']
+    .some((key) => Array.isArray(drift[key]) && drift[key].length > 0);
 }
 
 function renderCpPostLaunch(products) {
@@ -3231,6 +3414,7 @@ function renderCpIterationPriority(items) {
               ${item.deployStatus === 'deployed' ? renderCpDeployVerification(item.deployVerification, item.deployVerificationRun, item.deployVerificationResult, item.deployVerificationMemory, item.deployDiagnostics, item.deployAgentLogs, { date: item.date, slug: item.slug, name: item.name }) : ''}
               ${renderCpProfitabilityImpact(item.profitability)}
               ${renderCpLifecycleOpsImpact(item.lifecycleOpsImpact)}
+              ${renderCpAutomationState(item.automationState, item.verification, item.stageRequirements)}
               ${renderCpThemeChecklist(item.actionClass, true)}
               ${renderCpThemeKpis(item.kpis)}
               ${renderCpKpiImpact(item.kpiImpact, true)}

@@ -53,6 +53,64 @@ const { getChannelIntelligence } = require('./channelScoring');
 const { getMessageIntelligence } = require('./messageBank');
 const { matchFixPattern, recordSuccessfulFix, recordFailedFix, getFixHistory, isStuck: isFixStuck } = require('./fixMemory');
 
+function summarizeContractDrift(findings = []) {
+  const summary = {
+    missingRoutes: [],
+    missingEntities: [],
+    missingUiStates: [],
+    missingUiElements: [],
+    otherIssues: []
+  };
+
+  for (const finding of findings) {
+    if (!finding || finding.area !== 'contract') continue;
+    const message = String(finding.message || '');
+
+    let match = message.match(/Build contract route not implemented:\s*(.+)$/i);
+    if (match) {
+      summary.missingRoutes.push(match[1].trim());
+      continue;
+    }
+
+    match = message.match(/Build contract entity not clearly represented in schema:\s*(.+)$/i);
+    if (match) {
+      summary.missingEntities.push(match[1].trim());
+      continue;
+    }
+
+    match = message.match(/Build contract UI state missing:\s*(.+)$/i);
+    if (match) {
+      summary.missingUiStates.push(match[1].trim());
+      continue;
+    }
+
+    match = message.match(/Build contract UI element missing.*:\s*(.+)$/i);
+    if (match) {
+      summary.missingUiElements.push(match[1].trim());
+      continue;
+    }
+
+    summary.otherIssues.push(message);
+  }
+
+  for (const key of Object.keys(summary)) {
+    summary[key] = Array.from(new Set(summary[key]));
+  }
+
+  return summary;
+}
+
+function buildContractDriftPrompt(summary) {
+  if (!summary) return '';
+  const lines = [];
+  if (summary.missingRoutes && summary.missingRoutes.length) lines.push(`- Missing routes: ${summary.missingRoutes.join(', ')}`);
+  if (summary.missingEntities && summary.missingEntities.length) lines.push(`- Missing entities: ${summary.missingEntities.join(', ')}`);
+  if (summary.missingUiStates && summary.missingUiStates.length) lines.push(`- Missing UI states: ${summary.missingUiStates.join(', ')}`);
+  if (summary.missingUiElements && summary.missingUiElements.length) lines.push(`- Missing UI elements: ${summary.missingUiElements.join(', ')}`);
+  if (summary.otherIssues && summary.otherIssues.length) lines.push(...summary.otherIssues.map((issue) => `- ${issue}`));
+  return lines.length ? `\n## BUILD CONTRACT DRIFT:\n${lines.join('\n')}\n` : '';
+}
+
 // ============================================================================
 // RESEARCH QUALITY HELPERS
 // ============================================================================
@@ -613,6 +671,8 @@ async function checkAndSpawnDebug(today, state) {
   const debugReport = path.join(buildDir, 'DEBUG-REPORT.md');
   const testResults = path.join(buildDir, 'TEST-RESULTS.json');
   const complianceReport = path.join(buildDir, 'FACTORY-COMPLIANCE.md');
+  const contractStatusReport = path.join(buildDir, 'CONTRACT-STATUS.md');
+  const contractStatusJson = path.join(buildDir, 'CONTRACT-STATUS.json');
 
   // Check completion — need both passing tests AND debug report
   if (fs.existsSync(testResults) && fs.existsSync(debugReport)) {
@@ -725,13 +785,20 @@ Go.`;
       buildContractPath: path.join(BASE_DIR, 'mvp', `${today}-build-contract.json`)
     });
     fs.writeFileSync(complianceReport, compliance.report, 'utf8');
+    if (compliance.contractStatus) {
+      fs.writeFileSync(contractStatusReport, compliance.contractStatus.report, 'utf8');
+      fs.writeFileSync(contractStatusJson, JSON.stringify(compliance.contractStatus.json, null, 2), 'utf8');
+    }
     dayState.debug.factoryCompliance = {
       passed: compliance.passed,
       critical: compliance.critical.length,
       warnings: compliance.warnings.length,
       file: `builds/${today}-${slug}/FACTORY-COMPLIANCE.md`,
-      findings: compliance.findings
+      findings: compliance.findings,
+      contractStatusFile: compliance.contractStatus ? `builds/${today}-${slug}/CONTRACT-STATUS.md` : null,
+      contractStatusJsonFile: compliance.contractStatus ? `builds/${today}-${slug}/CONTRACT-STATUS.json` : null
     };
+    dayState.debug.contractDriftSummary = summarizeContractDrift(compliance.findings);
     if (!compliance.passed) {
       const complianceFailure = compliance.critical
         .map(finding => `- ${finding.area}: ${finding.message}`)
@@ -933,12 +1000,13 @@ All automated tests passed. Product is operational.
         uxWarningSection = `\n## UX WARNINGS (non-blocking but should fix):\n${tr.uxWarnings.map(w => `- ${w.name}: ${w.detail}`).join('\n')}\n`;
       }
     } catch (e) { /* ignore */ }
+    const contractDriftSection = buildContractDriftPrompt(dayState.debug && dayState.debug.contractDriftSummary);
 
     let fixTask = `You are the Fix Agent. The ${productName} MVP failed automated testing. Your job: read the failures, read the code, fix the bugs.
 
 ## TEST FAILURES (iteration ${iteration + 1}/${maxIterations}):
 ${failureDetails}
-${knownFixSection}${errorClassification}${historySection ? `\n## PAST FIX INTELLIGENCE:\n${historySection}\n` : ''}${escalationSection}${uxWarningSection}
+${knownFixSection}${errorClassification}${historySection ? `\n## PAST FIX INTELLIGENCE:\n${historySection}\n` : ''}${escalationSection}${uxWarningSection}${contractDriftSection}
 ${scoreBreakdown ? `## FACTORY BLOCKERS:\n${scoreBreakdown}\n` : ''}
 ## REFERENCE: The correct base patterns are in templates/mvp-scaffold/ — read those files if unsure about the right approach:
 - templates/mvp-scaffold/src/index.js — Server setup, static serving, auth mounting, analytics, admin + waitlist routes
@@ -1540,7 +1608,8 @@ async function checkAndSpawnDeploy(today, state) {
       startCommand: 'npm start',
       envVars: [
         { key: 'NODE_ENV', value: 'production' },
-        { key: 'PORT', value: '10000' }
+        { key: 'PORT', value: '10000' },
+        { key: 'OPENAI_API_KEY', value: emailConfig.openai_api_key || process.env.OPENAI_API_KEY || '' }
       ],
       plan: 'free'
     });
@@ -1773,6 +1842,7 @@ async function checkAndSpawnIterate(today, state) {
 
     const feedbackContent = fs.existsSync(feedback) ? fs.readFileSync(feedback, 'utf8') : 'No user feedback yet.';
     const postLaunchContext = buildPostLaunchContext(dayState, slug, today);
+    const contractDriftSection = buildContractDriftPrompt(dayState.debug && dayState.debug.contractDriftSummary);
 
     // Build intelligence brief from all data sources
     const { buildIntelligenceBrief } = require('./intelligenceBrief');
@@ -1883,7 +1953,8 @@ Go.`;
       feedbackContent,
       postLaunchContext,
       intelligenceBrief,
-      fileList
+      fileList,
+      contractDriftSection
     });
 
     const runId = await spawnAgent(`reviewer-${today}-${iter.iteration + 1}`, 'claude-sonnet-4-6', 900, reviewTaskBuilt, 'debugger');
@@ -1987,6 +2058,7 @@ Go.`;
     } catch (e) {}
     const fileList = sourceFiles.map(f => `- builds/${today}-${slug}/${f}`).join('\n');
     const postLaunchContext = buildPostLaunchContext(dayState, slug, today);
+    const contractDriftSection = buildContractDriftPrompt(dayState.debug && dayState.debug.contractDriftSummary);
 
     const improveTask = `You are the Improvement Agent. Fix ALL of the following issues in ${productName}.
 
@@ -2022,7 +2094,8 @@ Go.`;
       currentImprovement: iter.currentImprovement,
       reviewContent: content,
       postLaunchContext,
-      fileList
+      fileList,
+      contractDriftSection
     });
 
     const runId = await spawnAgent(`improver-${today}-${iter.iteration + 1}`, 'claude-sonnet-4-6', 900, improveTaskBuilt, 'debugger');
@@ -2069,7 +2142,8 @@ Go.`;
       currentImprovement: iter.currentImprovement,
       reviewContent: `${fs.readFileSync(reviewReport, 'utf8')}\n\n## REDESIGN PLAN\n${redesignContent}`,
       postLaunchContext: buildPostLaunchContext(dayState, slug, today),
-      fileList
+      fileList,
+      contractDriftSection: buildContractDriftPrompt(dayState.debug && dayState.debug.contractDriftSummary)
     });
 
     const runId = await spawnAgent(`improver-${today}-${iter.iteration + 1}`, 'claude-sonnet-4-6', 900, improveTaskBuilt, 'debugger');

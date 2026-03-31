@@ -101,6 +101,60 @@
       "scheduledFor": "2026-03-28T17:00:00",
       "status": "pending",
       "createdAt": "2026-03-28T22:52:49.936Z"
+    },
+    {
+      "id": "engagement-tweet-1",
+      "platform": "twitter",
+      "type": "tweet",
+      "content": "Question for support teams:\n\nWhat % of your tickets are repeat questions that already have answers in your docs?\n\nI'm hearing 20%+ from most teams I talk to.\n\nWhat's your number?\n\n---",
+      "slug": "ticketgenius-ai-support-ticket-triage-au",
+      "productName": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+      "landingUrl": "/products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html",
+      "scheduledFor": "2026-03-29T10:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-29T16:57:14.849Z"
+    },
+    {
+      "id": "stat-tweet-4",
+      "platform": "twitter",
+      "type": "tweet",
+      "content": "What support reps actually do all day:\n\n• Copy-paste password reset instructions\n• Link the same billing FAQ\n• Type the same feature walkthrough\n\n3-5 hours of this. Daily.\n\nThe answers exist in your docs. AI should draft them.\n\nThat's what I'm building: /products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html?utm_source=twitter&utm_medium=social&utm_campaign=ticketgenius-ai-support-ticket-triage-au&utm_content=stat-tweet-4\n\n---",
+      "slug": "ticketgenius-ai-support-ticket-triage-au",
+      "productName": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+      "landingUrl": "/products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html",
+      "scheduledFor": "2026-03-29T15:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-29T19:02:02.234Z"
+    },
+    {
+      "id": "bts-thread",
+      "platform": "twitter",
+      "type": "thread",
+      "content": [
+        "Building in public: why I'm making TicketGenius\n\nI ran support for a SaaS product for 2 years. Here's what broke my brain: 🧵",
+        "Every Monday morning, I'd open Zendesk to 50+ tickets.\n\nRoughly 10 of them were variations of:\n\"How do I reset my password?\"\n\"Where's my invoice?\"\n\"How do I turn on [feature]?\"\n\nI'd type the same response. Copy-paste from notes. Link the same doc. Over and over.",
+        "I tried chatbots. Users hated them.\n\nI tried canned responses. Better, but you still have to:\n- Read the ticket\n- Find the right canned response\n- Edit it to fit the specific question\n- Send it\n\nStill 3-5 minutes per ticket. Still tedious.",
+        "What I actually wanted:\n\nAI that reads the ticket, finds the answer in our docs, drafts a response, and lets me send it with one click.\n\nNot full automation. Just \"do the boring part so I can do my job.\"\n\nThat didn't exist at a price that made sense. So I'm building it.",
+        "The MVP is simple:\n\n- One helpdesk integration (Zendesk first)\n- Ingest your docs/FAQs\n- AI drafts responses\n- You approve before sending\n\nIf that saves 5+ hours/week, it's worth $99/mo.\n\nIf you want early access, join the waitlist:\n/products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html?utm_source=twitter&utm_medium=social&utm_campaign=ticketgenius-ai-support-ticket-triage-au&utm_content=bts-thread"
+      ],
+      "slug": "ticketgenius-ai-support-ticket-triage-au",
+      "productName": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+      "landingUrl": "/products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html",
+      "scheduledFor": "2026-03-30T09:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-30T14:10:40.836Z"
+    },
+    {
+      "id": "stat-tweet-5",
+      "platform": "twitter",
+      "type": "tweet",
+      "content": "\"AI drafting replies that agents review before sending removes the repetitive typing without giving up control.\"\n\nThis is the right approach.\n\nNot full automation.\nNot chatbots that frustrate users.\n\nAI drafts → Human approves → Customer gets a real answer.\n\nBuilding this: TicketGenius.\n\n---",
+      "slug": "ticketgenius-ai-support-ticket-triage-au",
+      "productName": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+      "landingUrl": "/products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/landing/index.html",
+      "scheduledFor": "2026-03-30T14:00:00",
+      "status": "pending",
+      "createdAt": "2026-03-30T18:01:58.522Z"
     }
   ]
 }

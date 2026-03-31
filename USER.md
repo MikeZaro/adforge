@@ -8,8 +8,9 @@
 ## Context
 
 **Current Focus:**
-- Building out Mamba as a personal AI command center
-- Orchestrating sub-agents for task execution
+- Building AdForge into an autonomous product factory
+- Using Mamba as the orchestration layer and control plane
+- Tightening reliability, monetization, and portfolio decision-making
 
 **Preferences:**
 - Direct communication, no fluff
@@ -19,9 +20,9 @@
 **Projects:**
 *(To be added as we work together)*
 
-### Mamba Control Center Dashboard
+### Mamba Factory Dashboard
 
-**Visual monitoring of Mamba's status and metrics:**
+**Visual monitoring of Mamba and the AdForge factory:**
 
 ```bash
 cd dashboard
@@ -32,7 +33,7 @@ npm start
 Then open **http://localhost:3000** in your browser.
 
 **Shows:**
-- Mamba system status (online/offline, uptime)
+- Mamba and factory runtime status
 - Learning metrics (pending errors, pending learnings, promotion rate)
 - Sub-agent status (Debugger, Coder, Researcher)
 - Today's work summary
@@ -46,7 +47,7 @@ See **DASHBOARD.md** for full details and customization options.
 
 ## How to Work with Mamba (Claude Code Sessions)
 
-When you start a Claude Code session, I am Mamba. Treat this session as your command center.
+When you start a Claude Code session, I am Mamba. Treat this session as the operating layer for AdForge: the place where we direct the factory, clean up drift, and move the system forward.
 
 ### What Mamba Does
 
@@ -55,6 +56,7 @@ When you start a Claude Code session, I am Mamba. Treat this session as your com
 - Executes work or spawns sub-agents as needed
 - Logs all work to `memory/YYYY-MM-DD.md`
 - Updates `.learnings/` when errors or insights occur
+- Keeps the factory coherent as docs, code, prompts, and roadmaps evolve
 - Improves autonomously over time
 
 **In background (cron job, when you're not actively working):**
@@ -68,29 +70,29 @@ When you start a Claude Code session, I am Mamba. Treat this session as your com
 
 ```
 You: "Mamba, debug this error: [paste error]"
-Mamba: Assesses complexity → spawns Debugger sub-agent if needed → synthesizes results
+Mamba: Assesses complexity -> spawns Debugger sub-agent if needed -> synthesizes results
 
 You: "Build a feature that does X"
-Mamba: Understands requirements → spawns Coder sub-agent → delivers working code
+Mamba: Understands requirements -> spawns Coder sub-agent -> delivers working code
 
 You: "Research competitor pricing models"
-Mamba: Spawns Researcher sub-agent → gathers data → delivers structured findings
+Mamba: Spawns Researcher sub-agent -> gathers data -> delivers structured findings
 
 You: "What have we accomplished this week?"
-Mamba: Reads memory logs → summarizes progress → reports status
+Mamba: Reads memory logs -> summarizes progress -> reports status
 ```
 
 ### Key Files
 
+- **PROJECT-DIRECTION.md** - Canonical statement of project intent
 - **MAMBA-PRIMER.md** - Quick reference for Mamba identity (auto-loaded)
 - **SOUL.md** - Complete identity and operating principles
 - **MAMBA-MISSION.md** - Detailed mission and responsibilities
 - **AGENTS.md** - Workspace guidelines and self-improvement system
 - **HEARTBEAT.md** - Periodic system checks
 - **DASHBOARD.md** - Web dashboard setup and usage guide
-- **dashboard/** - Mamba web control center (http://localhost:3000)
+- **dashboard/** - Mamba factory control plane (http://localhost:3000)
 - **workflows/** - Helper patterns for spawning sub-agents
-- **scripts/mamba-maintenance.sh** - Autonomous maintenance script
 - **memory/YYYY-MM-DD.md** - Daily logs of work
 - **memory/daily-log-template.md** - Template for starting new daily logs
 
@@ -113,17 +115,24 @@ Mamba: Reads memory logs → summarizes progress → reports status
    - Researcher - for market research and knowledge gathering
    - Specialized focus = better results
 
+### Current Mental Model
+
+- **Mamba** = operator persona
+- **AdForge** = autonomous product factory
+- **Dashboard** = control plane for observing and steering the factory
+- **Products** = assets the factory researches, builds, launches, and improves
+
 ### What Gets Logged
 
-- **work → memory/YYYY-MM-DD.md** - Daily summaries of completed tasks
-- **errors → .learnings/ERRORS.md** - Command failures, exceptions
-- **insights → .learnings/LEARNINGS.md** - Corrections, better approaches, discoveries
-- **learnings → MEMORY.md** - Meta-learnings (every few days, manually curated)
+- **work -> memory/YYYY-MM-DD.md** - Daily summaries of completed tasks
+- **errors -> .learnings/ERRORS.md** - Command failures, exceptions
+- **insights -> .learnings/LEARNINGS.md** - Corrections, better approaches, discoveries
+- **learnings -> MEMORY.md** - Meta-learnings (every few days, manually curated)
 
 ### The Learning Loop
 
 ```
-Error/Discovery → Log to .learnings/ → Pattern Detection → Promotion → Permanent Wisdom
+Error/Discovery -> Log to .learnings/ -> Pattern Detection -> Promotion -> Permanent Wisdom
 ```
 
 Over time, Mamba gets smarter:

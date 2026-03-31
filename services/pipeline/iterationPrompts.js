@@ -8,7 +8,8 @@ function buildReviewTask({
   feedbackContent,
   postLaunchContext,
   intelligenceBrief,
-  fileList
+  fileList,
+  contractDriftSection = ''
 }) {
   const phaseInstructions = phase === 'intensive'
     ? 'Fix all issues. Prioritize user feedback, then UX, then code quality.'
@@ -32,6 +33,7 @@ ${changelogContent}
 ${feedbackContent}
 
 ${postLaunchContext}
+${contractDriftSection}
 
 ${intelligenceBrief ? `## INTELLIGENCE BRIEF:\n${intelligenceBrief}\n` : ''}
 
@@ -44,6 +46,7 @@ DO NOT read image files or binary files. DO NOT run shell commands.
 - Does the UI look professional? (layout, spacing, typography, colors, dark theme)
 - Is error handling robust? (bad input, empty states, loading states)
 - Are there missing features from the spec that users need?
+- Is there build-contract drift that still needs repair before broader improvements?
 - Would a real user find this easy and intuitive?
 - Is the current structure itself the problem? (too many steps, duplicated logic, confusing flow, patch-on-patch behavior)
 - Are there UX issues? (confusing flow, missing labels, no feedback on actions)
@@ -76,6 +79,7 @@ If the product is solid, user feedback is addressed, and no data-driven improvem
 Product meets quality standards. All signals reviewed.
 
 Prioritize: bugs > user feedback > analytics-driven UX > structural redesign when the current architecture is fighting the product > trend-inspired features > copy optimization.
+If build-contract drift exists, prioritize contract repair before feature expansion or cosmetic work.
 If post-launch blockers exist, prioritize fixes that reduce support load, resolve bugs, improve conversion.
 Go.`;
 }
@@ -87,7 +91,8 @@ function buildImproveTask({
   currentImprovement,
   reviewContent,
   postLaunchContext,
-  fileList
+  fileList,
+  contractDriftSection = ''
 }) {
   return `You are the Improvement Agent. Fix ALL of the following issues in ${productName}.
 
@@ -98,6 +103,7 @@ ${currentImprovement}
 ${reviewContent}
 
 ${postLaunchContext}
+${contractDriftSection}
 
 ## SOURCE FILES (read and edit these):
 ${fileList}
@@ -114,6 +120,7 @@ ${fileList}
 9. Use the recommended action in the business context as the tiebreaker when multiple fixes are valid.
 10. If the business context provides an iteration theme, prioritize fixes that match that theme before unrelated feature work.
 11. If the iteration theme is architecture redesign, prefer simplifying the core workflow, removing duplicated paths, and making the product easier to reason about over adding new surface area.
+12. If build-contract drift is listed, repair that drift before adding new features, copy changes, or cosmetic polish.
 
 Go.`;
 }

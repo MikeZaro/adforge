@@ -117,6 +117,151 @@
         "pid": 6264,
         "mode": "automation-only"
       }
+    },
+    {
+      "id": "1774885419616-igbdh3",
+      "type": "worker.starting",
+      "level": "info",
+      "at": "2026-03-30T15:43:39.616Z",
+      "payload": {
+        "pid": 34408,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774885437657-yepvkq",
+      "type": "worker.pipeline_check_completed",
+      "level": "info",
+      "at": "2026-03-30T15:43:57.657Z",
+      "payload": {
+        "stage": "initial"
+      }
+    },
+    {
+      "id": "1774885437889-fav5gq",
+      "type": "worker.running",
+      "level": "info",
+      "at": "2026-03-30T15:43:57.889Z",
+      "payload": {
+        "pid": 34408,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774899449558-u3ng8o",
+      "type": "worker.starting",
+      "level": "info",
+      "at": "2026-03-30T19:37:29.558Z",
+      "payload": {
+        "pid": 22732,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774899461720-7vvu86",
+      "type": "worker.pipeline_check_completed",
+      "level": "info",
+      "at": "2026-03-30T19:37:41.720Z",
+      "payload": {
+        "stage": "initial"
+      }
+    },
+    {
+      "id": "1774899461811-3urvtt",
+      "type": "worker.running",
+      "level": "info",
+      "at": "2026-03-30T19:37:41.811Z",
+      "payload": {
+        "pid": 22732,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774899838123-pdr907",
+      "type": "worker.starting",
+      "level": "info",
+      "at": "2026-03-30T19:43:58.123Z",
+      "payload": {
+        "pid": 26768,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774899889678-txpxsb",
+      "type": "worker.pipeline_check_completed",
+      "level": "info",
+      "at": "2026-03-30T19:44:49.678Z",
+      "payload": {
+        "stage": "initial"
+      }
+    },
+    {
+      "id": "1774899889870-5d4jof",
+      "type": "worker.running",
+      "level": "info",
+      "at": "2026-03-30T19:44:49.870Z",
+      "payload": {
+        "pid": 26768,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774901322586-95eavu",
+      "type": "worker.starting",
+      "level": "info",
+      "at": "2026-03-30T20:08:42.586Z",
+      "payload": {
+        "pid": 21064,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774901442018-wnoatp",
+      "type": "worker.pipeline_check_completed",
+      "level": "info",
+      "at": "2026-03-30T20:10:42.025Z",
+      "payload": {
+        "stage": "initial"
+      }
+    },
+    {
+      "id": "1774901443760-gm1q4l",
+      "type": "worker.running",
+      "level": "info",
+      "at": "2026-03-30T20:10:43.760Z",
+      "payload": {
+        "pid": 21064,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774903188364-4wzytn",
+      "type": "worker.starting",
+      "level": "info",
+      "at": "2026-03-30T20:39:48.364Z",
+      "payload": {
+        "pid": 16208,
+        "mode": "automation-only"
+      }
+    },
+    {
+      "id": "1774903243750-1u6qmh",
+      "type": "worker.pipeline_check_completed",
+      "level": "info",
+      "at": "2026-03-30T20:40:43.753Z",
+      "payload": {
+        "stage": "initial"
+      }
+    },
+    {
+      "id": "1774903245077-40tl9m",
+      "type": "worker.running",
+      "level": "info",
+      "at": "2026-03-30T20:40:45.077Z",
+      "payload": {
+        "pid": 16208,
+        "mode": "automation-only"
+      }
     }
   ]
 }

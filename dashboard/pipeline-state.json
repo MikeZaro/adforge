@@ -2,7 +2,8 @@
   "2026-03-25": {
     "research": {
       "status": "complete",
-      "file": "research/2026-03-25-pain-points.md"
+      "file": "research/2026-03-25-pain-points.md",
+      "nicheSlug": "leadscout-cold-outreach"
     },
     "marketingPlan": {
       "status": "complete",
@@ -34,7 +35,9 @@
       "status": "complete",
       "file": "mvp/2026-03-25-spec.md",
       "slug": "leadscout-ai-powered-cold-outreach-resea",
-      "productName": "LeadScout — AI-Powered Cold Outreach Research & Personalization"
+      "productName": "LeadScout — AI-Powered Cold Outreach Research & Personalization",
+      "acceptanceFile": "mvp/2026-03-25-acceptance.json",
+      "buildContractFile": "mvp/2026-03-25-build-contract.json"
     },
     "build": {
       "status": "complete",
@@ -56,17 +59,19 @@
       "runId": "reviewer-2026-03-25-10",
       "fixAttempts": 0,
       "reason": "Review agent found no more improvements needed",
-      "priorityScore": 10,
-      "priorityReasons": [],
+      "priorityScore": 4,
+      "priorityReasons": [
+        "portfolio: pause"
+      ],
       "priorityActionClass": "core_experience",
       "priorityRecommendation": "Monitor signals and keep improving the core product experience.",
       "priorityStrategyNote": "The current core experience theme remains the best operating hypothesis right now.",
       "themeHistory": [
         {
-          "at": "2026-03-29T02:57:54.061Z",
+          "at": "2026-03-30T21:20:33.936Z",
           "actionClass": "core_experience",
           "switchedFrom": null,
-          "score": 10,
+          "score": 4,
           "recommendation": "Monitor signals and keep improving the core product experience.",
           "strategyNote": "The current core experience theme remains the best operating hypothesis right now."
         }
@@ -81,7 +86,7 @@
     "approvedForDeploy": true,
     "approvedForDeployAt": "2026-03-25T22:42:43.048Z",
     "funnelStage": "iterate",
-    "funnelStageChangedAt": "2026-03-29T02:57:54.224Z",
+    "funnelStageChangedAt": "2026-03-30T21:21:18.664Z",
     "batchIndex": 0,
     "batchSourceDate": null,
     "validationWindowDays": 14,
@@ -129,7 +134,8 @@
       "file": "research/2026-03-26-pain-points.md",
       "qualityWarnings": [
         "All evidence from single platform (reddit)"
-      ]
+      ],
+      "nicheSlug": "ticketgenius-support-ticket-saas-tech"
     },
     "marketingPlan": {
       "status": "complete",
@@ -156,7 +162,8 @@
         "launch-thread",
         "stat-tweet-1"
       ],
-      "file": "products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/content/SOCIAL-REPORT.md"
+      "file": "products/2026-03-26-ticketgenius-ai-support-ticket-triage-au/content/SOCIAL-REPORT.md",
+      "pendingDrafts": 11
     },
     "monitor": {
       "status": "gate_passed",
@@ -170,7 +177,9 @@
       "slug": "ticketgenius-ai-support-ticket-triage-au",
       "startTime": "2026-03-26T01:11:14.472Z",
       "runId": "writer-2026-03-26",
-      "file": "mvp/2026-03-26-spec.md"
+      "file": "mvp/2026-03-26-spec.md",
+      "acceptanceFile": "mvp/2026-03-26-acceptance.json",
+      "buildContractFile": "mvp/2026-03-26-build-contract.json"
     },
     "build": {
       "status": "complete",
@@ -186,13 +195,16 @@
       "testResults": "12 passed, 0 failed out of 12 tests"
     },
     "deploy": {
-      "status": "pending"
+      "status": "failed",
+      "startTime": "2026-03-30T19:43:43.629Z",
+      "error": null
     },
     "iterate": {
       "status": "pending",
       "iteration": 0,
       "priorityScore": 0,
       "priorityReasons": [
+        "portfolio: pause",
         "not yet truly launch-ready"
       ],
       "priorityActionClass": "core_experience",
@@ -200,7 +212,7 @@
       "priorityStrategyNote": "The current core experience theme remains the best operating hypothesis right now.",
       "themeHistory": [
         {
-          "at": "2026-03-29T02:57:54.237Z",
+          "at": "2026-03-30T21:21:33.938Z",
           "actionClass": "core_experience",
           "switchedFrom": null,
           "score": 0,
@@ -260,14 +272,17 @@
       "deployed": null,
       "signupCount": 1,
       "failureReason": null
-    }
+    },
+    "approvedForDeploy": true,
+    "approvedForDeployAt": "2026-03-30T19:36:05.597Z"
   },
   "2026-03-27": {
     "research": {
       "status": "complete",
       "startTime": "2026-03-27T00:02:36.620Z",
       "runId": "market-research-2026-03-27",
-      "file": "research/2026-03-27-pain-points.md"
+      "file": "research/2026-03-27-pain-points.md",
+      "nicheSlug": "authassist-prior-authorization-healthcare-medical"
     },
     "marketingPlan": {
       "status": "complete",
@@ -291,7 +306,8 @@
     "socialPost": {
       "status": "active",
       "posted": [],
-      "file": "products/2026-03-27-authassist-ai-prior-authorization-automa/content/SOCIAL-REPORT.md"
+      "file": "products/2026-03-27-authassist-ai-prior-authorization-automa/content/SOCIAL-REPORT.md",
+      "pendingDrafts": 6
     },
     "monitor": {
       "status": "waiting",
@@ -310,12 +326,12 @@
       },
       "reviewReasons": [
         "Signups: 0 (min: 10) - FAIL",
-        "Conversion rate: no page views yet - FAIL",
+        "Conversion rate: 0.0% (min: 5.0%) - FAIL",
         "High-intent responses: 0 (min: 3) - FAIL",
         "Qualified leads: 0 (min: 2) - FAIL"
       ],
       "qualifiedLeads": 0,
-      "pageViews": 1,
+      "pageViews": 2,
       "pageviewSessions": {
         "lp_amigh1x1mnb82brz": "2026-03-29T03:51:17.482Z"
       },
@@ -338,6 +354,7 @@
       "iteration": 0,
       "priorityScore": 0,
       "priorityReasons": [
+        "portfolio: pause",
         "not yet truly launch-ready"
       ],
       "priorityActionClass": "core_experience",
@@ -345,7 +362,7 @@
       "priorityStrategyNote": "The current core experience theme remains the best operating hypothesis right now.",
       "themeHistory": [
         {
-          "at": "2026-03-29T02:57:54.227Z",
+          "at": "2026-03-30T21:21:20.599Z",
           "actionClass": "core_experience",
           "switchedFrom": null,
           "score": 0,
@@ -403,7 +420,8 @@
       "qualityWarnings": [
         "All evidence from single platform (reddit)"
       ],
-      "file": "research/2026-03-28-pain-points.md"
+      "file": "research/2026-03-28-pain-points.md",
+      "nicheSlug": "crmautosync-crm-data-sales-b2b"
     },
     "marketingPlan": {
       "status": "running",
@@ -461,6 +479,7 @@
       "iteration": 0,
       "priorityScore": 0,
       "priorityReasons": [
+        "portfolio: pause",
         "not yet truly launch-ready"
       ],
       "priorityActionClass": "core_experience",
@@ -468,7 +487,7 @@
       "priorityStrategyNote": "The current core experience theme remains the best operating hypothesis right now.",
       "themeHistory": [
         {
-          "at": "2026-03-29T02:57:54.225Z",
+          "at": "2026-03-30T21:21:18.689Z",
           "actionClass": "core_experience",
           "switchedFrom": null,
           "score": 0,
@@ -563,6 +582,7 @@
       "metricsSnapshot": null,
       "priorityScore": 0,
       "priorityReasons": [
+        "portfolio: pause",
         "not yet truly launch-ready"
       ],
       "priorityActionClass": "core_experience",
@@ -570,7 +590,7 @@
       "priorityStrategyNote": "The current core experience theme remains the best operating hypothesis right now.",
       "themeHistory": [
         {
-          "at": "2026-03-29T02:57:54.224Z",
+          "at": "2026-03-30T18:15:55.608Z",
           "actionClass": "core_experience",
           "switchedFrom": null,
           "score": 0,
@@ -608,13 +628,13 @@
       "signupCount": 0,
       "failureReason": null
     },
-    "funnelStage": "validate",
+    "funnelStage": "graveyard",
     "funnelStageChangedAt": "2026-03-28T23:10:46.520Z",
     "batchIndex": 1,
     "batchSourceDate": "2026-03-28",
     "validationWindowDays": 14,
-    "culledAt": null,
-    "cullReason": null,
+    "culledAt": "2026-03-30T18:16:02.557Z",
+    "cullReason": "premature_batch_expansion",
     "topScore": 7.9,
     "topProduct": "ContractGuard — Smart Contract Renewal Alert System",
     "slug": "contractguard-smart-contract-renewal-ale",
@@ -622,7 +642,8 @@
     "productBrief": {
       "file": "products/2026-03-28-2-contractguard-smart-contract-renewal-ale/PRODUCT-BRIEF.md",
       "generatedAt": "2026-03-28T23:10:46.527Z"
-    }
+    },
+    "skipped": true
   },
   "2026-03-28-3": {
     "research": {
@@ -690,6 +711,7 @@
       "metricsSnapshot": null,
       "priorityScore": 0,
       "priorityReasons": [
+        "portfolio: pause",
         "not yet truly launch-ready"
       ],
       "priorityActionClass": "core_experience",
@@ -697,7 +719,7 @@
       "priorityStrategyNote": "The current core experience theme remains the best operating hypothesis right now.",
       "themeHistory": [
         {
-          "at": "2026-03-29T02:57:54.224Z",
+          "at": "2026-03-30T18:15:55.607Z",
           "actionClass": "core_experience",
           "switchedFrom": null,
           "score": 0,
@@ -735,13 +757,13 @@
       "signupCount": 0,
       "failureReason": null
     },
-    "funnelStage": "validate",
+    "funnelStage": "graveyard",
     "funnelStageChangedAt": "2026-03-28T23:10:46.528Z",
     "batchIndex": 2,
     "batchSourceDate": "2026-03-28",
     "validationWindowDays": 14,
-    "culledAt": null,
-    "cullReason": null,
+    "culledAt": "2026-03-30T18:16:02.565Z",
+    "cullReason": "premature_batch_expansion",
     "topScore": 7.5,
     "topProduct": "PayrollSync — Automated Payroll-to-Accounting Data Bridge",
     "slug": "payrollsync-automated-payroll-to-account",
@@ -749,13 +771,117 @@
     "productBrief": {
       "file": "products/2026-03-28-3-payrollsync-automated-payroll-to-account/PRODUCT-BRIEF.md",
       "generatedAt": "2026-03-28T23:10:46.536Z"
-    }
+    },
+    "skipped": true
   },
   "2026-03-29": {
     "research": {
       "status": "failed",
       "startTime": "2026-03-29T00:49:49.676Z",
       "runId": "market-research-2026-03-29",
+      "retries": 3
+    },
+    "marketingPlan": {
+      "status": "pending"
+    },
+    "landingPage": {
+      "status": "pending"
+    },
+    "content": {
+      "status": "pending"
+    },
+    "socialPost": {
+      "status": "pending"
+    },
+    "monitor": {
+      "status": "pending",
+      "signups": 0,
+      "threshold": 50,
+      "demandScore": 0,
+      "scoreThreshold": 60,
+      "pageViews": 0,
+      "uniquePageViews": 0,
+      "qualifiedLeads": 0,
+      "repliesOrClicks": 0,
+      "pilotInterests": 0,
+      "bookedCalls": 0,
+      "scoreBreakdown": null,
+      "minSignups": 10,
+      "minConversionRate": 0.05,
+      "minHighIntentResponses": 3,
+      "minQualifiedLeads": 2,
+      "reviewStatus": null,
+      "reviewReasons": [],
+      "reviewedAt": null,
+      "pageviewSessions": {},
+      "scrollDepthAvg": 0,
+      "formViewRate": 0,
+      "ctaClickRate": 0,
+      "avgTimeOnPage": 0,
+      "topDropOffSection": null
+    },
+    "spec": {
+      "status": "pending"
+    },
+    "build": {
+      "status": "pending"
+    },
+    "debug": {
+      "status": "pending"
+    },
+    "deploy": {
+      "status": "pending"
+    },
+    "iterate": {
+      "status": "pending",
+      "iteration": 0,
+      "phase": "intensive",
+      "lastIterationDate": null,
+      "waitingSince": null,
+      "metricsSnapshot": null
+    },
+    "contentIteration": {
+      "status": "pending",
+      "iteration": 0,
+      "lastIteratedAt": null
+    },
+    "marketingIteration": {
+      "landing": {
+        "status": "pending",
+        "iteration": 0,
+        "lastIteratedAt": null
+      },
+      "adCopy": {
+        "status": "pending",
+        "iteration": 0,
+        "lastIteratedAt": null
+      },
+      "abApply": {
+        "status": "pending",
+        "lastAppliedAt": null,
+        "appliedTests": []
+      }
+    },
+    "outcomes": {
+      "demandValidated": null,
+      "buildSucceeded": null,
+      "deployed": null,
+      "signupCount": 0,
+      "failureReason": null
+    },
+    "funnelStage": "research",
+    "funnelStageChangedAt": null,
+    "batchIndex": 0,
+    "batchSourceDate": null,
+    "validationWindowDays": 14,
+    "culledAt": null,
+    "cullReason": null
+  },
+  "2026-03-30": {
+    "research": {
+      "status": "failed",
+      "startTime": "2026-03-30T02:31:47.639Z",
+      "runId": "market-research-2026-03-30",
       "retries": 3
     },
     "marketingPlan": {

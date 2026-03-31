@@ -8,31 +8,38 @@ let emailTransport = null;
 let emailConfig = null;
 
 function initEmail() {
-  if (!nodemailer) { console.log('[email] nodemailer not installed — email disabled'); return; }
+  // Always load config (needed for GitHub/Render/Stripe keys, not just email)
   const emailConfigPath = path.join(CONFIG_DIR, 'email-config.json');
   if (fs.existsSync(emailConfigPath)) {
     try {
       emailConfig = JSON.parse(fs.readFileSync(emailConfigPath, 'utf8'));
-      if (emailConfig.defaults.smtp_user && !emailConfig.defaults.smtp_user.includes('YOUR_')) {
-        emailTransport = nodemailer.createTransport({
-          host: emailConfig.defaults.smtp_host,
-          port: emailConfig.defaults.smtp_port,
-          secure: false,
-          auth: {
-            user: emailConfig.defaults.smtp_user,
-            pass: emailConfig.defaults.smtp_pass
-          },
-          tls: { rejectUnauthorized: false }
-        });
-        console.log(`[email] Gmail SMTP configured: ${emailConfig.defaults.smtp_user}`);
-      } else {
-        console.log('[email] Gmail not configured — skipping email sends');
-      }
     } catch (e) {
       console.log('[email] Failed to load email config:', e.message);
     }
   } else {
-    console.log('[email] No email-config.json found — email disabled');
+    console.log('[email] No email-config.json found');
+  }
+
+  // Set up email transport if nodemailer is available
+  if (!nodemailer) {
+    console.log('[email] nodemailer not installed — email disabled');
+    return;
+  }
+
+  if (emailConfig && emailConfig.defaults && emailConfig.defaults.smtp_user && !emailConfig.defaults.smtp_user.includes('YOUR_')) {
+    emailTransport = nodemailer.createTransport({
+      host: emailConfig.defaults.smtp_host,
+      port: emailConfig.defaults.smtp_port,
+      secure: false,
+      auth: {
+        user: emailConfig.defaults.smtp_user,
+        pass: emailConfig.defaults.smtp_pass
+      },
+      tls: { rejectUnauthorized: false }
+    });
+    console.log(`[email] Gmail SMTP configured: ${emailConfig.defaults.smtp_user}`);
+  } else {
+    console.log('[email] Gmail not configured — skipping email sends');
   }
 }
 

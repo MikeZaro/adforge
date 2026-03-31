@@ -3,6 +3,7 @@ const { BASE_DIR } = require('../../shared/config');
 const { ensureDir, writeJson } = require('../../shared/fsUtils');
 const { loadCustomerOpsState, saveCustomerOpsState, getCustomerOpsReliabilityConfig } = require('./customerOpsQueue');
 const { deliverCustomerOpsTask } = require('./customerOpsDelivery');
+const { applyCustomerOpsExecutionFeedback } = require('./executionFeedback');
 const { recordFactoryEvent } = require('../observability/factoryEvents');
 const { isRetryEligible, buildRetryAfter } = require('./retryBackoff');
 
@@ -161,6 +162,7 @@ async function processQueuedCustomerOpsTasks(limit = 3) {
       const artifact = buildRunArtifact(state.actions[id], delivery);
       const outputPath = path.join(RUNS_DIR, `${sanitizeName(id)}.json`);
       writeJson(outputPath, artifact);
+      applyCustomerOpsExecutionFeedback(state.actions[id], delivery, outputPath);
 
       state.actions[id] = {
         ...state.actions[id],

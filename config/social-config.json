@@ -1,4 +1,5 @@
 {
+  "posting_enabled": true,
   "twitter": {
     "api_key": "ug1lgqSHJEKfXufzVzGSK1LtH",
     "api_secret": "vgtfKYqXnHnEfbuaUmX9IRIInT5JXxMEl2GjXgdLKuqJVns31A",
@@ -16,7 +17,7 @@
     "user_agent": "adforge:v1.0 (by /u/YOUR_USERNAME)"
   },
   "linkedin": {
-    "access_token": "",
-    "person_urn": ""
+    "access_token": "AQVhMLrMLuzsGqKFl6HJd5snpmoAOiPB3KGnMnCbJg2df25O5-fppBfYPZz2Nl-6w2PwbWvzISygeRyGkwHT-kuze4_M2t_TGB5f0tAYhAhC_XG19alqLqiyzHaBUos8CGLOY6pVpU9vvWbNITvBVuOMz-CiY2G_BzSdDSOB2LCZFzQR-5eRoeeUo7LWkaa-BcG6osm1HLLyJvtcKsL5o44aakq24LGyOlsxuvuqNDkU1Mm5DB4Vbd_29UVoZ9jmwFufhVHKClFmWoAM-GD3t6WU06nbXMjOuW_2Y294ZB9x-dto0hsbeYoUHlyY3XNihpZsSG2wi1pZ361RfxaZBH96BPc1RA",
+    "person_urn": "urn:li:person:qfL9HuOtNa"
   }
 }

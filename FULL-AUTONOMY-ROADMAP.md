@@ -1,12 +1,17 @@
 # Full Autonomy Roadmap
 
-Last updated: 2026-03-28
+Last updated: 2026-03-30
 
-This roadmap describes the remaining path from the current factory to a fully autonomous product-development and money-generating asset system.
+This roadmap describes the remaining path from the current AdForge factory to a fully autonomous product-development and revenue system.
+
+## Role In The Docs
+
+This is an active strategy document.
+It should stay aligned with `PROJECT-DIRECTION.md` and `BUILDING-SYSTEM.md`.
 
 ## Current State
 
-The factory already has strong coverage across:
+The factory already has meaningful coverage across:
 - opportunity research
 - validation and waitlists
 - spec/build/debug/deploy
@@ -19,7 +24,7 @@ The factory already has strong coverage across:
 - adaptive iteration and prioritization
 
 What it does not yet fully have is:
-- trustable autonomous execution at scale
+- trustworthy autonomous execution at scale
 - deeper monetization optimization
 - portfolio-grade capital allocation
 - hardened long-running operational reliability
@@ -45,7 +50,7 @@ Goal: make the factory safe and reliable enough to run with less supervision.
 1. Expand automated tests around queue processors, route mutations, and failure paths
 2. Add retry state and dead-letter handling for growth/customer-ops/pricing queues
 3. Surface failed automation items and retry controls in the Company panel
-4. Finish cleanup/modularization of oversized orchestration files
+4. Finish cleanup and modularization of oversized orchestration files
 
 ## Phase B: Autonomous Scaling
 
@@ -56,7 +61,7 @@ Goal: let the factory push distribution and customer growth more confidently.
 - better channel-level performance attribution
 - stronger growth experiment tracking
 - more confidence-aware publishing decisions
-- automatic slowdown when community/support pressure rises
+- automatic slowdown when community, support, or product pressure rises
 
 ### Done means
 - the factory can scale traffic more selectively
@@ -64,10 +69,10 @@ Goal: let the factory push distribution and customer growth more confidently.
 - channel strategy adapts based on conversion and contribution, not only engagement
 
 ### Highest-leverage tasks
-1. Improve post-level attribution from social/growth actions into signup and paid conversion
+1. Improve post-level attribution from social and growth actions into signup and paid conversion
 2. Add growth experiment history with before/after KPI impact
-3. Add “pause channel” and “de-escalate scaling” triggers based on support/community/product friction
-4. Give growth queue stronger result classes beyond draft/publish success
+3. Add "pause channel" and "de-escalate scaling" triggers based on support, community, and product friction
+4. Give growth queue stronger result classes beyond draft and publish success
 
 ## Phase C: Monetization Optimization
 
@@ -75,8 +80,8 @@ Goal: make products better at converting, expanding, and retaining revenue.
 
 ### What to build
 - standardized in-product monetization UX patterns
-- offer/packaging experimentation
-- better free-tier / paywall / upgrade transitions
+- offer and packaging experimentation
+- better free-tier, paywall, and upgrade transitions
 - expansion prompts for strong users
 - cancellation-friction and win-back optimization
 
@@ -87,7 +92,7 @@ Goal: make products better at converting, expanding, and retaining revenue.
 
 ### Highest-leverage tasks
 1. Add a reusable monetization UX contract to generated products
-2. Expand pricing lane into packaging/offer tests, not only monthly price changes
+2. Expand pricing lane into packaging and offer tests, not only monthly price changes
 3. Add active-user upgrade prompts tied to feature usage and lifecycle state
 4. Make canceled and past-due recovery more adaptive by segment
 
@@ -96,11 +101,11 @@ Goal: make products better at converting, expanding, and retaining revenue.
 Goal: make the factory act like a real portfolio manager of product assets.
 
 ### What to build
-- stronger kill/hold/scale rules
+- stronger kill, hold, and scale rules
 - expected-contribution-based prioritization
 - maintenance mode for low-touch healthy products
 - rescue mode for near-break-even products
-- clearer asset classes like:
+- clearer asset classes:
   - validate
   - build
   - monetize
@@ -117,7 +122,7 @@ Goal: make the factory act like a real portfolio manager of product assets.
 ### Highest-leverage tasks
 1. Add explicit asset-state classes in prioritization and dashboard views
 2. Add contribution-weighted effort allocation
-3. Add “maintenance mode” and “sunset mode” queue behavior
+3. Add maintenance mode and sunset mode queue behavior
 4. Use profitability plus trend direction, not just current status, in ranking
 
 ## Phase E: True Money Factory
@@ -126,8 +131,8 @@ Goal: make the factory feel like a business engine, not only a product engine.
 
 ### What to build
 - better revenue-quality modeling
-- product-level LTV/payback approximations
-- cohort-aware retention/revenue analysis
+- product-level LTV and payback approximations
+- cohort-aware retention and revenue analysis
 - more exact infra and model-cost attribution
 - better forecasting and budget-aware scaling
 
@@ -140,9 +145,9 @@ Goal: make the factory feel like a business engine, not only a product engine.
 
 ### Highest-leverage tasks
 1. Add cohort-style retention and paid-conversion trend views
-2. Improve per-product AI/infra cost attribution
-3. Add simple forecast signals for revenue momentum vs cost
-4. Feed expected margin improvement into growth/pricing/iteration prioritization
+2. Improve per-product AI and infra cost attribution
+3. Add simple forecast signals for revenue momentum versus cost
+4. Feed expected margin improvement into growth, pricing, and iteration prioritization
 
 ## Recommended Execution Order
 
@@ -174,7 +179,7 @@ It is not yet fully autonomous in the strongest sense because:
 - monetization optimization can go deeper
 - capital allocation can get smarter
 
-That means the final stretch is no longer “can it do things?”
+The final stretch is no longer "can it do things?"
 
 It is:
 - can it do them reliably

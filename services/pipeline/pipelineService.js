@@ -6,9 +6,11 @@ const execPromise = util.promisify(exec);
 
 const { BASE_DIR } = require('../../shared/config');
 const { parseTopPainPoint, parseResearchBrief, generateProductBrief } = require('../../shared/parseUtils');
+const { writeFactoryHandoffArtifact } = require('../../shared/factoryHandoff');
 const { activeAgents, updateAgentStatus } = require('../agents/agentState');
 const { spawnAgent } = require('../agents/agentService');
 const { loadPipelineState, savePipelineState, getPipelineDayState, setLastPipelineCheck, getBatchKey, getBatchKeysForDate } = require('./pipelineState');
+const { reconcileArtifactState, reconcilePipelineState, syncLifecycleState } = require('./pipelineIntegrity');
 const { checkAndSpawnResearch, checkAndSpawnSpec, checkAndSpawnBuildAndResearch, checkAndSpawnDebug, checkAndSpawnMarketing, checkAndSpawnLandingPage, checkAndSpawnContent, checkAndSpawnDeploy, checkAndSpawnIterate } = require('./stepHandlers');
 const { checkAndPostSocial } = require('./social');
 const { checkAndIterateContent } = require('./contentIterator');
@@ -23,9 +25,42 @@ const { loadProxyUsageCostsByProduct } = require('../analytics/costIntelligence'
 const { loadCustomerOpsState } = require('../automation/customerOpsQueue');
 const { buildPortfolioDecision } = require('../automation/portfolioAllocation');
 const { loadProductBriefPricing, buildPricingRecommendation, buildPricingImpact } = require('../pricing/pricingIntelligence');
+const { applyAutocloseActions } = require('../automation/factoryAutoclose');
 
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
 const SUPPORT_DIR = path.join(BASE_DIR, 'dashboard', 'support');
+
+function syncFactoryHandoffPacket({ date, slug, rank = 0, dayState, researchBrief }) {
+  if (!date || !slug || !researchBrief) return null;
+
+  const productDir = path.join(BASE_DIR, 'products', `${date}-${slug}`);
+  const productBriefPath = path.join(productDir, 'PRODUCT-BRIEF.md');
+  const specPath = path.join(BASE_DIR, 'mvp', `${date}-spec.md`);
+  const buildContractPath = path.join(BASE_DIR, 'mvp', `${date}-build-contract.json`);
+  const researchPath = path.join(BASE_DIR, 'research', `${date}-pain-points.md`);
+
+  const written = writeFactoryHandoffArtifact(productDir, {
+    date,
+    slug,
+    rank,
+    researchBrief,
+    researchPath,
+    productBriefPath: fs.existsSync(productBriefPath) ? productBriefPath : null,
+    specPath: fs.existsSync(specPath) ? specPath : null,
+    buildContractPath: fs.existsSync(buildContractPath) ? buildContractPath : null,
+    approved: Boolean(dayState && dayState.approved),
+    baseDir: BASE_DIR
+  });
+
+  if (dayState) {
+    dayState.factoryHandoff = {
+      file: `products/${date}-${slug}/FACTORY-HANDOFF.json`,
+      generatedAt: new Date().toISOString()
+    };
+  }
+
+  return written;
+}
 
 function loadCompetitorSnapshot(slug, date) {
   if (!slug || !date) return null;
@@ -404,6 +439,18 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   const communityFeatureSignals = Number(communitySnapshot.byFlag.feature_request || 0);
   let themeSwitchedFrom = null;
   const lifecycleOpsImpact = computeLifecycleOpsImpact(dayState, slug, date, revenueBySlug, usageBySlug, customerOpsState);
+  const contractDriftSummary = dayState.debug && dayState.debug.contractDriftSummary
+    ? dayState.debug.contractDriftSummary
+    : null;
+  const contractDriftCount = contractDriftSummary
+    ? (
+        Number((contractDriftSummary.missingRoutes || []).length) +
+        Number((contractDriftSummary.missingEntities || []).length) +
+        Number((contractDriftSummary.missingUiStates || []).length) +
+        Number((contractDriftSummary.missingUiElements || []).length) +
+        Number((contractDriftSummary.otherIssues || []).length)
+      )
+    : 0;
 
   const breakdown = {
     bugPressure: Math.min(30, bugs * 8),
@@ -426,6 +473,7 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
       ? Math.min(8, (Number(competitorSnapshot.competitorsTracked || 0) * 2) + Math.min(4, Number(competitorSnapshot.mentionCount || 0)))
       : 0,
     deployVerification: deployVerification ? Math.min(14, deployVerification.score) : 0,
+    contractDrift: contractDriftCount > 0 ? Math.min(18, contractDriftCount * 4) : 0,
     featureFriction: featureSignals.failureHeavyFeature
       ? Math.min(12, Number(featureSignals.failureHeavyFeature.failures || 0) * 3)
       : (featureSignals.completionGapFeature ? Math.min(10, Number(featureSignals.completionGapFeature.starts || 0)) : 0),
@@ -509,6 +557,7 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
   if (questionSignals > 0) reasons.push(`${questionSignals} community question${questionSignals === 1 ? '' : 's'} still surfacing`);
   if (communityFeatureSignals > 0) reasons.push(`${communityFeatureSignals} community feature request signal${communityFeatureSignals === 1 ? '' : 's'}`);
   if (competitorSnapshot && competitorSnapshot.hasBrief) reasons.push(`${competitorSnapshot.mentionCount} competitor mention${competitorSnapshot.mentionCount === 1 ? '' : 's'} across ${competitorSnapshot.competitorsTracked} tracked rival${competitorSnapshot.competitorsTracked === 1 ? '' : 's'}`);
+  if (contractDriftCount > 0) reasons.push(`${contractDriftCount} contract drift issue${contractDriftCount === 1 ? '' : 's'} blocking product integrity`);
   if (featureSignals.completionGapFeature) reasons.push(`${featureSignals.completionGapFeature.label} gets started but rarely completed`);
   if (featureSignals.failureHeavyFeature) reasons.push(`${featureSignals.failureHeavyFeature.label} is showing failure-heavy usage`);
   if (featureSignals.repeatDriver) reasons.push(`${featureSignals.repeatDriver.label} is driving repeat usage`);
@@ -536,7 +585,10 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
 
   let actionClass = 'core_experience';
   let recommendation = 'Monitor signals and keep improving the core product experience.';
-  if (profitability.status === 'subsidized' && activeCustomers > 0) {
+  if (contractDriftCount > 0) {
+    actionClass = 'contract_repair';
+    recommendation = 'Contract drift is present. Restore missing routes, entities, UI states, and required workflow elements before broader iteration work.';
+  } else if (profitability.status === 'subsidized' && activeCustomers > 0) {
     actionClass = 'pricing_recovery';
     recommendation = 'This product is generating revenue but is still subsidized after known costs. Tighten pricing, conversion, and retention before adding more scale.';
   } else if (profitability.status === 'contributing' && bestChannelScore >= 10) {
@@ -629,9 +681,10 @@ function computePostLaunchPriority(dayState, date, channelScores, revenueBySlug 
     (bugs >= 4 ? 1 : 0) +
     (unansweredSupport >= 4 ? 1 : 0) +
     (featureSignals.failureHeavyFeature && featureSignals.completionGapFeature ? 1 : 0) +
+    (contractDriftCount >= 3 ? 1 : 0) +
     (impactSignal <= -6 && previousActionClass === actionClass ? 1 : 0)
   );
-  if (redesignPressure >= 2 && ['bug_fixing', 'core_experience', 'support_clearance', 'feature_delivery', 'onboarding_conversion'].includes(actionClass)) {
+  if (redesignPressure >= 2 && ['bug_fixing', 'core_experience', 'support_clearance', 'feature_delivery', 'onboarding_conversion', 'contract_repair'].includes(actionClass)) {
     themeSwitchedFrom = themeSwitchedFrom || actionClass;
     actionClass = 'architecture_redesign';
     recommendation = 'Local fixes are no longer enough. Step back, simplify the product flow, and redesign the weak structure before adding more patches.';
@@ -967,6 +1020,8 @@ Go.`;
 async function runPipelineForDate(date, state) {
   const dayState = getPipelineDayState(state, date);
   if (dayState.skipped) return;
+  reconcileArtifactState(date, dayState);
+  applyAutocloseActions(date, dayState);
 
   await checkAndSpawnResearch(date, state);
   if (dayState.research.status !== 'complete') return;
@@ -993,6 +1048,7 @@ async function runPipelineForDate(date, state) {
         const briefPath = path.join(productDir, 'PRODUCT-BRIEF.md');
         fs.writeFileSync(briefPath, briefContent, 'utf8');
         dayState.productBrief = { file: `products/${date}-${dayState.slug}/PRODUCT-BRIEF.md`, generatedAt: new Date().toISOString() };
+        syncFactoryHandoffPacket({ date, slug: dayState.slug, rank: 0, dayState, researchBrief: brief });
         console.log(`[pipeline] Product brief generated for ${date}: ${dayState.topProduct}`);
       }
     }
@@ -1179,6 +1235,8 @@ async function runPipelineForDate(date, state) {
     dayState.funnelStage = 'iterate';
     dayState.funnelStageChangedAt = new Date().toISOString();
   }
+
+  syncLifecycleState(dayState);
 }
 
 // ---------------------------------------------------------------------------
@@ -1339,6 +1397,7 @@ function expandResearchToBatch(date, state) {
         const briefPath = path.join(productDir, 'PRODUCT-BRIEF.md');
         fs.writeFileSync(briefPath, briefContent, 'utf8');
         batchState.productBrief = { file: `products/${batchKey}-${batchState.slug}/PRODUCT-BRIEF.md`, generatedAt: new Date().toISOString() };
+        syncFactoryHandoffPacket({ date: batchKey, slug: batchState.slug, rank: i, dayState: batchState, researchBrief: brief });
       }
     }
 
@@ -1479,6 +1538,7 @@ async function teardownDeployedProduct(dateKey, dayState, reason) {
  */
 async function runFunnelSweep() {
   const state = loadPipelineState();
+  reconcilePipelineState(state);
   const config = loadFunnelConfig();
   let changes = 0;
 
@@ -1638,6 +1698,7 @@ async function checkPipeline() {
   }
 
   checkForTimeouts(today, state);
+  reconcilePipelineState(state);
 
   const agentMap = {
     researcher: 'research', writer: 'spec', coder: 'build',

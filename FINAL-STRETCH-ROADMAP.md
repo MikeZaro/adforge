@@ -1,66 +1,73 @@
 # Final Stretch Roadmap
 
-Goal: turn the current product factory from "research, launch, and early monetization" into a durable end-to-end revenue factory.
+Last updated: 2026-03-30
+
+This is the near-term execution companion to `FULL-AUTONOMY-ROADMAP.md`.
+It focuses on the next layers that most directly improve revenue quality and operational durability.
+
+## Priority Sequence
+
+1. Monetization UX
+2. Retention and expansion
+3. Growth execution
+4. Product analytics depth
+5. Factory hardening
 
 ## Phase 11: Monetization UX
 
 Outcome:
-- Every generated product has a consistent free, paid, trialing, past-due, and upgrade experience.
-- Product UI clearly communicates access state, plan value, and next action.
+- Every generated product has a consistent free, paid, trialing, past-due, and upgrade experience
+- Product UI clearly communicates access state, plan value, and next action
 
 Deliverables:
-- Standard billing state model in scaffold auth client
-- Shared monetization UI in scaffold
-- Upgrade, manage billing, and payment-recovery messaging
-- Consistent usage/access badge in every generated app
+- standard billing state model in scaffold auth client
+- shared monetization UI in scaffold
+- upgrade, manage billing, and payment-recovery messaging
+- consistent usage and access badge in every generated app
 
 ## Phase 12: Retention And Expansion
 
 Outcome:
-- The factory does more than acquire and convert users; it actively retains and expands them.
+- The factory does more than acquire and convert users; it actively retains and expands them
 
 Deliverables:
-- Churn-risk lifecycle automations tied to actual subscription state
-- Expansion prompts for active users
-- Better onboarding and activation follow-ups
-- Win-back flows for canceled or dormant paying users
+- churn-risk lifecycle automations tied to actual subscription state
+- expansion prompts for active users
+- better onboarding and activation follow-ups
+- win-back flows for canceled or dormant paying users
 
 ## Phase 13: Growth Execution
 
 Outcome:
-- The growth queue moves from recommendation and draft generation into controlled publishing and learning.
+- The growth queue moves from recommendation and draft generation into controlled publishing and learning
 
 Deliverables:
-- Publish path from growth queue into social pipeline
-- Channel and message experiments tracked against outcomes
-- "Scale / pause / rework" feedback loop from real conversion data
+- publish path from growth queue into social pipeline
+- channel and message experiments tracked against outcomes
+- scale, pause, and rework feedback loops from real conversion data
 
 ## Phase 14: Product Analytics Depth
 
 Outcome:
-- The factory can optimize real product usage, not just traffic and signups.
+- The factory can optimize real product usage, not just traffic and signups
 
 Deliverables:
-- Feature-level usage analytics
-- Cohort and retention slices
-- Activation milestone tracking
-- Product-specific north-star metrics
+- feature-level usage analytics
+- cohort and retention slices
+- activation milestone tracking
+- product-specific north-star metrics
 
 ## Phase 15: Factory Hardening
 
 Outcome:
-- The platform can run longer, safer, and with less human babysitting.
+- The platform can run longer, safer, and with less human babysitting
 
 Deliverables:
-- More orchestration and state-transition tests
-- Continued refactor of oversized pipeline files
-- Stronger retry, recovery, and auditability
-- Cleaner machine-readable event/state boundaries
+- more orchestration and state-transition tests
+- continued refactor of oversized pipeline files
+- stronger retry, recovery, and auditability
+- cleaner machine-readable event and state boundaries
 
-## Execution Order
+## Working Interpretation
 
-1. Finish monetization UX
-2. Tie retention and expansion automation to lifecycle state
-3. Connect growth execution to controlled publishing
-4. Deepen analytics
-5. Continue hardening and cleanup in parallel
+If `FULL-AUTONOMY-ROADMAP.md` is the strategic map, this file is the short execution queue for the next major factory upgrades.

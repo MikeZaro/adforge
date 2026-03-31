@@ -1,0 +1,4 @@
+#!/bin/bash
+cd "C:/Users/zarom/adforge"
+openclaw agent --local --model claude-haiku-4-5 --session-id "drip-writer-2026-03-26-ticketgenius-ai-supp-1774905786237" --thinking low --timeout 600 --message "Read the file at C:/Users/zarom/adforge/dashboard/tasks/drip-writer-2026-03-26-ticketgenius-ai-supp.md for your complete mission instructions. Follow them exactly. Write all output files as specified. Go." > "C:/Users/zarom/adforge/dashboard/tasks/drip-writer-2026-03-26-ticketgenius-ai-supp.log" 2>&1
+echo "EXIT_CODE=$?" >> "C:/Users/zarom/adforge/dashboard/tasks/drip-writer-2026-03-26-ticketgenius-ai-supp.log"

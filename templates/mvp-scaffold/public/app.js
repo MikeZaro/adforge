@@ -1,5 +1,5 @@
-// Frontend logic — form handling, API calls, result display
-// Uses window._afAuth.authFetch() for AI-powered endpoints
+// Frontend logic — form handling, API calls, workflow queue display
+// Uses window._afAuth.authFetch() for protected product endpoints
 
 // === FOUNDATION: Analytics + Waitlist (do not remove) ===
 
@@ -238,15 +238,17 @@ const loading = document.getElementById('loading');
 const results = document.getElementById('results');
 const resultsContent = document.getElementById('results-content');
 const errorEl = document.getElementById('error');
+const emptyStateEl = document.getElementById('empty-state');
 
-// CUSTOMIZE: Update this handler for your product's core action
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   showLoading();
 
   const input = document.getElementById('input-field').value.trim();
-  if (!input) {
-    showError('Please enter some text.');
+  const title = document.getElementById('workflow-title').value.trim();
+  const priority = document.getElementById('workflow-priority').value;
+  if (!input || !title) {
+    showError('Please enter a title and workflow details.');
     return;
   }
 
@@ -261,17 +263,23 @@ form.addEventListener('submit', async (e) => {
       feature: getAfFeature('core'),
       workflow: getAfWorkflow('primary')
     });
-    // Use authFetch for AI-powered endpoints, plain fetch for basic CRUD
-    const res = await window._afAuth.authFetch('/api/generate', {
+    const res = await window._afAuth.authFetch('/api/intake', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ input })
+      body: JSON.stringify({
+        title,
+        description: input,
+        priority,
+        source: 'manual'
+      })
     });
 
     const data = await res.json();
     if (!data.success) throw new Error(data.error || 'Request failed');
 
     displayResults(data.data);
+    form.reset();
+    document.getElementById('workflow-priority').value = 'normal';
   } catch (err) {
     trackFactoryStage('core_action_failed', {
       message: err.message || 'Request failed',
@@ -287,13 +295,39 @@ function showLoading() {
   loading.style.display = 'block';
   results.style.display = 'none';
   errorEl.style.display = 'none';
+  if (emptyStateEl) emptyStateEl.style.display = 'none';
+}
+
+function formatWorkflowItem(data) {
+  const payload = typeof data.input_payload === 'string' ? data.input_payload : JSON.stringify(data.input_payload || {}, null, 2);
+  const resultPayload = data.result_payload
+    ? (typeof data.result_payload === 'string' ? data.result_payload : JSON.stringify(data.result_payload, null, 2))
+    : 'No review result yet. This item is waiting in the queue.';
+  return `
+    <div class="workflow-result">
+      <p><strong>Status:</strong> ${data.status || 'queued'}</p>
+      <p><strong>Priority:</strong> ${data.priority || 'normal'}</p>
+      <p><strong>Source:</strong> ${data.source || 'manual'}</p>
+      <p><strong>Title:</strong> ${data.title || 'Untitled work item'}</p>
+      <p><strong>Description:</strong> ${data.description || ''}</p>
+      <details>
+        <summary>Input Payload</summary>
+        <pre>${payload}</pre>
+      </details>
+      <details open>
+        <summary>Result / Queue State</summary>
+        <pre>${resultPayload}</pre>
+      </details>
+    </div>
+  `;
 }
 
 function displayResults(data) {
   loading.style.display = 'none';
   results.style.display = 'block';
-  // CUSTOMIZE: Format your results here
-  resultsContent.innerHTML = `<pre>${typeof data === 'string' ? data : JSON.stringify(data, null, 2)}</pre>`;
+  errorEl.style.display = 'none';
+  if (emptyStateEl) emptyStateEl.style.display = 'none';
+  resultsContent.innerHTML = formatWorkflowItem(typeof data === 'string' ? { result_payload: data } : data);
   trackFactoryStage('core_action_completed', {
     resultType: typeof data === 'string' ? 'text' : 'object',
     resultSize: typeof data === 'string' ? data.length : JSON.stringify(data).length,
@@ -320,6 +354,7 @@ function displayResults(data) {
 
 function showError(message) {
   loading.style.display = 'none';
+  results.style.display = 'none';
   errorEl.style.display = 'block';
   errorEl.textContent = message;
 }

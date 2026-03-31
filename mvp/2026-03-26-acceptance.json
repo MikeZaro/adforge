@@ -1,0 +1,138 @@
+{
+  "productName": "TicketGenius — AI Support Ticket Triage & Auto-Response",
+  "endpoints": [
+    {
+      "method": "POST",
+      "route": "/api/upload"
+    },
+    {
+      "method": "POST",
+      "route": "/api/generate"
+    },
+    {
+      "method": "POST",
+      "route": "/api/feedback"
+    },
+    {
+      "method": "GET",
+      "route": "/api/stats"
+    },
+    {
+      "method": "GET",
+      "route": "/api/knowledge"
+    }
+  ],
+  "pages": [
+    "/stats",
+    "/"
+  ],
+  "requestBodies": {
+    "POST /api/upload": {
+      "files": [
+        "base64-encoded-file-data"
+      ],
+      "text": "Optional pasted text for direct upload"
+    },
+    "POST /api/generate": {
+      "ticketText": "Subject: Can't reset my password\n\nI've tried the reset link 3 times but no email arrives.",
+      "tone": "professional"
+    },
+    "POST /api/feedback": {
+      "ticketId": "uuid-string",
+      "helpful": true,
+      "comment": "Optional feedback text"
+    }
+  },
+  "uiControls": [
+    "Upload Knowledge",
+    "Generate Response",
+    "Copy to Clipboard",
+    "Save as Template",
+    "Forgot Password",
+    "5 documents indexed, 234 chunks ready"
+  ],
+  "uiKeywords": [
+    "upload",
+    "company",
+    "documentation",
+    "files",
+    "build",
+    "knowledge",
+    "paste",
+    "support",
+    "ticket",
+    "ai-drafted",
+    "response",
+    "confidence",
+    "score",
+    "ai-generated",
+    "before",
+    "copying",
+    "sending",
+    "track",
+    "usage",
+    "savings",
+    "reuse",
+    "common",
+    "templates",
+    "documents"
+  ],
+  "successCriteria": [
+    "[ ] `npm install` completes without errors",
+    "[ ] `npm start` starts server on port 3000",
+    "[ ] **GET / returns interactive HTML page with upload + ticket paste forms**",
+    "[ ] Upload PDF → extracts text → stores chunks in SQLite",
+    "[ ] Paste ticket text → generates AI response in <5 seconds",
+    "[ ] Response includes confidence score and source citations",
+    "[ ] Copy to clipboard button works",
+    "[ ] Stats page shows accurate counts (tickets processed, docs uploaded)",
+    "[ ] Feedback buttons (👍/👎) persist to database",
+    "[ ] Error handling: no knowledge base shows helpful message",
+    "[ ] README includes setup instructions and OpenAI API key configuration"
+  ],
+  "uxStates": [],
+  "authBillingExpectations": [],
+  "coreFeatures": [
+    {
+      "name": "Knowledge Base Upload",
+      "bullets": [
+        "**What:** Upload company documentation (PDFs, text files) and FAQs to build the AI's knowledge base",
+        "**User flow:**",
+        "**Priority:** must-have"
+      ]
+    },
+    {
+      "name": "Ticket Analysis & Response Generation",
+      "bullets": [
+        "**What:** Paste a support ticket and get an AI-drafted response with confidence score",
+        "**User flow:**",
+        "**Priority:** must-have"
+      ]
+    },
+    {
+      "name": "Response Review & Edit",
+      "bullets": [
+        "**What:** Edit the AI-generated response before copying or sending",
+        "**User flow:**",
+        "**Priority:** must-have"
+      ]
+    },
+    {
+      "name": "Analytics Dashboard",
+      "bullets": [
+        "**What:** Track usage and time savings",
+        "**User flow:**",
+        "**Priority:** nice-to-have (build if time permits)"
+      ]
+    },
+    {
+      "name": "Template Library",
+      "bullets": [
+        "**What:** Save and reuse common response templates",
+        "**User flow:**",
+        "**Priority:** nice-to-have (v2 feature)"
+      ]
+    }
+  ],
+  "scenarios": []
+}

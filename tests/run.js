@@ -36,6 +36,18 @@ const tests = [
     fn: require('./specAcceptance.test.js').runSpecAcceptanceTest
   },
   {
+    name: 'build contract parses and writes archetype artifacts',
+    fn: require('./buildContract.test.js').runBuildContractTest
+  },
+  {
+    name: 'factory handoff packet writes a discovery-to-execution artifact',
+    fn: require('./factoryHandoff.test.js').runFactoryHandoffArtifactTest
+  },
+  {
+    name: 'factory compliance enforces build contract archetype requirements',
+    fn: require('./factoryCompliance.test.js').runFactoryComplianceBuildContractTest
+  },
+  {
     name: 'spec UX and auth-billing contract coverage heuristics stay enforceable',
     fn: require('./specContractCoverage.test.js').runSpecContractCoverageTest
   },
@@ -62,6 +74,22 @@ const tests = [
   {
     name: 'company redesign loader reads redesign plan artifacts for dashboard use',
     fn: require('./redesignArtifactFlow.test.js').runRedesignPlanLoaderTest
+  },
+  {
+    name: 'company build contract loader reads build contract artifacts for dashboard use',
+    fn: require('./buildContractSummary.test.js').runBuildContractSummaryLoaderTest
+  },
+  {
+    name: 'company product summary signals expose stage requirements verification and automation state',
+    fn: require('./companyProductSummary.test.js').runCompanyProductSummarySignalTest
+  },
+  {
+    name: 'company product summary builds compact execution outcome badges for growth pricing and customer ops lanes',
+    fn: require('./companyProductSummary.test.js').runExecutionOutcomeSummaryTest
+  },
+  {
+    name: 'company build contract drift summary groups contract failures for dashboard use',
+    fn: require('./buildContractDrift.test.js').runBuildContractDriftSummaryTest
   },
   {
     name: 'deploy verification artifact writes a live verification contract from spec',
@@ -92,6 +120,14 @@ const tests = [
     fn: require('./deployVerificationFlow.test.js').runDeployVerificationHistoryTest
   },
   {
+    name: 'deploy verification snapshot scores weak and failed live evidence consistently',
+    fn: require('./deployVerificationFlow.test.js').runDeployVerificationSnapshotTest
+  },
+  {
+    name: 'deploy recovery outcome waits for follow-up verification before judging improvement',
+    fn: require('./deployVerificationFlow.test.js').runDeployRecoveryOutcomeTest
+  },
+  {
     name: 'deploy verification strategy escalates from rerun to inspection after repeated weak runs',
     fn: require('./deployVerificationFlow.test.js').runDeployVerificationStrategyEscalationTest
   },
@@ -112,12 +148,96 @@ const tests = [
     fn: require('./deployVerificationPriority.test.js').runDeployVerificationPriorityTest
   },
   {
+    name: 'contract drift pushes post-launch priority toward contract repair',
+    fn: require('./contractDriftPriority.test.js').runContractDriftPriorityTest
+  },
+  {
     name: 'portfolio allocation downgrades otherwise strong assets when live verification fails',
     fn: require('./portfolioAllocation.test.js').runPortfolioVerificationFailureTest
   },
   {
     name: 'portfolio allocation treats weak live verification as rescue pressure',
     fn: require('./portfolioAllocation.test.js').runPortfolioVerificationWeakTest
+  },
+  {
+    name: 'social direct posting keeps twitter drafts in a post-ready thread shape',
+    fn: require('./socialDirectPosting.test.js').runSocialDirectPostingDraftShapeTest
+  },
+  {
+    name: 'landing SEO defaults rewrite localhost OG and canonical URLs to the deploy domain',
+    fn: require('./landingSeoUrls.test.js').runLandingSeoUrlsTest
+  },
+  {
+    name: 'landing SEO defaults remove public URL tags entirely when no public URL exists yet',
+    fn: require('./landingSeoUrls.test.js').runLandingSeoNoPublicUrlTest
+  },
+  {
+    name: 'validation maturity starts in bootstrap mode with easier promotion thresholds',
+    fn: require('./validationMaturity.test.js').runValidationMaturityBootstrapTest
+  },
+  {
+    name: 'validation maturity tightens to scale mode after enough built and paid products',
+    fn: require('./validationMaturity.test.js').runValidationMaturityScaleTest
+  },
+  {
+    name: 'bootstrap validation can promote small-signal products to gather early learning',
+    fn: require('./validationMaturity.test.js').runValidationPromotionBootstrapTest
+  },
+  {
+    name: 'pipeline state initializes lifecycle tracking for acquisition monetization retention and weekly optimization',
+    fn: require('./pipelineIntegrity.test.js').runPipelineLifecycleDefaultsTest
+  },
+  {
+    name: 'pipeline lifecycle sync reflects acquisition monetization retention and weekly optimization state',
+    fn: require('./pipelineIntegrity.test.js').runPipelineLifecycleSyncTest
+  },
+  {
+    name: 'stage requirement summary highlights remaining blockers across build deploy monetization retention and optimization',
+    fn: require('./pipelineIntegrity.test.js').runStageRequirementSummaryTest
+  },
+  {
+    name: 'verification summary reflects deploy verification failures and billing readiness',
+    fn: require('./pipelineIntegrity.test.js').runVerificationSummaryTest
+  },
+  {
+    name: 'factory autoclose builds queueable actions for acquisition monetization retention and optimization gaps',
+    fn: require('./factoryAutoclose.test.js').runBuildAutocloseActionsTest
+  },
+  {
+    name: 'factory autoclose escalates failed deploy verification back into optimization recovery',
+    fn: require('./factoryAutoclose.test.js').runDeployVerificationAutocloseTest
+  },
+  {
+    name: 'factory autoclose queues growth pricing customer ops and optimization recovery work',
+    fn: require('./factoryAutoclose.test.js').runApplyAutocloseActionsQueuesTest
+  },
+  {
+    name: 'queue intelligence dedupes open recovery work and escalates repeated playbooks',
+    fn: require('./queueIntelligence.test.js').runQueueDedupeTest
+  },
+  {
+    name: 'factory autoclose respects dedupe and escalates repeated pricing and customer ops recovery',
+    fn: require('./factoryAutoclose.test.js').runAutocloseDedupeAndEscalationTest
+  },
+  {
+    name: 'queue intelligence switches strategies after repeated growth pricing and customer ops attempts',
+    fn: require('./queueIntelligence.test.js').runQueueEscalationTest
+  },
+  {
+    name: 'execution feedback writes completed growth pricing and customer ops work back into product lifecycle state',
+    fn: require('./executionFeedback.test.js').runExecutionFeedbackLifecycleWritebackTest
+  },
+  {
+    name: 'execution outcomes detect stalled growth pricing and customer ops lanes from lifecycle metrics',
+    fn: require('./executionOutcomes.test.js').runExecutionOutcomesStallTest
+  },
+  {
+    name: 'factory autoclose switches strategy when the last lane execution stalled on its target KPI',
+    fn: require('./executionOutcomes.test.js').runAutocloseUsesStalledOutcomesTest
+  },
+  {
+    name: 'pipeline timeout recovery applies across older in-flight products instead of only today',
+    fn: require('./pipelineTimeouts.test.js').runPipelineTimeoutsAcrossDatesTest
   }
 ];
 

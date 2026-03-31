@@ -28,6 +28,8 @@ const { buildPricingIntelligence } = require('../../services/pricing/pricingInte
 const { loadProxyUsageCostsByProduct, buildCostIntelligence } = require('../../services/analytics/costIntelligence');
 const { buildDeployVerificationResultArtifact, buildDeployVerificationRunArtifact } = require('../../services/pipeline/stepHandlerUtils');
 const { parseSpecContract } = require('../../shared/specAcceptance');
+const { readBuildContract } = require('../../shared/buildContract');
+const { buildStageRequirementSummary, buildVerificationSummary } = require('../../services/pipeline/pipelineIntegrity');
 
 const router = express.Router();
 const WAITLIST_DIR = path.join(BASE_DIR, 'products', 'waitlists');
@@ -68,6 +70,32 @@ function computeFactoryScore(day) {
     total: Math.max(0, Math.min(100, score)),
     breakdown
   };
+}
+
+function buildExecutionOutcomeSummary(executionOutcomes = {}) {
+  const laneOrder = [
+    ['growth', 'growth'],
+    ['pricing', 'pricing'],
+    ['customerOps', 'customer ops']
+  ];
+
+  return laneOrder
+    .map(([key, label]) => {
+      const outcome = executionOutcomes && executionOutcomes[key] ? executionOutcomes[key] : null;
+      if (!outcome) return null;
+      const deltas = outcome.deltas || {};
+      const nonZeroDelta = Object.entries(deltas).find(([, value]) => Number(value || 0) !== 0) || null;
+      return {
+        lane: key,
+        label,
+        status: outcome.improved ? 'improved' : (outcome.stalled ? 'stalled' : 'slipping'),
+        primaryMetric: outcome.targetMetric || outcome.action || outcome.band || outcome.type || null,
+        deltaLabel: nonZeroDelta
+          ? `${String(nonZeroDelta[0]).replace(/([A-Z])/g, ' $1').toLowerCase()} ${Number(nonZeroDelta[1]) > 0 ? '+' : ''}${Number(nonZeroDelta[1])}`
+          : 'no visible KPI movement'
+      };
+    })
+    .filter(Boolean);
 }
 
 function loadSupportRequests(slug) {
@@ -122,6 +150,108 @@ function computePostLaunchScore(product, feedbackSummary, supportRequests, chann
     breakdown,
     blockers
   };
+}
+
+function loadBuildContractSummary(date, slug, dayState = {}) {
+  if (!date) return null;
+  const file = dayState.spec && dayState.spec.buildContractFile
+    ? path.join(BASE_DIR, dayState.spec.buildContractFile)
+    : path.join(BASE_DIR, 'mvp', `${date}-build-contract.json`);
+  if (!fs.existsSync(file)) return null;
+
+  try {
+    const contract = readBuildContract(file);
+    if (!contract) return null;
+
+    return {
+      file: path.relative(BASE_DIR, file).replace(/\\/g, '/'),
+      archetype: contract.archetype || null,
+      productName: contract.productName || null,
+      requiredPages: Array.isArray(contract.requiredPages)
+        ? contract.requiredPages.map((page) => page.path).filter(Boolean)
+        : [],
+      requiredRoutes: Array.isArray(contract.requiredApiRoutes)
+        ? contract.requiredApiRoutes.map((route) => `${route.method} ${route.path}`)
+        : [],
+      requiredEntities: Array.isArray(contract.requiredEntities)
+        ? contract.requiredEntities.map((entity) => entity.name || entity.displayName).filter(Boolean)
+        : [],
+      requiredModules: Array.isArray(contract.requiredModules) ? contract.requiredModules : [],
+      requiredUiStates: Array.isArray(contract.requiredUiStates) ? contract.requiredUiStates : [],
+      requiredWorkflowChecks: Array.isArray(contract.requiredWorkflowChecks) ? contract.requiredWorkflowChecks : [],
+      sourceFeatures: Array.isArray(contract.sourceFeatures)
+        ? contract.sourceFeatures.map((feature) => feature.name).filter(Boolean)
+        : []
+    };
+  } catch (error) {
+    return {
+      file: path.relative(BASE_DIR, file).replace(/\\/g, '/'),
+      error: error.message
+    };
+  }
+}
+
+function buildContractDriftSummary(dayState = {}, buildContractSummary = null) {
+  const compliance = dayState.debug && dayState.debug.factoryCompliance ? dayState.debug.factoryCompliance : null;
+  const findings = compliance && Array.isArray(compliance.findings) ? compliance.findings : [];
+  const contractFindings = findings.filter((finding) => finding && finding.area === 'contract');
+
+  const summary = {
+    passed: contractFindings.length === 0,
+    totalIssues: contractFindings.length,
+    missingRoutes: [],
+    missingEntities: [],
+    missingUiStates: [],
+    missingUiElements: [],
+    otherContractIssues: []
+  };
+
+  for (const finding of contractFindings) {
+    const message = String(finding.message || '');
+
+    if (/Build contract route not implemented:\s*(.+)$/i.test(message)) {
+      const match = message.match(/Build contract route not implemented:\s*(.+)$/i);
+      if (match) summary.missingRoutes.push(match[1].trim());
+      continue;
+    }
+
+    if (/Build contract entity not clearly represented in schema:\s*(.+)$/i.test(message)) {
+      const match = message.match(/Build contract entity not clearly represented in schema:\s*(.+)$/i);
+      if (match) summary.missingEntities.push(match[1].trim());
+      continue;
+    }
+
+    if (/Build contract UI state missing:\s*(.+)$/i.test(message)) {
+      const match = message.match(/Build contract UI state missing:\s*(.+)$/i);
+      if (match) summary.missingUiStates.push(match[1].trim());
+      continue;
+    }
+
+    if (/Build contract UI element missing.*:\s*(.+)$/i.test(message)) {
+      const match = message.match(/Build contract UI element missing.*:\s*(.+)$/i);
+      if (match) summary.missingUiElements.push(match[1].trim());
+      continue;
+    }
+
+    summary.otherContractIssues.push(message);
+  }
+
+  summary.missingRoutes = Array.from(new Set(summary.missingRoutes));
+  summary.missingEntities = Array.from(new Set(summary.missingEntities));
+  summary.missingUiStates = Array.from(new Set(summary.missingUiStates));
+  summary.missingUiElements = Array.from(new Set(summary.missingUiElements));
+  summary.otherContractIssues = Array.from(new Set(summary.otherContractIssues));
+
+  if (buildContractSummary) {
+    summary.required = {
+      routes: buildContractSummary.requiredRoutes || [],
+      entities: buildContractSummary.requiredEntities || [],
+      uiStates: buildContractSummary.requiredUiStates || [],
+      modules: buildContractSummary.requiredModules || []
+    };
+  }
+
+  return summary;
 }
 
 function loadWaitlist(slug) {
@@ -232,7 +362,8 @@ function loadDeployVerificationHistory(dayState = {}) {
   return {
     history,
     strategyNote: deploy.verificationStrategyNote || buildDeployVerificationStrategy(dayState),
-    recommendedAction
+    recommendedAction,
+    recoveryOutcome: buildDeployRecoveryOutcome(dayState)
   };
 }
 
@@ -242,6 +373,8 @@ function loadDeployDiagnostics(date, slug, dayState = {}) {
     const buildDir = path.join(BASE_DIR, 'builds', `${date}-${slug}`);
     const reportFile = path.join(buildDir, 'DEPLOY-REPORT.md');
     const metaFile = path.join(buildDir, 'DEPLOY-META.json');
+    const contractStatusFile = path.join(buildDir, 'CONTRACT-STATUS.md');
+    const contractStatusJsonFile = path.join(buildDir, 'CONTRACT-STATUS.json');
     const reportContent = fs.existsSync(reportFile) ? fs.readFileSync(reportFile, 'utf8') : '';
     const reportPreview = reportContent
       .split('\n')
@@ -250,8 +383,12 @@ function loadDeployDiagnostics(date, slug, dayState = {}) {
       .join(' ')
       .slice(0, 260);
     let meta = null;
+    let contractStatus = null;
     try {
       if (fs.existsSync(metaFile)) meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+    } catch (e) {}
+    try {
+      if (fs.existsSync(contractStatusJsonFile)) contractStatus = JSON.parse(fs.readFileSync(contractStatusJsonFile, 'utf8'));
     } catch (e) {}
     const complianceFindings = dayState.debug && dayState.debug.factoryCompliance && Array.isArray(dayState.debug.factoryCompliance.findings)
       ? dayState.debug.factoryCompliance.findings.slice(0, 5).map((finding) => finding.message)
@@ -265,7 +402,10 @@ function loadDeployDiagnostics(date, slug, dayState = {}) {
       renderServiceId: (meta && meta.renderServiceId) || (dayState.deploy && dayState.deploy.renderServiceId) || null,
       statusText: meta && meta.statusText ? meta.statusText : null,
       notes: Array.isArray(meta && meta.notes) ? meta.notes.slice(0, 4) : [],
-      complianceFindings
+      complianceFindings,
+      contractStatusFile: fs.existsSync(contractStatusFile) ? `builds/${date}-${slug}/CONTRACT-STATUS.md` : null,
+      contractStatusJsonFile: fs.existsSync(contractStatusJsonFile) ? `builds/${date}-${slug}/CONTRACT-STATUS.json` : null,
+      contractStatus
     };
   } catch (e) {
     return null;
@@ -353,6 +493,92 @@ function buildDeployRecoveryPlan(dayState = {}, date, slug) {
     actionClass,
     recommendation,
     strategyNote
+  };
+}
+
+function scoreDeployVerificationSnapshot(snapshot = {}) {
+  if (!snapshot || typeof snapshot !== 'object') return 0;
+  let score = 0;
+  if (snapshot.resultStatus === 'failed') score += 3;
+  if (snapshot.runOutcome === 'weak' || snapshot.runOutcome === 'failed') score += 2;
+  if (snapshot.keywordMisses > 0) score += Math.min(3, Number(snapshot.keywordMisses || 0));
+  if (snapshot.routeFailures > 0) score += Math.min(3, Number(snapshot.routeFailures || 0));
+  return score;
+}
+
+function summarizeDeployVerificationSnapshot(snapshot = {}) {
+  const parts = [];
+  if (snapshot.resultStatus) parts.push(`result ${snapshot.resultStatus}`);
+  if (snapshot.runOutcome && snapshot.runOutcome !== 'unknown') parts.push(`probe ${snapshot.runOutcome}`);
+  if (snapshot.keywordMisses > 0) parts.push(`${snapshot.keywordMisses} keyword miss${snapshot.keywordMisses === 1 ? '' : 'es'}`);
+  if (snapshot.routeFailures > 0) parts.push(`${snapshot.routeFailures} route issue${snapshot.routeFailures === 1 ? '' : 's'}`);
+  return parts.length ? parts.join(' • ') : 'limited verification evidence';
+}
+
+function buildDeployVerificationSnapshot(dayState = {}, run = null, result = null) {
+  const checks = run && Array.isArray(run.checks) ? run.checks : [];
+  const evidence = run && Array.isArray(run.evidence) ? run.evidence : [];
+  const weakEvidenceCount = evidence.filter((item) => /weak|failed:/i.test(String(item || ''))).length;
+  const keywordHitMatch = evidence
+    .map((item) => String(item || '').match(/spec keyword hits:\s*(\d+)\/(\d+)/i))
+    .find(Boolean);
+  const routeFailureCount = evidence.filter((item) => /route probe .*failed:|spec GET probe .*failed:/i.test(String(item || ''))).length;
+  const keywordMisses = keywordHitMatch
+    ? Math.max(0, Number(keywordHitMatch[2] || 0) - Number(keywordHitMatch[1] || 0))
+    : 0;
+  const runOutcome = result && result.status === 'failed'
+    ? 'failed'
+    : ((weakEvidenceCount > 0 || /weak/i.test(run && run.summary || '')) ? 'weak' : (run ? 'ok' : 'unknown'));
+  const snapshot = {
+    at: new Date().toISOString(),
+    resultStatus: result && result.status ? String(result.status) : null,
+    runOutcome,
+    keywordMisses,
+    routeFailures: routeFailureCount,
+    checksAttempted: checks.length
+  };
+  snapshot.summary = result && result.preview
+    ? result.preview
+    : (run && run.summary ? run.summary : summarizeDeployVerificationSnapshot(snapshot));
+  snapshot.score = scoreDeployVerificationSnapshot(snapshot);
+  return snapshot;
+}
+
+function buildDeployRecoveryOutcome(dayState = {}) {
+  const deploy = dayState.deploy || {};
+  const recovery = deploy.recoveryTracking || null;
+  if (!recovery || !recovery.baseline) return null;
+
+  const slug = dayState.slug || (dayState.spec && dayState.spec.slug) || '';
+  const date = dayState.date || '';
+  const run = date && slug ? loadDeployVerificationRun(date, slug) : null;
+  const result = date && slug ? loadDeployVerificationResult(date, slug) : null;
+  if (!run && !result) {
+    return {
+      status: 'awaiting_verification',
+      summary: 'Recovery was queued, but no follow-up deploy verification has been recorded yet.',
+      baselineSummary: summarizeDeployVerificationSnapshot(recovery.baseline)
+    };
+  }
+
+  const latestSnapshot = buildDeployVerificationSnapshot(dayState, run, result);
+  const baselineScore = scoreDeployVerificationSnapshot(recovery.baseline);
+  const latestScore = scoreDeployVerificationSnapshot(latestSnapshot);
+  const improved = latestScore < baselineScore || (
+    recovery.baseline.resultStatus === 'failed' &&
+    latestSnapshot.resultStatus === 'passed'
+  );
+  const worsened = latestScore > baselineScore;
+  return {
+    status: improved ? 'improved' : (worsened ? 'worsened' : 'flat'),
+    summary: improved
+      ? `Deploy recovery improved live verification from ${summarizeDeployVerificationSnapshot(recovery.baseline)} to ${summarizeDeployVerificationSnapshot(latestSnapshot)}.`
+      : (worsened
+        ? `Deploy recovery has not helped yet. Verification worsened from ${summarizeDeployVerificationSnapshot(recovery.baseline)} to ${summarizeDeployVerificationSnapshot(latestSnapshot)}.`
+        : `Deploy recovery has not moved live verification yet. Current signal is still ${summarizeDeployVerificationSnapshot(latestSnapshot)}.`),
+    queuedAt: recovery.queuedAt || null,
+    baselineSummary: summarizeDeployVerificationSnapshot(recovery.baseline),
+    latestSummary: summarizeDeployVerificationSnapshot(latestSnapshot)
   };
 }
 
@@ -1563,6 +1789,24 @@ router.get('/api/company-overview', async (req, res) => {
           revenueSignal
         }, feedbackSummary, supportRequests, channelScores);
 
+        const buildContract = loadBuildContractSummary(date, slug, day);
+        const lifecycleState = {
+          acquisition: day.acquisition || null,
+          monetization: day.monetization || null,
+          retentionState: day.retention || null,
+          optimization: day.optimization || null
+        };
+        const stageRequirements = buildStageRequirementSummary(day);
+        const verification = buildVerificationSummary(day);
+        const automationState = {
+          growthHistory: [],
+          customerOpsHistory: [],
+          pricingHistory: [],
+          latestGrowthTask: null,
+          latestCustomerOpsTask: null,
+          latestPricingTask: null,
+          executionOutcomes: buildExecutionOutcomeSummary(day.executionOutcomes || {})
+        };
         return {
           date,
           slug,
@@ -1585,6 +1829,7 @@ router.get('/api/company-overview', async (req, res) => {
           lifecycle,
           usage,
           retention,
+          lifecycleState,
           feedbackSummary,
           supportRequests: {
             total: supportRequests.length,
@@ -1612,6 +1857,11 @@ router.get('/api/company-overview', async (req, res) => {
           deployVerificationRun: loadDeployVerificationRun(date, slug),
           deployVerificationResult: loadDeployVerificationResult(date, slug),
           deployVerificationMemory: loadDeployVerificationHistory(day),
+          buildContract,
+          buildContractDrift: buildContractDriftSummary(day, buildContract),
+          stageRequirements,
+          verification,
+          automationState,
           approved: !!day.approved,
           approvedForDeploy: !!day.approvedForDeploy,
           steps: STEPS.map(step => ({
@@ -1632,6 +1882,7 @@ router.get('/api/company-overview', async (req, res) => {
       const lifecycle = lifecycleBySlug[slug] || priority.lifecycle || null;
       const revenueSignal = revenueBySlug[slug] || priority.revenue || { count: 0, mrr: 0 };
 
+      const buildContract = loadBuildContractSummary(date, slug, day);
       return {
         date,
         slug: priority.slug,
@@ -1656,6 +1907,8 @@ router.get('/api/company-overview', async (req, res) => {
         deployVerificationRun: loadDeployVerificationRun(date, slug),
         deployVerificationResult: loadDeployVerificationResult(date, slug),
         deployVerificationMemory: loadDeployVerificationHistory(day),
+        buildContract,
+        buildContractDrift: buildContractDriftSummary(day, buildContract),
         pricingHistory: slug && pricingQueueState.history ? (pricingQueueState.history[slug] || []).slice(-5) : [],
         pricingImpact: priority.pricingImpact || null,
         pricingImpactSignal: priority.pricingImpactSignal || 0,
@@ -1795,6 +2048,20 @@ router.get('/api/company-overview', async (req, res) => {
     automationBySlug.customer_ops = Object.fromEntries(customerOpsQueue.map((item) => [item.slug, item.task || null]).filter(([slug]) => slug));
     automationBySlug.growth = Object.fromEntries(growthQueue.map((item) => [item.slug, item.task || null]).filter(([slug]) => slug));
     automationBySlug.pricing = Object.fromEntries(pricingIntelligence.map((item) => [item.slug, item.task || null]).filter(([slug]) => slug));
+    const growthQueueState = loadGrowthQueueState();
+    const customerOpsQueueState = loadCustomerOpsState();
+    enrichedProducts.forEach((product) => {
+      if (!product || !product.slug) return;
+      product.automationState = {
+        growthHistory: growthQueueState.history && growthQueueState.history[product.slug] ? growthQueueState.history[product.slug].slice(-5) : [],
+        customerOpsHistory: customerOpsQueueState.history && customerOpsQueueState.history[product.slug] ? customerOpsQueueState.history[product.slug].slice(-5) : [],
+        pricingHistory: pricingQueueState.history && pricingQueueState.history[product.slug] ? pricingQueueState.history[product.slug].slice(-5) : [],
+        latestGrowthTask: automationBySlug.growth[product.slug] || null,
+        latestCustomerOpsTask: automationBySlug.customer_ops[product.slug] || null,
+        latestPricingTask: automationBySlug.pricing[product.slug] || null,
+        executionOutcomes: buildExecutionOutcomeSummary((state[product.date] && state[product.date].executionOutcomes) || {})
+      };
+    });
     const portfolioAllocations = buildPortfolioAllocations(enrichedProducts.map((product) => {
       const growthItem = growthQueue.find((item) => item.slug === product.slug) || null;
       return {
@@ -2326,21 +2593,31 @@ router.post('/api/company/deploy-verification/recover', requireDashboardAdmin, e
     }
 
     const recovery = buildDeployRecoveryPlan(dayState, date, slug);
+    const baselineSnapshot = buildDeployVerificationSnapshot(
+      { ...dayState, date, slug },
+      loadDeployVerificationRun(date, slug),
+      loadDeployVerificationResult(date, slug)
+    );
     dayState.iterate.status = 'review_next';
     dayState.iterate.priorityActionClass = recovery.actionClass;
     dayState.iterate.priorityRecommendation = recovery.recommendation;
     dayState.iterate.priorityStrategyNote = recovery.strategyNote;
     dayState.iterate.deployRecoveryQueuedAt = new Date().toISOString();
+    dayState.deploy.recoveryTracking = {
+      queuedAt: dayState.iterate.deployRecoveryQueuedAt,
+      baseline: baselineSnapshot
+    };
     savePipelineState(state);
 
     recordFactoryEvent('deploy.verification_recovery_queued', {
       date,
       slug,
       actionClass: recovery.actionClass,
-      recommendation: recovery.recommendation
+      recommendation: recovery.recommendation,
+      baseline: baselineSnapshot.summary
     }, 'warning');
 
-    res.json({ success: true, recovery });
+    res.json({ success: true, recovery, baseline: baselineSnapshot });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -2348,6 +2625,7 @@ router.post('/api/company/deploy-verification/recover', requireDashboardAdmin, e
 
 module.exports = router;
 module.exports.__test = {
+  buildExecutionOutcomeSummary,
   buildAgentRunIssueReview,
   buildRecoveryRecommendations,
   loadRedesignPlan,
@@ -2357,8 +2635,12 @@ module.exports.__test = {
   loadDeployVerificationHistory,
   loadDeployDiagnostics,
   loadDeployAgentLogs,
+  loadBuildContractSummary,
+  buildContractDriftSummary,
   buildDeployRecoveryPlan,
   buildDeployVerificationStrategy,
+  buildDeployVerificationSnapshot,
+  buildDeployRecoveryOutcome,
   executeLiveVerificationProbe,
   discoverAuthBillingRoutesFromHtml,
   probeReadOnlyGetRoutes

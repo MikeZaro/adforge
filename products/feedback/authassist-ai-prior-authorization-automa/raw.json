@@ -376,5 +376,47 @@
       "processed": false,
       "priority": null
     }
+  },
+  {
+    "id": "fb_1774880974615_4x6w2t",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "pageview",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-30T14:29:34.615Z",
+      "processed": false,
+      "priority": null
+    }
+  },
+  {
+    "id": "fb_1774880974618_s7qwpz",
+    "slug": "authassist-ai-prior-authorization-automa",
+    "type": "telemetry",
+    "category": "usage",
+    "content": {
+      "event": "section_view",
+      "details": null,
+      "page": "/products/2026-03-27-authassist-ai-prior-authorization-automa/landing/index.html",
+      "stack": null,
+      "duration": null
+    },
+    "source": {
+      "sessionId": "lp_amigh1x1mnb82brz"
+    },
+    "metadata": {
+      "receivedAt": "2026-03-30T14:29:34.618Z",
+      "processed": false,
+      "priority": null
+    }
   }
 ]

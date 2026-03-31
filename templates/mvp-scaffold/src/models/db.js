@@ -132,25 +132,59 @@ async function initializeSchema() {
   statements.logAdmin = sqlite.prepare('INSERT INTO admin_log (id, admin_id, action, target, details) VALUES (?, ?, ?, ?, ?)');
 
   // === PRODUCT-SPECIFIC TABLES ===
-  // CUSTOMIZE: Add your CREATE TABLE statements and prepared statements below.
-  // Example (replace with your schema):
+  // Default archetype: internal_workflow_app
   sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS items (
+    CREATE TABLE IF NOT EXISTS workflow_item (
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
       description TEXT DEFAULT '',
-      status TEXT DEFAULT 'active',
+      source TEXT DEFAULT 'manual',
+      priority TEXT DEFAULT 'normal',
+      status TEXT DEFAULT 'queued',
+      input_payload TEXT DEFAULT '{}',
+      result_payload TEXT,
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
     )
   `);
 
-  // Example (replace with your statements):
-  statements.listItems = sqlite.prepare('SELECT * FROM items ORDER BY created_at DESC');
-  statements.getItem = sqlite.prepare('SELECT * FROM items WHERE id = ?');
-  statements.createItem = sqlite.prepare('INSERT INTO items (id, title, description) VALUES (?, ?, ?)');
-  statements.updateItem = sqlite.prepare("UPDATE items SET title = ?, description = ?, updated_at = datetime('now') WHERE id = ?");
-  statements.deleteItem = sqlite.prepare('DELETE FROM items WHERE id = ?');
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS workflow_event (
+      id TEXT PRIMARY KEY,
+      workflow_item_id TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      event_payload TEXT DEFAULT '{}',
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (workflow_item_id) REFERENCES workflow_item(id) ON DELETE CASCADE
+    )
+  `);
+
+  statements.listWorkflowItems = sqlite.prepare('SELECT * FROM workflow_item ORDER BY created_at DESC');
+  statements.getWorkflowItem = sqlite.prepare('SELECT * FROM workflow_item WHERE id = ?');
+  statements.createWorkflowItem = sqlite.prepare(`
+    INSERT INTO workflow_item (id, title, description, source, priority, status, input_payload, result_payload)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  statements.updateWorkflowItemStatus = sqlite.prepare(`
+    UPDATE workflow_item
+    SET status = ?, result_payload = ?, updated_at = datetime('now')
+    WHERE id = ?
+  `);
+  statements.createWorkflowEvent = sqlite.prepare(`
+    INSERT INTO workflow_event (id, workflow_item_id, event_type, event_payload)
+    VALUES (?, ?, ?, ?)
+  `);
+  statements.listWorkflowEventsForItem = sqlite.prepare(`
+    SELECT * FROM workflow_event WHERE workflow_item_id = ? ORDER BY created_at DESC
+  `);
+  statements.workflowCounts = sqlite.prepare(`
+    SELECT
+      COUNT(*) as totalItems,
+      SUM(CASE WHEN status = 'queued' THEN 1 ELSE 0 END) as queuedItems,
+      SUM(CASE WHEN status = 'in_review' THEN 1 ELSE 0 END) as inReviewItems,
+      SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approvedItems
+    FROM workflow_item
+  `);
 
   initialized = true;
   console.log('Database initialized');

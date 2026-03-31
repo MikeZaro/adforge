@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "archetype": "internal_workflow_app",
+  "description": "Browser-based workflow product for intake, processing, review, and status tracking.",
+  "requiredPages": [
+    {
+      "path": "/",
+      "purpose": "Primary product UI for intake and workflow execution",
+      "requiredElements": [
+        "hero",
+        "main-form",
+        "loading-state",
+        "error-state",
+        "result-state"
+      ]
+    },
+    {
+      "path": "/admin",
+      "purpose": "Operational/admin visibility",
+      "requiredElements": [
+        "stats-summary"
+      ]
+    }
+  ],
+  "requiredApiRoutes": [
+    {
+      "method": "POST",
+      "path": "/api/generate",
+      "purpose": "Spec-derived API route"
+    },
+    {
+      "method": "GET",
+      "path": "/api/generations",
+      "purpose": "Spec-derived API route"
+    },
+    {
+      "method": "GET",
+      "path": "/api/stats",
+      "purpose": "Spec-derived API route"
+    },
+    {
+      "method": "GET",
+      "path": "/dashboard",
+      "purpose": "Spec-derived API route"
+    },
+    {
+      "method": "POST",
+      "path": "/api/intake",
+      "purpose": "Create or submit a workflow item"
+    },
+    {
+      "method": "GET",
+      "path": "/api/items",
+      "purpose": "List workflow items"
+    },
+    {
+      "method": "GET",
+      "path": "/api/items/:id",
+      "purpose": "Fetch one workflow item"
+    },
+    {
+      "method": "POST",
+      "path": "/api/items/:id/review",
+      "purpose": "Review, approve, or route a workflow item"
+    }
+  ],
+  "requiredEntities": [
+    {
+      "name": "generation",
+      "displayName": "Generation",
+      "fields": []
+    }
+  ],
+  "requiredModules": [
+    "auth",
+    "billing",
+    "waitlist",
+    "analytics",
+    "admin_stats",
+    "file_upload",
+    "review_queue",
+    "search_filter"
+  ],
+  "requiredUiStates": [
+    "default_ready",
+    "loading",
+    "empty",
+    "error",
+    "success_result"
+  ],
+  "requiredAuthBehavior": [
+    "guest_can_view_marketing_and_basic_ui",
+    "protected_actions_trigger_auth_prompt",
+    "signed_in_user_can_view_usage_state"
+  ],
+  "requiredBillingBehavior": [
+    "usage_limit_message_is_human_readable",
+    "upgrade_entrypoint_exists",
+    "paid_state_is_visibly_distinct"
+  ],
+  "requiredWorkflowChecks": [
+    "user_can_submit_input",
+    "system_persists_workflow_item",
+    "system_returns_result_or_status",
+    "error_state_is_rendered_on_failure"
+  ],
+  "deliveryRules": {
+    "frontend": "vanilla_html_css_js",
+    "backend": "node_express_sqlite",
+    "mustUseScaffold": true,
+    "mustServeInteractiveRootPage": true,
+    "mustSupportDeployVerification": true
+  },
+  "productName": "LeadScout",
+  "sourceFeatures": [
+    {
+      "name": "LinkedIn Profile Extraction",
+      "bullets": [
+        "**What:** Chrome extension scrapes visible profile data from the current LinkedIn page",
+        "**User flow:**",
+        "**Priority:** must-have"
+      ]
+    },
+    {
+      "name": "AI-Powered Opening Line Generation",
+      "bullets": [
+        "**What:** Backend API takes extracted profile data and generates 3 personalized opening lines",
+        "**User flow:**",
+        "**Priority:** must-have"
+      ]
+    },
+    {
+      "name": "One-Click Copy",
+      "bullets": [
+        "**What:** Each generated line has a copy button that copies to clipboard",
+        "**User flow:**",
+        "**Priority:** must-have"
+      ]
+    },
+    {
+      "name": "Usage Dashboard",
+      "bullets": [
+        "**What:** Simple web page showing usage stats and recent generations",
+        "**User flow:**",
+        "**Priority:** should-have (for validation/debugging)"
+      ]
+    }
+  ],
+  "sourceUiControls": [
+    "Navigate to a LinkedIn profile"
+  ],
+  "sourceKeywords": [
+    "chrome",
+    "extension",
+    "scrapes",
+    "visible",
+    "profile",
+    "current",
+    "linkedin",
+    "backend",
+    "takes",
+    "extracted",
+    "generates",
+    "personalized",
+    "opening",
+    "lines",
+    "generated",
+    "button",
+    "copies",
+    "clipboard",
+    "simple",
+    "showing",
+    "usage",
+    "stats",
+    "recent",
+    "generations"
+  ],
+  "generatedFrom": "2026-03-25-spec.md",
+  "generatedAt": "2026-03-30T19:37:36.507Z"
+}
